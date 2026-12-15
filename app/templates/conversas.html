@@ -1,6 +1,6 @@
 {% extends "base.html" %}{% set pagina='conversas' %}
 {% block titulo %}Conversas do WhatsApp{% endblock %}
-{% block cabeca %}<div class="rotulo">Assistência</div><h2>Conversas do WhatsApp</h2><div class="sub-cab"><span class="ponto"></span><span id="cvEstado">Atendimento de clientes no número da Central, com a Lia</span></div>{% endblock %}
+{% block cabeca %}<div class="rotulo">Assistência</div><h2>Conversas do WhatsApp</h2><div class="sub-cab"><span class="ponto"></span><span id="cvEstado">Atendimento de clientes no número da Central, com a Lia (Linha de Inteligência no Atendimento)</span></div>{% endblock %}
 {% block acoes %}{% from "_icones.html" import ic %}
 {% if pode_responder %}<button type="button" class="botao" id="cvNova">{{ ic('novo') }}Nova conversa</button>{% endif %}
 {% if pode_conf %}<button type="button" class="botao" id="cvConfBtn">{{ ic('config') }}Lia no WhatsApp</button><a href="/admin?aba=whatsapp" class="botao">{{ ic('whatsapp') }}Conexão</a>{% endif %}

@@ -47,7 +47,7 @@ PADRAO = {
     "lid_proprio": "39978109284357",   # código @lid do número da Central (é assim que chega quando a marcam num grupo)
     "responder_grupos": True,          # a Lia responde no grupo da equipe quando é marcada ou chamada pelo nome
     "bot_ativo": False,      # Lia respondendo os clientes (sem isso as conversas só chegam na caixa)
-    "msg_boas_vindas": "Olá{, nome}! 👋 Sou a *Lia*, assistente virtual da OneWay IT.",
+    "msg_boas_vindas": "Olá{, nome}! 👋 Sou a *Lia* (Linha de Inteligência no Atendimento), assistente virtual da OneWay IT.",
     "msg_menu": "Como posso ajudar?\n\n*1* · Abrir um chamado\n*2* · Acompanhar meus chamados\n*3* · Falar com a equipe",
     "msg_pede_nome": "Ainda não encontrei seu número no nosso cadastro. Qual é o seu *nome completo*?",
     "msg_pede_empresa": "Obrigada, {nome}! De qual *empresa* você fala?",
@@ -914,7 +914,7 @@ def responder_equipe(texto: str, tel: str, nome_wa: str | None = None) -> str:
             if vencidos:
                 txt += "\n\n*SLA vencido:*\n" + "\n".join(f"*#{c.id}* · {c.titulo[:50]} · {c.tecnico.nome.split()[0] if c.tecnico else 'sem técnico'}" for c in vencidos[:10])
             return txt
-        return (f"Oi{', ' + nome if nome else ''}! 👋 Sou a *Lia*, a assistente da Central de Atendimento da OneWay IT.\n\n"
+        return (f"Oi{', ' + nome if nome else ''}! 👋 Sou a *Lia*, a _Linha de Inteligência no Atendimento_, assistente da Central de Atendimento da OneWay IT.\n\n"
                 "Aqui no grupo eu aviso os *chamados novos*, as *atribuições* e o *SLA* perto de vencer. "
                 "No WhatsApp da Central eu atendo os clientes: abro chamados, conto o andamento e chamo vocês quando precisam de alguém.\n\n"
                 "Me marque aqui com:\n• *#313* · resumo de um chamado\n• *fila* · chamados em aberto, sem técnico e com SLA vencido\n• *meus* · seus chamados em aberto")
