@@ -1,0 +1,183 @@
+"""Comunicados aos clientes: e-mail agendado, só sai depois de aprovado (Assistência › Comunicados).
+
+- Feriados: um rascunho por feriado em dia útil (dias seguidos, como o Carnaval, viram um só), para sair 2 dias úteis antes às 9h.
+- Modelos prontos ficam em comunicados/<modelo>.py com html(nome) e texto(nome) (ex.: mudanca_atendimento).
+O agendador chama enviar_pendentes() a cada 2 minutos."""
+import importlib
+import logging
+from datetime import date, datetime, time, timedelta
+from html import escape
+
+import services as S
+from fechamento import FERIADOS, nome_feriado
+from models import Comunicado, Empresa, Perfil, SessionLocal, Usuario
+
+log = logging.getLogger("comunicados")
+DIAS = ["segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado", "domingo"]
+SITUACOES = {"rascunho": "Aguardando aprovação", "aprovado": "Aprovado · agendado", "enviando": "Enviando", "enviado": "Enviado",
+             "cancelado": "Cancelado"}
+HORA_ENVIO = 9          # horário de Brasília dos comunicados de feriado
+DIAS_UTEIS_ANTES = 2
+
+
+def util(d: date) -> bool:
+    return d.weekday() < 5 and d not in FERIADOS
+
+
+def dias_uteis_antes(d: date, n: int) -> date:
+    while n:
+        d -= timedelta(days=1)
+        n -= util(d)
+    return d
+
+
+def proximo_util(d: date) -> date:
+    d += timedelta(days=1)
+    while not util(d):
+        d += timedelta(days=1)
+    return d
+
+
+def brasilia_para_utc(d: date, hora: int, minuto: int = 0) -> datetime:
+    return datetime.combine(d, time(hora, minuto)) + S.FUSO_BR
+
+
+def _dia(d: date) -> str:
+    return f"{DIAS[d.weekday()]}, {d:%d/%m}"
+
+
+def blocos_feriado(ano: int | None = None) -> list[list[date]]:
+    """Feriados em dia útil agrupados quando seguidos (Carnaval = segunda + terça)."""
+    uteis = sorted(d for d in FERIADOS if d.weekday() < 5 and (ano is None or d.year == ano))
+    grupos: list[list[date]] = []
+    for d in uteis:
+        if grupos and (d - grupos[-1][-1]).days == 1:
+            grupos[-1].append(d)
+        else:
+            grupos.append([d])
+    return grupos
+
+
+def calendario(anos=(2026, 2027)) -> list[dict]:
+    """Tabela de conferência: cada feriado com dia da semana, se pede comunicado e quando voltamos."""
+    saida = []
+    for d in sorted(x for x in FERIADOS if x.year in anos):
+        fds = d.weekday() >= 5
+        saida.append({"data": d, "nome": nome_feriado(d), "dia": DIAS[d.weekday()], "fim_de_semana": fds,
+                      "municipal": (d.month, d.day) in ((8, 15), (12, 8)),
+                      "emenda": (d.weekday() == 3 and util(d + timedelta(days=1))) or (d.weekday() == 1 and util(d - timedelta(days=1)))})
+    return saida
+
+
+def texto_feriado(dias: list[date]) -> tuple[str, str, str]:
+    nome = nome_feriado(dias[0]).replace("Confraternização Universal (Ano Novo)", "Ano Novo")
+    volta = proximo_util(dias[-1])
+    exp = S.cfg("expediente")
+    hora = (exp.get("inicio") or "08:00")[:2].lstrip("0") + "h"
+    if len(dias) == 1:
+        quando = f"na <b>{_dia(dias[0])}</b>"
+    else:
+        quando = f"de <b>{_dia(dias[0])}</b> a <b>{_dia(dias[-1])}</b>"
+    assunto = f"{nome}: como fica nosso atendimento no feriado"
+    corpo = (f"Olá, {{nome}}! Tudo bem?<br><br>"
+             f"Passando para avisar que, por conta do feriado de <b>{escape(nome)}</b>, a OneWay IT não terá expediente {quando}. "
+             f"Voltamos ao atendimento normal na <b>{_dia(volta)}, às {hora}</b>.<br><br>"
+             "Durante o feriado você pode continuar abrindo chamados pela Central, pelo WhatsApp com a Lia ou pelo e-mail "
+             "<b>sac@onewayit.com.br</b>. Fica tudo registrado e a equipe começa por eles assim que voltarmos.<br><br>"
+             "Se tiver alguma atividade programada para esses dias, avise a gente antes, que a gente se organiza. "
+             + {"Natal": "Boas festas!", "Ano Novo": "Feliz Ano Novo!"}.get(nome, "Bom feriado!"))
+    return assunto, f"{nome}: nosso atendimento no feriado", corpo
+
+
+def gerar_feriados(db, ano: int | None = None) -> int:
+    """Cria os rascunhos que faltam (feriados ainda por vir). Não mexe nos que já existem."""
+    hoje = (datetime.utcnow() - S.FUSO_BR).date()
+    n = 0
+    for dias in blocos_feriado(ano):
+        envio = dias_uteis_antes(dias[0], DIAS_UTEIS_ANTES)
+        if envio < hoje:
+            continue
+        ref = f"feriado:{dias[0].isoformat()}"
+        if db.query(Comunicado).filter(Comunicado.referencia == ref).first():
+            continue
+        assunto, titulo, corpo = texto_feriado(dias)
+        db.add(Comunicado(tipo="feriado", referencia=ref, assunto=assunto, titulo=titulo, rotulo="Comunicado · feriado", corpo=corpo,
+                          botao_texto="Abrir a Central", botao_link="https://atendimento.onewayit.com.br",
+                          enviar_em=brasilia_para_utc(envio, HORA_ENVIO), situacao="rascunho"))
+        n += 1
+    db.flush()
+    return n
+
+
+def destinatarios(db, c: Comunicado) -> list[Usuario]:
+    q = db.query(Usuario).filter(Usuario.perfil == Perfil.cliente, Usuario.ativo == True, Usuario.excluido_em == None)
+    if c.empresa_id:
+        q = q.filter(Usuario.empresa_id == c.empresa_id)
+    vistos, saida = set(), []
+    for u in q.order_by(Usuario.nome):
+        e = (u.email or "").strip().lower()
+        if S.email_falso(e) or e in vistos or (u.empresa and not u.empresa.ativo):
+            continue
+        vistos.add(e); saida.append(u)
+    return saida
+
+
+def _primeiro(u: Usuario | None) -> str:
+    nome = (getattr(u, "nome_pessoa", None) or getattr(u, "nome", None) or "").strip()
+    return nome.split()[0].title() if nome else ""
+
+
+def montar(c: Comunicado, u: Usuario | None) -> tuple[str, str]:
+    """(html, texto) do comunicado para uma pessoa."""
+    nome = _primeiro(u)
+    if c.modelo:
+        m = importlib.import_module(f"comunicados.{c.modelo}")
+        return m.html(nome), m.texto(nome)
+    corpo = (c.corpo or "") if nome else (c.corpo or "").replace("Olá, {nome}!", "Olá!").replace(", {nome}", "")
+    corpo = corpo.replace("{nome}", escape(nome))
+    html = S.modelo_email(c.titulo, corpo, rotulo=c.rotulo or "Comunicado",
+                          botao=(c.botao_texto, c.botao_link) if c.botao_texto and c.botao_link else None, aviso_whatsapp=False)
+    import re
+    texto = re.sub(r"<br\s*/?>", "\n", corpo)
+    return html, re.sub(r"<[^>]+>", "", texto)
+
+
+def enviar(cid: int, so_para: str | None = None) -> str:
+    """Envia o comunicado (ou só um teste para so_para). Retorna o resumo."""
+    db = SessionLocal()
+    try:
+        c = db.get(Comunicado, cid)
+        if so_para:
+            u = db.query(Usuario).filter(Usuario.email == so_para).first()
+            html, texto = montar(c, u)
+            S.enviar_html(so_para, "[TESTE] " + c.assunto, html, texto=texto, esperar=True, forcar=True)
+            return f"teste enviado para {so_para}"
+        if c.situacao != "aprovado":
+            return "não aprovado"
+        c.situacao = "enviando"; db.commit()
+        ok, falhas = 0, []
+        for u in destinatarios(db, c):
+            try:
+                html, texto = montar(c, u)
+                S.enviar_html(u.email, c.assunto, html, texto=texto, esperar=True, forcar=True)
+                ok += 1
+            except Exception as e:
+                log.exception("comunicado %s para %s", cid, u.email)
+                falhas.append(f"{u.email}: {e}")
+        c.situacao, c.enviado_em, c.total = "enviado", datetime.utcnow(), ok
+        c.resultado = f"{ok} e-mails enviados" + (f"; {len(falhas)} falharam:\n" + "\n".join(falhas) if falhas else "")
+        db.commit()
+        log.info("comunicado %s: %s", cid, c.resultado)
+        return c.resultado
+    finally:
+        db.close()
+
+
+def enviar_pendentes():
+    db = SessionLocal()
+    try:
+        ids = [c.id for c in db.query(Comunicado).filter(Comunicado.situacao == "aprovado", Comunicado.enviar_em <= datetime.utcnow())]
+    finally:
+        db.close()
+    for cid in ids:
+        enviar(cid)

@@ -443,6 +443,8 @@ def agendar():
     sched.add_job(TRIA.atribuir_parados, "interval", minutes=1, id="tria_atribuir", max_instances=1, coalesce=True)   # ninguém assumiu: 40% da 1ª resposta (máx. 2h úteis)
     sched.add_job(TR.transcrever_pendentes, "interval", seconds=20, id="transcricao", max_instances=1, coalesce=True)
     sched.add_job(esvaziar_lixeira, "cron", hour=6, minute=30, id="lixeira")
+    import comunicados as COM
+    sched.add_job(COM.enviar_pendentes, "interval", minutes=2, id="comunicados", max_instances=1, coalesce=True)   # aprovados cuja hora chegou
     sched.add_job(S.limpar_evidencias_verificacao, "cron", hour=6, minute=50, id="evidencias")   # 03h50 de Brasília: evidências das verificações ficam 15 dias
     sched.add_job(S.limpar_auditoria, "cron", hour=6, minute=45, id="auditoria")   # 03h45 de Brasília: auditoria guarda 1 ano   # 03h30 de Brasília: apaga o que passou de 30 dias
 
@@ -2339,6 +2341,100 @@ def recorrencia_salvar(rid: int, titulo: str = Form(...), nome: str = Form(""), 
         r.proxima_execucao = r.inicio if r.inicio > agora else S.proxima(r, agora)
     db.commit()
     return RedirectResponse(f"/recorrencias/{r.id}?ok=salvo", status_code=303)
+
+
+# ---------------- Comunicados aos clientes (16/12/2026) ----------------
+def _com(db, cid: int):
+    from models import Comunicado
+    c = db.get(Comunicado, cid)
+    if not c: raise HTTPException(404)
+    return c
+
+
+@app.get("/comunicados", response_class=HTMLResponse)
+def comunicados_tela(request: Request, ok: str = "", u: Usuario = Depends(exige_direito("comunicados", "ler")), db: Session = Depends(get_db)):
+    import comunicados as COM
+    from models import Comunicado
+    lista = db.query(Comunicado).order_by(Comunicado.enviar_em).all()
+    return render(request, "comunicados.html", u, db, lista=lista, cal=COM.calendario(), situacoes=COM.SITUACOES, ok=ok,
+                  n_dest=len(COM.destinatarios(db, Comunicado())), agora=datetime.utcnow(), pode=u.pode_mudar("comunicados"))
+
+
+@app.post("/comunicados/gerar-feriados")
+def comunicados_gerar(u: Usuario = Depends(exige_direito("comunicados", "criar")), db: Session = Depends(get_db)):
+    import comunicados as COM
+    n = COM.gerar_feriados(db); db.commit()
+    return RedirectResponse(f"/comunicados?ok=gerados-{n}", status_code=303)
+
+
+@app.get("/comunicados/novo", response_class=HTMLResponse)
+def comunicado_novo(request: Request, u: Usuario = Depends(exige_direito("comunicados", "criar")), db: Session = Depends(get_db)):
+    from models import Comunicado
+    c = Comunicado(id=0, assunto="", titulo="", rotulo="Comunicado", corpo="Olá, {nome}! Tudo bem?<br><br>", situacao="rascunho",
+                   enviar_em=datetime.utcnow() + timedelta(days=1))
+    return render(request, "comunicado_form.html", u, db, c=c, empresas=_empresas(db), n_dest=None)
+
+
+@app.get("/comunicados/{cid}", response_class=HTMLResponse)
+def comunicado_tela(cid: int, request: Request, ok: str = "", u: Usuario = Depends(exige_direito("comunicados", "ler")), db: Session = Depends(get_db)):
+    import comunicados as COM
+    c = _com(db, cid)
+    return render(request, "comunicado_form.html", u, db, c=c, empresas=_empresas(db), ok=ok, situacoes=COM.SITUACOES,
+                  dest=COM.destinatarios(db, c), pode=u.pode_mudar("comunicados"))
+
+
+@app.get("/comunicados/{cid}/previa", response_class=HTMLResponse)
+def comunicado_previa(cid: int, u: Usuario = Depends(exige_direito("comunicados", "ler")), db: Session = Depends(get_db)):
+    import comunicados as COM
+    return HTMLResponse(COM.montar(_com(db, cid), u)[0])
+
+
+@app.post("/comunicados/{cid}")
+def comunicado_salvar(cid: int, assunto: str = Form(...), titulo: str = Form(...), rotulo: str = Form("Comunicado"), corpo: str = Form(""),
+                      botao_texto: str = Form(""), botao_link: str = Form(""), empresa_id: int = Form(0), data: str = Form(...), hora: str = Form("09:00"),
+                      u: Usuario = Depends(exige_direito("comunicados", "criar", "atualizar")), db: Session = Depends(get_db)):
+    from models import Comunicado
+    _checa(u, "comunicados", "atualizar" if cid else "criar")
+    c = _com(db, cid) if cid else Comunicado(tipo="aviso")
+    if c.situacao in ("enviando", "enviado"): raise HTTPException(400, "Comunicado já enviado")
+    if not cid: db.add(c)
+    try:
+        h, m = (int(x) for x in (hora or "09:00").split(":")[:2])
+    except ValueError:
+        h, m = 9, 0
+    c.assunto, c.titulo, c.rotulo = assunto.strip()[:200], titulo.strip()[:200], (rotulo.strip() or "Comunicado")[:60]
+    if not c.modelo:
+        c.corpo = corpo
+    c.botao_texto, c.botao_link = botao_texto.strip()[:60] or None, botao_link.strip()[:300] or None
+    c.empresa_id = empresa_id or None
+    c.enviar_em = datetime.strptime(data, "%Y-%m-%d") + timedelta(hours=h, minutes=m) + S.FUSO_BR
+    if c.situacao == "aprovado":   # mexeu depois de aprovar: volta para aprovação
+        c.situacao, c.aprovado_por, c.aprovado_em = "rascunho", None, None
+    db.commit()
+    return RedirectResponse(f"/comunicados/{c.id}?ok=salvo", status_code=303)
+
+
+@app.post("/comunicados/{cid}/{acao}")
+def comunicado_acao(cid: int, acao: str, u: Usuario = Depends(exige_direito("comunicados", "atualizar")), db: Session = Depends(get_db)):
+    import comunicados as COM
+    c = _com(db, cid)
+    if acao == "teste":
+        COM.enviar(cid, so_para=u.email)
+        return RedirectResponse(f"/comunicados/{cid}?ok=teste", status_code=303)
+    if c.situacao in ("enviando", "enviado"): raise HTTPException(400, "Comunicado já enviado")
+    if acao == "aprovar":
+        c.situacao, c.aprovado_por, c.aprovado_em = "aprovado", u.id, datetime.utcnow()
+    elif acao == "cancelar":
+        c.situacao = "cancelado"
+    elif acao == "reabrir":
+        c.situacao, c.aprovado_por, c.aprovado_em = "rascunho", None, None
+    elif acao == "excluir":
+        _checa(u, "comunicados", "excluir"); db.delete(c); db.commit()
+        return RedirectResponse("/comunicados?ok=excluido", status_code=303)
+    else:
+        raise HTTPException(404)
+    db.commit()
+    return RedirectResponse(f"/comunicados/{cid}?ok={acao}", status_code=303)
 
 
 @app.post("/recorrencias/{rid}/alternar")

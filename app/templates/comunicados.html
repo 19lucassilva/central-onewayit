@@ -1,0 +1,38 @@
+{% extends "base.html" %}{% set pagina='comunicados' %}{% block titulo %}Comunicados{% endblock %}
+{% block cabeca %}<h2>Comunicados aos clientes</h2><div class="sub-cab"><span class="ponto"></span>{{ lista|selectattr('situacao','equalto','rascunho')|list|length }} aguardando aprovação · {{ lista|selectattr('situacao','equalto','aprovado')|list|length }} agendados · vão para {{ n_dest }} contatos com e-mail</div>{% endblock %}
+{% block acoes %}{% from "_icones.html" import ic %}{% if pode %}<form method="post" action="/comunicados/gerar-feriados" style="display:inline"><button class="botao suave">Gerar comunicados dos feriados</button></form>
+<a class="botao acao" href="/comunicados/novo">{{ ic('mais') }}Novo comunicado</a>{% endif %}{% endblock %}
+{% block conteudo %}
+{% if ok.startswith('gerados') %}<div class="aviso ok">{{ ok.split('-')[1] }} comunicado(s) de feriado criado(s) como rascunho. Revise e aprove cada um.</div>{% elif ok == 'excluido' %}<div class="aviso ok">Comunicado excluído.</div>{% endif %}
+<div class="cartao">
+  <div style="padding:14px 16px 4px"><h3 style="margin:0">Programação</h3>
+  <div class="mini">Nada sai sem aprovação. Depois de aprovado, o envio acontece sozinho no dia e hora marcados (horário de Brasília).</div></div>
+  <div class="rolagem"><table class="tab">
+    <thead><tr><th>Envio</th><th>Comunicado</th><th>Para</th><th>Situação</th></tr></thead>
+    <tbody>
+    {% for c in lista %}
+    <tr style="{{ 'opacity:.55' if c.situacao in ('cancelado','enviado') }}">
+      <td class="num">{{ c.enviar_em|fmt }}</td>
+      <td><a href="/comunicados/{{ c.id }}"><b>{{ c.assunto }}</b></a><div class="mini">{{ {'feriado':'Feriado','mudanca':'Mudança de sistema'}.get(c.tipo, 'Aviso') }}</div></td>
+      <td>{{ c.empresa.nome if c.empresa else 'Todos os clientes' }}</td>
+      <td><span class="etiqueta {{ {'rascunho':'alerta','aprovado':'info','enviado':'ok','cancelado':''}.get(c.situacao,'') }}">{{ situacoes[c.situacao] }}</span>{% if c.situacao=='enviado' %}<div class="mini">{{ c.total }} e-mails · {{ c.enviado_em|fmt }}</div>{% elif c.situacao=='rascunho' and c.enviar_em < agora %}<div class="mini" style="color:var(--alerta)">horário já passou: ajuste a data</div>{% endif %}</td>
+    </tr>
+    {% else %}<tr><td colspan="4" style="color:var(--tinta-suave)">Nenhum comunicado ainda.</td></tr>{% endfor %}
+    </tbody></table></div>
+</div>
+
+<div class="cartao" style="margin-top:16px">
+  <div style="padding:14px 16px 4px"><h3 style="margin:0">Calendário de feriados 2026 e 2027</h3>
+  <div class="mini">Nacionais e municipais de Belo Horizonte (BH). São os mesmos que param o SLA e o fechamento de horas. Feriado no fim de semana não gera comunicado.</div></div>
+  <div class="rolagem"><table class="tab">
+    <thead><tr><th>Data</th><th>Feriado</th><th>Dia</th><th>Observação</th></tr></thead>
+    <tbody>
+    {% for f in cal %}
+    {% if loop.first or f.data.year != loop.previtem.data.year %}<tr><td colspan="4" style="background:var(--fundo);font-weight:600">{{ f.data.year }}</td></tr>{% endif %}
+    <tr style="{{ 'opacity:.55' if f.fim_de_semana }}">
+      <td class="num">{{ f.data.strftime('%d/%m/%Y') }}</td><td>{{ f.nome }}{% if f.municipal %} <span class="etiqueta">BH</span>{% endif %}</td><td>{{ f.dia }}</td>
+      <td class="mini">{% if f.fim_de_semana %}cai no fim de semana{% elif f.emenda %}pode ter emenda ({{ 'sexta' if f.data.weekday()==3 else 'segunda' }}): não está marcada como folga{% endif %}</td>
+    </tr>{% endfor %}
+    </tbody></table></div>
+</div>
+{% endblock %}

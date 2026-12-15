@@ -20,9 +20,22 @@ PADRAO = {"extras_ativo": False, "mensal_no_mes": True,
           "reembolso_emails": ""}
 # feriados nacionais 2026-2027 (inclui Carnaval e Corpus Christi) + 08/12 (Imaculada Conceição) e 15/08 (Assunção), municipais de BH: prazo de fechamento que cai num deles passa para o dia seguinte
 FERIADOS = {date(2026, 1, 1), date(2026, 2, 16), date(2026, 2, 17), date(2026, 4, 3), date(2026, 4, 21), date(2026, 5, 1), date(2026, 6, 4),
-            date(2026, 9, 7), date(2026, 10, 12), date(2026, 11, 2), date(2026, 11, 15), date(2026, 11, 20), date(2026, 12, 8), date(2026, 12, 25),
+            date(2026, 8, 15), date(2026, 9, 7), date(2026, 10, 12), date(2026, 11, 2), date(2026, 11, 15), date(2026, 11, 20), date(2026, 12, 8), date(2026, 12, 25),
             date(2027, 1, 1), date(2027, 2, 8), date(2027, 2, 9), date(2027, 3, 26), date(2027, 4, 21), date(2027, 5, 1), date(2027, 5, 27),
             date(2027, 8, 15), date(2027, 9, 7), date(2027, 10, 12), date(2027, 11, 2), date(2027, 11, 15), date(2027, 11, 20), date(2027, 12, 8), date(2027, 12, 25)}
+# nome de cada feriado (Comunicados): nacionais + municipais de Belo Horizonte (15/08 e 08/12). Revisado em 16/12/2026.
+NOMES_FERIADO = {(1, 1): "Confraternização Universal (Ano Novo)", (4, 21): "Tiradentes", (5, 1): "Dia do Trabalho",
+                 (8, 15): "Assunção de Nossa Senhora", (9, 7): "Independência do Brasil", (10, 12): "Nossa Senhora Aparecida",
+                 (11, 2): "Finados", (11, 15): "Proclamação da República", (11, 20): "Dia da Consciência Negra",
+                 (12, 8): "Imaculada Conceição", (12, 25): "Natal"}
+MOVEIS = {date(2026, 2, 16): "Carnaval", date(2026, 2, 17): "Carnaval", date(2026, 4, 3): "Sexta-feira Santa", date(2026, 6, 4): "Corpus Christi",
+          date(2027, 2, 8): "Carnaval", date(2027, 2, 9): "Carnaval", date(2027, 3, 26): "Sexta-feira Santa", date(2027, 5, 27): "Corpus Christi"}
+
+
+def nome_feriado(d) -> str:
+    return MOVEIS.get(d) or NOMES_FERIADO.get((d.month, d.day), "Feriado")
+
+
 # cliente que trabalha num feriado: data -> ids de empresa. Nesse dia o SLA dele corre e os alertas do WhatsApp dos chamados dele saem
 TRABALHA_NO_FERIADO: dict = {}   # ex.: {date(2027, 12, 8): {id_da_empresa}}
 

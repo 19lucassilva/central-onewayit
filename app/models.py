@@ -53,6 +53,7 @@ MODULOS = {   # chave: (seção do menu, nome, ações) — um por item de menu,
     "lixeira": ("Assistência", "Lixeira de chamados", ("ler", "atualizar", "excluir")),   # atualizar = restaurar · excluir = apagar de vez
     "conversas": ("Assistência", "Conversas do WhatsApp", ("ler", "atualizar", "excluir")),   # atualizar = responder/assumir · excluir = apagar conversa
     "recorrencias": ("Assistência", "Recorrências", LCAE),
+    "comunicados": ("Assistência", "Comunicados aos clientes", LCAE),   # atualizar = aprovar/cancelar o envio
     "fechamento": ("Assistência", "Fechamento de horas", ("ler", "atualizar")),
     "painel_tv": ("Dashboards", "Painel da TV", ("ler",)),
     "escala_almoco": ("Dashboards", "Escala de almoço", ("ler", "atualizar")),
@@ -1061,6 +1062,32 @@ class Sugestao(Base):
     atualizado_em = Column(DateTime, default=datetime.utcnow)
     autor = relationship("Usuario", foreign_keys=[autor_id])
     respondido_por = relationship("Usuario", foreign_keys=[respondido_por_id])
+
+
+class Comunicado(Base):
+    """E-mail para todos os clientes (ou um cliente), agendado: mudança de sistema, feriados etc. Sai só depois de aprovado."""
+    __tablename__ = "comunicado"
+    id = Column(Integer, primary_key=True)
+    tipo = Column(String(20), default="aviso")            # aviso · feriado · mudanca
+    referencia = Column(String(40), unique=True)   # feriado:2027-02-08 (não gera duas vezes)
+    modelo = Column(String(40))                    # modelo pronto (comunicados/<modelo>.py); vazio = texto abaixo
+    assunto = Column(String(200))
+    titulo = Column(String(200))
+    rotulo = Column(String(60), default="Comunicado")
+    corpo = Column(Text, default="")                      # HTML simples; {nome} = primeiro nome
+    botao_texto = Column(String(60))
+    botao_link = Column(String(300))
+    empresa_id = Column(Integer, ForeignKey("empresa.id", ondelete="SET NULL"))  # vazio = todos os clientes
+    enviar_em = Column(DateTime, nullable=False, index=True)   # UTC
+    situacao = Column(String(20), default="rascunho")     # rascunho · aprovado · enviando · enviado · cancelado
+    aprovado_por = Column(Integer, ForeignKey("usuario.id", ondelete="SET NULL"))
+    aprovado_em = Column(DateTime)
+    enviado_em = Column(DateTime)
+    total = Column(Integer, default=0)
+    resultado = Column(Text)
+    criado_em = Column(DateTime, default=datetime.utcnow)
+    empresa = relationship("Empresa", foreign_keys=[empresa_id])
+    aprovador = relationship("Usuario", foreign_keys=[aprovado_por])
 
 
 class ConversaWa(Base):

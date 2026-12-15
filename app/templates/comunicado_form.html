@@ -1,0 +1,37 @@
+{% extends "base.html" %}{% set pagina='comunicados' %}{% block titulo %}{{ c.assunto or 'Novo comunicado' }} · Comunicados{% endblock %}
+{% block cabeca %}<h2><a href="/comunicados" style="color:var(--tinta-fraca)">Comunicados</a> › {{ c.titulo or 'Novo' }}</h2>{% if c.id %}<div class="sub-cab"><span class="ponto"></span>{{ situacoes[c.situacao] }} · envio {{ c.enviar_em|fmt }} · {{ dest|length }} destinatários</div>{% endif %}{% endblock %}
+{% block conteudo %}
+{% set msgs = {'salvo':'Salvo. Se estava aprovado, voltou para aprovação.','teste':'Teste enviado para o seu e-mail.','aprovar':'Aprovado: sai sozinho no dia e hora marcados.','cancelar':'Cancelado: não será enviado.','reabrir':'Voltou para rascunho.'} %}
+{% if ok in msgs %}<div class="aviso ok">{{ msgs[ok] }}</div>{% endif %}
+{% set travado = c.situacao in ('enviando','enviado') %}
+<div style="display:grid;grid-template-columns:minmax(320px,1fr) minmax(320px,1fr);gap:16px;align-items:start">
+<form method="post" action="/comunicados/{{ c.id }}" class="cartao" style="padding:16px;display:flex;flex-direction:column;gap:10px">
+  <div class="campo"><label>Assunto do e-mail</label><input name="assunto" value="{{ c.assunto }}" required {{ 'disabled' if travado }}></div>
+  <div class="campo"><label>Título dentro do e-mail</label><input name="titulo" value="{{ c.titulo }}" required {{ 'disabled' if travado }}></div>
+  <div class="campo"><label>Rótulo (acima do título)</label><input name="rotulo" value="{{ c.rotulo }}" {{ 'disabled' if travado }}></div>
+  {% if c.modelo %}<div class="mini">Texto do modelo pronto <b>{{ c.modelo }}</b> (veja na prévia ao lado); aqui só muda assunto e data.</div>
+  {% else %}<div class="campo"><label>Mensagem <span class="mini">({nome} = primeiro nome; aceita &lt;b&gt; e &lt;br&gt;)</span></label><textarea name="corpo" rows="12" {{ 'disabled' if travado }}>{{ c.corpo }}</textarea></div>
+  <div style="display:grid;grid-template-columns:1fr 2fr;gap:8px"><div class="campo"><label>Botão</label><input name="botao_texto" value="{{ c.botao_texto or '' }}" {{ 'disabled' if travado }}></div>
+  <div class="campo"><label>Link do botão</label><input name="botao_link" value="{{ c.botao_link or '' }}" {{ 'disabled' if travado }}></div></div>{% endif %}
+  <div class="campo"><label>Para</label><select name="empresa_id" {{ 'disabled' if travado }}><option value="0">Todos os clientes</option>{% for e in empresas %}<option value="{{ e.id }}" {{ 'selected' if c.empresa_id==e.id }}>{{ e.nome }}</option>{% endfor %}</select></div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><div class="campo"><label>Data do envio</label><input type="date" name="data" value="{{ (c.enviar_em|fmt(false)).split('/')|reverse|join('-') }}" required {{ 'disabled' if travado }}></div>
+  <div class="campo"><label>Hora (Brasília)</label><input type="time" name="hora" value="{{ (c.enviar_em|fmt).split(' ')[1] }}" {{ 'disabled' if travado }}></div></div>
+  {% if not travado %}<div><button class="botao acao">Salvar</button></div>{% endif %}
+  {% if c.resultado %}<div class="mini" style="white-space:pre-wrap">{{ c.resultado }}</div>{% endif %}
+  {% if c.aprovador %}<div class="mini">Aprovado por {{ c.aprovador.nome }} em {{ c.aprovado_em|fmt }}</div>{% endif %}
+</form>
+<div class="cartao" style="padding:12px">
+  {% if c.id %}
+  <div class="ferramentas" style="gap:8px;margin-bottom:10px;flex-wrap:wrap">
+    {% if pode %}<form method="post" action="/comunicados/{{ c.id }}/teste"><button class="botao pequeno suave">Enviar teste para mim</button></form>
+    {% if c.situacao=='rascunho' %}<form method="post" action="/comunicados/{{ c.id }}/aprovar" onsubmit="return confirm('Aprovar? Ele sai sozinho em {{ c.enviar_em|fmt }} para {{ dest|length }} contatos.')"><button class="botao pequeno acao">Aprovar envio</button></form>{% endif %}
+    {% if c.situacao in ('rascunho','aprovado') %}<form method="post" action="/comunicados/{{ c.id }}/cancelar"><button class="botao pequeno suave">Cancelar</button></form>{% endif %}
+    {% if c.situacao in ('aprovado','cancelado') %}<form method="post" action="/comunicados/{{ c.id }}/reabrir"><button class="botao pequeno suave">Voltar para rascunho</button></form>{% endif %}
+    {% if c.situacao!='enviado' and u.pode('comunicados.excluir') %}<form method="post" action="/comunicados/{{ c.id }}/excluir" onsubmit="return confirm('Excluir este comunicado?')"><button class="botao pequeno suave">Excluir</button></form>{% endif %}{% endif %}
+  </div>
+  <iframe src="/comunicados/{{ c.id }}/previa" style="width:100%;height:760px;border:1px solid var(--borda);border-radius:8px;background:#fff"></iframe>
+  <details style="margin-top:10px"><summary class="mini" style="cursor:pointer">Destinatários ({{ dest|length }})</summary><div class="mini" style="columns:2;margin-top:6px">{% for d in dest %}<div>{{ d.nome }} · {{ d.email }}</div>{% endfor %}</div></details>
+  {% else %}<div class="mini">Salve para ver a prévia e os destinatários.</div>{% endif %}
+</div>
+</div>
+{% endblock %}
