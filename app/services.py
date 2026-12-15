@@ -587,7 +587,7 @@ def modelo_email(titulo: str, intro_html: str, rotulo: str = "", citacao: dict |
 <tr><td style="height:4px;line-height:4px;font-size:0;background:{COR['laranja']}">&nbsp;</td></tr>
 <tr><td style="padding:22px 32px 18px;border-bottom:1px solid {COR['linha']}">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
-<td style="vertical-align:middle"><img src="{APP_URL}/static/ow-logo.png" alt="OneWay IT" height="48" style="display:block;height:48px;width:auto;border:0"></td>
+<td style="vertical-align:middle"><img src="{APP_URL}/static/ow-logo.png?v=2" alt="OneWay IT" height="48" style="display:block;height:48px;width:auto;border:0"></td>
 <td align="right" style="vertical-align:middle;font:600 12px {FONTE};color:{COR['apoio']}">{escape(L.get("titulo_topo") or APP_NOME)}</td></tr></table></td></tr>
 <tr><td style="padding:26px 32px 8px">{rot}<h1 style="margin:0 0 8px;font:700 20px/1.3 {FONTE};color:{COR['tinta']}">{escape(titulo)}</h1>
 <div style="font:14px/1.6 {FONTE};color:{COR['apoio']}">{intro_html}</div></td></tr>
