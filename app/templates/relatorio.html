@@ -1,0 +1,13 @@
+{% extends "base.html" %}{% set pagina='relatorio' %}
+{% block titulo %}Relatório{% endblock %}
+{% block cabeca %}<h2>Relatório de Chamados</h2>{% endblock %}
+{% block conteudo %}
+<iframe id="quadroRelatorio" class="quadro-relatorio" title="Relatório de Chamados" src="/relatorio/painel{{ '?vista=' ~ vista if vista }}"></iframe>
+<script>
+(function(){
+  const f=document.getElementById('quadroRelatorio');
+  const ajustar=()=>{f.style.height=Math.max(520, window.innerHeight - f.getBoundingClientRect().top - 16)+'px'};
+  ajustar(); addEventListener('resize', ajustar);
+})();
+</script>
+{% endblock %}

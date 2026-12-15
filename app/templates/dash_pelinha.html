@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Planilha da Pelinha · OneWay IT</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23102830'/%3E%3Cpath d='M12 30a20 15 0 0 1 40 0z' fill='%23fff'/%3E%3Crect x='10' y='34' width='44' height='6' rx='3' fill='%23F84800'/%3E%3Cpath d='M12 44h40v2a6 6 0 0 1-6 6H18a6 6 0 0 1-6-6z' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/dash.css?v=2">
+</head>
+<body>
+<div class="ondas" aria-hidden="true"><span class="o1"></span><span class="o2"></span><span class="o3"></span></div>
+
+<main class="janela">
+  <div class="barra">
+    <a class="redondo" href="/" title="Voltar à Central" aria-label="Voltar à Central"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></a>
+    <div class="titulo-janela">Planilha da Pelinha · OneWay IT</div>
+    <div class="barra-acoes">
+      <a class="redondo" href="/dashboards/almoco" title="Escala de almoço" aria-label="Escala de almoço"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></a>
+      <button class="redondo" id="btnTema" title="Alternar tema" aria-label="Alternar tema claro/escuro">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="icoTema"></svg>
+      </button>
+    </div>
+  </div>
+
+  <div class="conteudo">
+    <div class="dobra">
+    <header class="topo">
+      <div class="marca">
+        <div class="logo"><img src="/static/ow-logo.png" alt="OneWay IT" style="height:54px;width:auto;display:block;background:#fff;border-radius:10px;padding:6px 10px"></div>
+        <div class="sep"></div>
+        <div class="saudacao">
+          <h1 id="saudacao">Boa tarde, equipe!</h1>
+          <p>Planilha da Pelinha · rodízio das quartas-feiras · cobrança às <span id="horaCobranca">15h</span></p>
+        </div>
+      </div>
+      <div class="relogio">
+        <div class="data" id="data">—</div>
+        <div class="hora" id="hora">--:--<span>:--</span></div>
+      </div>
+    </header>
+
+    <section class="grade">
+      <article class="cartao agora" aria-live="polite">
+        <div class="selo" id="selo"><span class="ponto"></span><span id="seloTxt">Carregando…</span></div>
+        <div class="nome" id="nomeAgora">—</div>
+        <div class="detalhe" id="detalheAgora"></div>
+        <span class="status-grande chip" id="statusAgora"></span>
+        <div class="contagem">
+          <div><small id="rotuloContagem">Cobrança em</small><b id="contagem">--:--:--</b></div>
+          <div><small>Na sequência</small><b id="seguinte" style="font-size:1.15rem">—</b></div>
+        </div>
+        <div class="acoes-dia">
+          <button class="btn btn-ok" id="btnPago"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>Marcar pago</button>
+          <button class="btn btn-pend" id="btnDeve"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5M12 16h.01"/></svg>Pendente</button>
+          <button class="btn btn-sec" id="btnEditarAgora">Trocar nome</button>
+        </div>
+      </article>
+
+      <article class="cartao semana">
+        <div class="nav-mes">
+          <button class="redondo" id="mesAnt" title="Mês anterior" aria-label="Mês anterior"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>
+          <b id="tituloMes">—</b>
+          <button class="redondo" id="mesProx" title="Próximo mês" aria-label="Próximo mês"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg></button>
+        </div>
+        <div class="tabela-wrap">
+          <table class="cal">
+            <thead><tr><th>Seg</th><th>Ter</th><th>Qua</th><th>Qui</th><th>Sex</th></tr></thead>
+            <tbody id="corpoCal"></tbody>
+          </table>
+        </div>
+        <div class="legenda"><span><i style="background:var(--verde)"></i>Pago</span><span><i style="background:var(--vermelho)"></i>Pendente</span><span><i style="background:rgba(0,118,206,.35)"></i>Quarta do rodízio</span><span>Clique num dia para trocar o nome ou marcar</span></div>
+      </article>
+    </section>
+    </div>
+
+    <section class="inferior">
+      <article class="cartao">
+        <h2><span class="tile t-azul"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><span id="tituloAvisos">Avisos de hoje</span></h2>
+        <div class="lista" id="listaAvisos" style="margin-bottom:20px"></div>
+        <h2><span class="tile t-verde"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg></span>Próximas quartas</h2>
+        <div class="lista" id="listaProximas"></div>
+        <h2 style="margin-top:20px"><span class="tile t-vermelho"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg></span>Pendências</h2>
+        <div class="lista" id="listaPendencias"></div>
+      </article>
+      <article class="cartao som">
+        <h2><span class="tile t-laranja"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></svg></span>Aviso sonoro</h2>
+        <div class="estado off" id="estadoSom">O navegador só libera o som depois de um clique. Ative abaixo e deixe esta página aberta.</div>
+        <button class="btn btn-pri btn-largo" id="btnAtivar">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+          Ativar aviso das <span class="hora-txt">15h</span>
+        </button>
+        <div class="opcoes">
+          <label class="opcao"><span>Áudio da cobrança<small id="audioInfo">Verificando o áudio…</small></span><span class="chave"><input type="checkbox" id="optAudio" checked><i></i></span></label>
+          <label class="opcao"><span>Anúncio de aeroporto<small>Voz de aeromoça chamando quem está na vez</small></span><span class="chave"><input type="checkbox" id="optVoz" checked><i></i></span></label>
+          <label class="opcao"><span>Aviso 5 minutos antes<small id="preInfo">Às 14h55</small></span><span class="chave"><input type="checkbox" id="optPre" checked><i></i></span></label>
+          <label class="opcao" style="display:block"><span>Voz do anúncio<small>Padrão: Thalita, gerada pela Central (igual em qualquer navegador)</small></span><select id="optVozNome" class="seletor" aria-label="Voz do anúncio"></select></label>
+          <div class="volume"><span>Volume</span><input type="range" id="optVol" min="0" max="100" value="80" aria-label="Volume"><b id="volTxt">80%</b></div>
+        </div>
+        <button class="btn btn-sec btn-largo" id="btnTestar">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 3 20 12 6 21 6 3"/></svg>
+          Testar cobrança
+        </button>
+      </article>
+      <article class="cartao regras">
+        <h2><span class="tile t-amarelo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg></span>Combinado</h2>
+        <p>Toda <strong>quarta-feira</strong> é dia de pelinha, em <strong>rodízio</strong> entre a equipe.</p>
+        <p>Às <strong class="hora-txt">15h</strong> o painel cobra quem está na vez. Chegou a pelinha? <strong>Marque pago</strong>. Ficou devendo, fica <strong>pendente</strong> em vermelho até quitar.</p>
+        <p>Trocou de dia com alguém? Clique no dia e troque o nome: vale para todo mundo na hora.</p>
+        <p id="ordemRodizio"></p>
+      </article>
+    </section>
+
+    <details class="cartao config" id="planilha" open>
+      <summary><span class="tile t-verde"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16"/></svg></span>Planilha de status<svg class="seta-cfg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></summary>
+      <p class="mini-cfg">Todas as quartas do rodízio. Chegou a pelinha? Marque <b>Pago</b>.</p>
+      <div class="resumo-st" id="resumoSt"></div>
+      <div class="filtro-st" id="filtroSt">
+        <button class="btn btn-sec on" data-f="todas">Todas</button><button class="btn btn-sec" data-f="deve">Pendentes</button>
+        <button class="btn btn-sec" data-f="aguardando">Aguardando</button><button class="btn btn-sec" data-f="pago">Pagas</button>
+      </div>
+      <div class="tabela-wrap" style="max-height:520px;overflow-y:auto">
+        <table class="status-tab"><thead><tr><th>Data</th><th>Quem paga</th><th>Status</th><th></th></tr></thead><tbody id="corpoSt"></tbody></table>
+      </div>
+    </details>
+
+    {% if pode_editar %}
+    <details class="cartao config" id="cfgPelinha">
+      <summary><span class="tile t-laranja"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></span>Configurações da pelinha<svg class="seta-cfg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></summary>
+      <p class="mini-cfg">Ordem do rodízio das quartas. Ao mudar a lista, as quartas que já passaram continuam com quem pagou; só as próximas seguem a nova ordem.</p>
+      <div class="rodizio" id="cfgLista"></div>
+      <div class="cfg-linha">
+        <label>Adicionar pessoa<input class="entrada" id="cfgNovo" maxlength="40" placeholder="Nome"></label>
+        <button class="btn btn-sec" type="button" id="cfgAdd">Adicionar</button>
+      </div>
+      <div class="cfg-linha">
+        <label>Hora da cobrança<input class="entrada" type="time" id="cfgHora"></label>
+        <label>Rodízio conta a partir de<input class="entrada" type="date" id="cfgInicio"></label>
+      </div>
+      <div class="cfg-acoes">
+        <button class="btn btn-sec" type="button" id="cfgDesfazer">Desfazer</button>
+        <button class="btn btn-pri" type="button" id="cfgSalvar">Salvar configurações</button>
+      </div>
+    </details>
+    {% endif %}
+  </div>
+  <footer>OneWay IT · Tecnologia que impulsiona seu negócio</footer>
+</main>
+
+<div class="editor" id="editor" role="dialog" aria-modal="true" aria-labelledby="edTitulo">
+  <div class="caixa">
+    <h3 id="edTitulo">—</h3>
+    <p id="edSub">—</p>
+    <input type="text" id="edNome" maxlength="40" placeholder="Nome de quem paga" autocomplete="off">
+    <div class="linha" style="margin-bottom:8px">
+      <button class="btn btn-ok" id="edPago">Pago</button>
+      <button class="btn btn-pend" id="edDeve">Pendente</button>
+      <button class="btn btn-sec" id="edLimparCor">Sem cor</button>
+    </div>
+    <div class="linha">
+      <button class="btn btn-sec" id="edRodizio" title="Volta para o nome automático do rodízio">Usar rodízio</button>
+      <button class="btn btn-pri" id="edSalvar">Salvar nome</button>
+    </div>
+  </div>
+</div>
+
+<div class="salvando" id="salvando">Salvo</div>
+
+<script src="/static/voz.js?v=4"></script>
+<script src="/static/avisos-equipe.js?v=10"></script>
+<script>
+  // dados compartilhados pela equipe (Config "pelinha" na Central)
+  var DADOS = {{ dados|tojson }};
+  var PODE_EDITAR = {{ pode_editar|tojson }};
+</script>
+<script>{% raw %}
+(function(){
+  "use strict";
+  var DIAS = ["Dom","Seg","Ter","Qua","Qui","Sex","Sáb"];
+  var DIAS_EXT = ["domingo","segunda-feira","terça-feira","quarta-feira","quinta-feira","sexta-feira","sábado"];
+  var MESES = ["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"];
+  var AUDIO_URL = "/dashboards/pelinha/audio";
+
+  var $ = function(id){ return document.getElementById(id); };
+  var p2 = function(n){ return String(n).padStart(2,"0"); };
+  function esc(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+  function iso(d){ return d.getFullYear()+"-"+p2(d.getMonth()+1)+"-"+p2(d.getDate()); }
+  function deIso(s){ var p = s.split("-"); return new Date(+p[0], +p[1]-1, +p[2]); }
+  function util(d){ var w = d.getDay(); return w >= 1 && w <= 5; }
+
+  // ---------- Preferências (por navegador) ----------
+  var CHAVE = "ow-pelinha-v2";
+  var pref = {audio:true, voz:true, vol:80, tema:null};
+  try{ var s = JSON.parse(localStorage.getItem(CHAVE)||"null"); if(s) for(var k in s) pref[k]=s[k]; }catch(e){}
+  function salvarPref(){ try{ localStorage.setItem(CHAVE, JSON.stringify(pref)); }catch(e){} }
+
+  // ---------- Tema ----------
+  var SOL = '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>';
+  var LUA = '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>';
+  function temaAtual(){
+    if(pref.tema) return pref.tema;
+    return (window.matchMedia && matchMedia("(prefers-color-scheme: light)").matches) ? "claro" : "escuro";
+  }
+  function aplicarTema(){
+    var t = temaAtual();
+    document.documentElement.setAttribute("data-theme", t);
+    $("icoTema").innerHTML = t === "escuro" ? SOL : LUA;
+  }
+  $("btnTema").onclick = function(){ pref.tema = temaAtual()==="escuro" ? "claro" : "escuro"; salvarPref(); aplicarTema(); };
+  aplicarTema();
+
+  // ---------- Hora da cobrança ----------
+  var HH = 15, MM = 0;
+  function lerHora(){
+    var m = /^(\d{1,2}):(\d{2})$/.exec(DADOS.hora || "15:00");
+    if(m){ HH = +m[1]; MM = +m[2]; }
+    var txt = HH + "h" + (MM ? p2(MM) : "");
+    $("horaCobranca").textContent = txt;
+    Array.prototype.forEach.call(document.querySelectorAll(".hora-txt"), function(el){ el.textContent = txt; });
+  }
+  function emHora(d){ var x = new Date(d); x.setHours(HH, MM, 0, 0); return x; }
+
+  // ---------- Rodízio ----------
+  function nomeAuto(d){ return AvisosEquipe.pelinhaAuto(d); }
+  function registro(d){ return (DADOS.dias || {})[iso(d)] || {}; }
+  function nomeDo(d){ var r = registro(d); return (r.nome !== undefined && r.nome !== null) ? r.nome : nomeAuto(d); }
+  function statusDo(d){ return registro(d).status || null; }
+
+  // dia da vez: hoje (se tem nome) ou o próximo dia útil com nome
+  function diaDaVez(agora){
+    var d = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate());
+    for(var i = 0; i < 120; i++){
+      if(util(d) && nomeDo(d)) return d;
+      d.setDate(d.getDate()+1);
+    }
+    return null;
+  }
+  function seguinteDe(d){
+    var n = new Date(d);
+    for(var i = 0; i < 120; i++){
+      n.setDate(n.getDate()+1);
+      if(util(n) && nomeDo(n)) return n;
+    }
+    return null;
+  }
+
+  // ---------- Gravação ----------
+  var aviso = null;
+  function mostrarSalvo(txt){
+    var el = $("salvando"); el.textContent = txt || "Salvo"; el.classList.add("on");
+    clearTimeout(aviso); aviso = setTimeout(function(){ el.classList.remove("on"); }, 1600);
+  }
+  function gravar(d, campos){
+    var corpo = Object.assign({data: iso(d)}, campos);
+    // aplica na hora e confirma com o servidor
+    DADOS.dias = DADOS.dias || {};
+    var r = Object.assign({}, DADOS.dias[iso(d)] || {}, campos);
+    DADOS.dias[iso(d)] = r;
+    redesenhar();
+    return fetch("/dashboards/pelinha/dia", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(corpo)})
+      .then(function(res){ if(!res.ok) throw new Error(res.status); return res.json(); })
+      .then(function(j){ DADOS = j; redesenhar(); mostrarSalvo(); })
+      .catch(function(){ mostrarSalvo("Não salvou. Confira a conexão."); });
+  }
+  function sincronizar(){
+    fetch("/dashboards/pelinha/dados").then(function(r){ return r.ok ? r.json() : null; })
+      .then(function(j){ if(j && !$("editor").classList.contains("aberto")){ DADOS = j; lerHora(); redesenhar(); } }).catch(function(){});
+  }
+
+  // ---------- Painel "agora" ----------
+  var vez = null;
+  function chipStatus(st, passou){
+    if(st === "pago") return ["Pago", "c-ok"];
+    if(st === "deve") return ["Pendente", "c-deve"];
+    return passou ? ["Aguardando confirmação", "c-pend"] : ["Aguardando a pelinha", "c-prox"];
+  }
+  function fmtDur(ms){
+    if(ms<0) ms=0;
+    var s=Math.floor(ms/1000), h=Math.floor(s/3600), m=Math.floor(s%3600/60), x=s%60;
+    return (h >= 24 ? Math.floor(h/24)+"d " + p2(h%24) : p2(h))+":"+p2(m)+":"+p2(x);
+  }
+  function renderAgora(agora){
+    vez = diaDaVez(agora);
+    var selo = $("selo"); selo.classList.remove("ativo");
+    if(!vez){
+      $("seloTxt").textContent = "Sem pelinha agendada"; $("nomeAgora").textContent = "—";
+      $("detalheAgora").textContent = ""; $("statusAgora").style.display = "none"; return;
+    }
+    var hoje = iso(vez) === iso(agora), cobra = emHora(vez), passou = agora >= cobra, st = statusDo(vez);
+    if(hoje && !passou){ $("seloTxt").textContent = "Hoje é dia de pelinha"; selo.classList.add("ativo"); }
+    else if(hoje){ $("seloTxt").textContent = st === "pago" ? "Pelinha de hoje paga" : "Cobrança de hoje"; if(st !== "pago") selo.classList.add("ativo"); }
+    else $("seloTxt").textContent = "Próxima pelinha";
+    $("nomeAgora").textContent = nomeDo(vez);
+    $("detalheAgora").innerHTML = (hoje ? "<strong>Hoje</strong>" : "<strong>" + DIAS_EXT[vez.getDay()] + "</strong>") + ", " + vez.getDate() + " de " + MESES[vez.getMonth()].toLowerCase()
+      + " · cobrança às <strong>" + HH + "h" + (MM ? p2(MM) : "") + "</strong>";
+    var c = chipStatus(st, passou), el = $("statusAgora");
+    el.style.display = ""; el.className = "status-grande chip " + c[1]; el.textContent = c[0];
+    $("rotuloContagem").textContent = passou ? "Cobrado às" : "Cobrança em";
+    $("contagem").textContent = passou ? (p2(HH) + ":" + p2(MM)) : fmtDur(cobra - agora);
+    var seg = seguinteDe(vez);
+    $("seguinte").textContent = seg ? nomeDo(seg) + " · " + DIAS[seg.getDay()] + " " + p2(seg.getDate()) + "/" + p2(seg.getMonth()+1) : "—";
+  }
+
+  // ---------- Calendário ----------
+  var hojeIni = new Date(), anoAtivo = hojeIni.getFullYear(), mesAtivo = hojeIni.getMonth();
+  function renderCal(){
+    var hoje = iso(new Date());
+    $("tituloMes").innerHTML = MESES[mesAtivo] + " <span>/ " + anoAtivo + "</span>";
+    var d = new Date(anoAtivo, mesAtivo, 1), html = "<tr>", cols = 0;
+    var pulos = util(d) ? d.getDay() - 1 : 0;
+    for(var i = 0; i < pulos; i++){ html += '<td class="vazio"></td>'; cols++; }
+    while(d.getMonth() === mesAtivo){
+      if(util(d)){
+        if(cols > 0 && cols % 5 === 0) html += "</tr><tr>";
+        var r = registro(d), nome = nomeDo(d), st = r.status, k = iso(d);
+        var cls = [d.getDay() === 3 ? "quarta" : "", k === hoje ? "hoje" : "", st === "pago" ? "pago" : st === "deve" ? "deve" : ""].join(" ").trim();
+        html += '<td class="' + cls + '" data-dia="' + k + '" tabindex="0"><span class="dia">' + p2(d.getDate()) + "/" + p2(d.getMonth()+1)
+          + (k === hoje ? '<span class="hj">Hoje</span>' : "") + '</span><span class="quem' + (r.nome == null ? " auto" : "") + '">' + esc(nome) + "</span></td>";
+        cols++;
+      }
+      d.setDate(d.getDate()+1);
+    }
+    while(cols % 5 !== 0){ html += '<td class="vazio"></td>'; cols++; }
+    $("corpoCal").innerHTML = html + "</tr>";
+  }
+  $("corpoCal").addEventListener("click", function(e){ var td = e.target.closest("td[data-dia]"); if(td) abrirEditor(deIso(td.dataset.dia)); });
+  $("corpoCal").addEventListener("keydown", function(e){ if(e.key === "Enter"){ var td = e.target.closest("td[data-dia]"); if(td) abrirEditor(deIso(td.dataset.dia)); } });
+  function mudarMes(delta){ var d = new Date(anoAtivo, mesAtivo + delta, 1); anoAtivo = d.getFullYear(); mesAtivo = d.getMonth(); renderCal(); }
+  $("mesAnt").onclick = function(){ mudarMes(-1); };
+  $("mesProx").onclick = function(){ mudarMes(1); };
+
+  // ---------- Listas ----------
+  function renderListas(agora){
+    var html = "", d = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate()), n = 0, primeira = true;
+    while(n < 5){
+      if(d.getDay() === 3 || (util(d) && registro(d).nome)){
+        var nome = nomeDo(d);
+        if(nome){
+          var st = statusDo(d), passou = agora >= emHora(d), c = chipStatus(st, passou);
+          if(!st && !passou && primeira) c = ["Próxima", "c-prox"]; else if(!st && !passou) c = ["Agendada", "c-pend"];
+          primeira = false;
+          html += '<div class="item"><span class="h">' + p2(d.getDate()) + "/" + p2(d.getMonth()+1) + '</span><span class="t">' + esc(nome)
+            + "<small>" + DIAS_EXT[d.getDay()] + "</small></span><span class=\"chip " + c[1] + '">' + c[0] + "</span></div>";
+          n++;
+        }
+      }
+      d.setDate(d.getDate()+1);
+    }
+    $("listaProximas").innerHTML = html || '<div class="item"><span class="t">Nenhuma pelinha agendada.</span></div>';
+
+    var pend = Object.keys(DADOS.dias || {}).filter(function(k){ return DADOS.dias[k].status === "deve"; }).sort();
+    $("listaPendencias").innerHTML = pend.length ? pend.map(function(k){
+      var d2 = deIso(k);
+      return '<div class="item" style="cursor:pointer" data-dia="' + k + '"><span class="h">' + p2(d2.getDate()) + "/" + p2(d2.getMonth()+1) + '</span><span class="t">'
+        + esc(nomeDo(d2)) + "<small>Pelinha de " + DIAS_EXT[d2.getDay()] + '</small></span><span class="chip c-deve">Pendente</span></div>';
+    }).join("") : '<div class="item"><span class="t">Ninguém devendo. Por enquanto.</span><span class="chip c-ok">Em dia</span></div>';
+    $("ordemRodizio").innerHTML = "Ordem do rodízio: <strong>" + (DADOS.lista || []).map(esc).join(" → ") + "</strong>.";
+  }
+  $("listaPendencias").addEventListener("click", function(e){ var it = e.target.closest("[data-dia]"); if(it) abrirEditor(deIso(it.dataset.dia)); });
+
+  function redesenhar(){ var a = new Date(); AvisosEquipe.atualizar({pelinha: DADOS}); renderAgora(a); renderCal(); renderListas(a); renderAvisos(a); renderPlanilha(a); }
+
+  // ---------- Planilha de status: todas as quartas do rodízio (e dias avulsos com nome) ----------
+  var filtroSt = "todas";
+  function linhasPlanilha(agora){
+    var dias = {}, ini = deIso(DADOS.inicio || "2026-04-01"), fim = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate() + 28);
+    for(var d = new Date(ini); d <= fim; d.setDate(d.getDate()+1)) if(d.getDay() === 3) dias[iso(d)] = 1;
+    Object.keys(DADOS.dias || {}).forEach(function(k){ var r = DADOS.dias[k]; if(r.nome || r.status) dias[k] = 1; });
+    return Object.keys(dias).sort().reverse().map(deIso).filter(function(d){ return util(d) && nomeDo(d); });
+  }
+  function renderPlanilha(agora){
+    var ls = linhasPlanilha(agora), n = {pago:0, deve:0, aguardando:0}, html = "";
+    ls.forEach(function(d){
+      var st = statusDo(d), passou = agora >= emHora(d), chave = st || (passou ? "aguardando" : "futura");
+      if(n[chave] !== undefined) n[chave]++;
+      if(filtroSt !== "todas" && filtroSt !== chave) return;
+      var c = chipStatus(st, passou), k = iso(d);
+      html += '<tr class="' + (chave === "futura" ? "futura" : "") + '"><td>' + p2(d.getDate()) + "/" + p2(d.getMonth()+1) + "/" + d.getFullYear() + "</td><td>" + esc(nomeDo(d))
+        + (d.getDay() !== 3 ? "<small> · " + DIAS_EXT[d.getDay()] + "</small>" : "") + '</td><td><span class="chip ' + c[1] + '">' + c[0] + "</span></td><td>"
+        + (PODE_EDITAR ? '<div class="btns"><button class="btn btn-ok" data-st="pago" data-dia="' + k + '"' + (st === "pago" ? " disabled" : "") + '>Pago</button>'
+          + '<button class="btn btn-pend" data-st="deve" data-dia="' + k + '"' + (st === "deve" ? " disabled" : "") + '>Pendente</button>'
+          + (st ? '<button class="btn btn-sec" data-st="" data-dia="' + k + '">Limpar</button>' : "") + "</div>" : "") + "</td></tr>";
+    });
+    $("corpoSt").innerHTML = html || '<tr><td colspan="4">Nada neste filtro.</td></tr>';
+    $("resumoSt").innerHTML = '<span class="chip c-ok">' + n.pago + ' pagas</span><span class="chip c-deve">' + n.deve + ' pendentes</span><span class="chip c-pend">' + n.aguardando + " aguardando confirmação</span>";
+  }
+  $("corpoSt").addEventListener("click", function(e){ var b = e.target.closest("button[data-dia]"); if(b) gravar(deIso(b.dataset.dia), {status: b.dataset.st || null}); });
+  $("filtroSt").addEventListener("click", function(e){
+    var b = e.target.closest("button[data-f]"); if(!b) return;
+    filtroSt = b.dataset.f; Array.prototype.forEach.call(this.children, function(x){ x.classList.toggle("on", x === b); }); renderPlanilha(new Date());
+  });
+
+  // ---------- Configurações: ordem do rodízio, hora e início (POST /dashboards/pelinha/config) ----------
+  var listaCfg = [];
+  function montarCfg(){
+    if(!$("cfgPelinha")) return;
+    listaCfg = (DADOS.lista || []).slice();
+    $("cfgHora").value = DADOS.hora || "15:00"; $("cfgInicio").value = DADOS.inicio || "2026-04-01";
+    desenharLista();
+  }
+  function desenharLista(){
+    $("cfgLista").innerHTML = listaCfg.map(function(n, i){
+      return '<div class="pessoa-r"><b>' + (i+1) + 'º</b><input class="entrada" maxlength="40" data-i="' + i + '" value="' + esc(n) + '" aria-label="Pessoa ' + (i+1) + '">'
+        + '<button class="btn btn-sec btn-ic" type="button" data-mv="-1" data-i="' + i + '" title="Subir"' + (i ? "" : " disabled") + '>↑</button>'
+        + '<button class="btn btn-sec btn-ic" type="button" data-mv="1" data-i="' + i + '" title="Descer"' + (i < listaCfg.length-1 ? "" : " disabled") + '>↓</button>'
+        + '<button class="btn btn-pend btn-ic" type="button" data-rm="' + i + '" title="Tirar do rodízio">✕</button></div>';
+    }).join("");
+  }
+  if($("cfgPelinha")){
+    $("cfgLista").addEventListener("input", function(e){ if(e.target.dataset.i !== undefined) listaCfg[+e.target.dataset.i] = e.target.value; });
+    $("cfgLista").addEventListener("click", function(e){
+      var b = e.target.closest("button"); if(!b) return;
+      if(b.dataset.rm !== undefined){ listaCfg.splice(+b.dataset.rm, 1); }
+      else { var i = +b.dataset.i, j = i + (+b.dataset.mv), t = listaCfg[i]; listaCfg[i] = listaCfg[j]; listaCfg[j] = t; }
+      desenharLista();
+    });
+    $("cfgAdd").onclick = function(){ var v = $("cfgNovo").value.trim(); if(v){ listaCfg.push(v); $("cfgNovo").value = ""; desenharLista(); } };
+    $("cfgNovo").addEventListener("keydown", function(e){ if(e.key === "Enter") $("cfgAdd").click(); });
+    $("cfgDesfazer").onclick = montarCfg;
+    $("cfgSalvar").onclick = function(){
+      var b = this; b.disabled = true;
+      fetch("/dashboards/pelinha/config", {method:"POST", headers:{"Content-Type":"application/json"},
+            body: JSON.stringify({lista: listaCfg.map(function(n){ return n.trim(); }).filter(Boolean), hora: $("cfgHora").value, inicio: $("cfgInicio").value})})
+        .then(function(r){ return r.json().then(function(j){ if(!r.ok) throw new Error(j.detail || r.status); return j; }); })
+        .then(function(j){ DADOS = j; lerHora(); redesenhar(); montarCfg(); mostrarSalvo("Configurações salvas"); })
+        .catch(function(e){ mostrarSalvo("Não salvou: " + e.message); })
+        .then(function(){ b.disabled = false; });
+    };
+  }
+
+  // ---------- Editor de dia ----------
+  var edDia = null;
+  function abrirEditor(d){
+    if(!PODE_EDITAR) return;
+    edDia = d;
+    $("edTitulo").textContent = DIAS_EXT[d.getDay()].replace(/^./, function(c){ return c.toUpperCase(); }) + ", " + p2(d.getDate()) + "/" + p2(d.getMonth()+1) + "/" + d.getFullYear();
+    var auto = nomeAuto(d), r = registro(d);
+    $("edSub").textContent = auto ? ("Rodízio: " + auto + (r.nome != null && r.nome !== auto ? " · trocado neste dia" : "")) : "Dia fora do rodízio. Coloque um nome para ter pelinha neste dia.";
+    $("edNome").value = nomeDo(d);
+    $("edRodizio").style.display = auto ? "" : "none";
+    $("editor").classList.add("aberto");
+    setTimeout(function(){ $("edNome").focus(); $("edNome").select(); }, 50);
+  }
+  function fecharEditor(){ $("editor").classList.remove("aberto"); edDia = null; }
+  $("editor").addEventListener("click", function(e){ if(e.target === this) fecharEditor(); });
+  document.addEventListener("keydown", function(e){ if(e.key === "Escape" && $("editor").classList.contains("aberto")) fecharEditor(); });
+  $("edSalvar").onclick = function(){ var v = $("edNome").value.trim(); gravar(edDia, {nome: v === nomeAuto(edDia) ? null : v}); fecharEditor(); };
+  $("edNome").addEventListener("keydown", function(e){ if(e.key === "Enter") $("edSalvar").click(); });
+  $("edRodizio").onclick = function(){ gravar(edDia, {nome: null}); fecharEditor(); };
+  $("edPago").onclick = function(){ gravar(edDia, {status: "pago"}); fecharEditor(); };
+  $("edDeve").onclick = function(){ gravar(edDia, {status: "deve"}); fecharEditor(); };
+  $("edLimparCor").onclick = function(){ gravar(edDia, {status: null}); fecharEditor(); };
+  $("btnPago").onclick = function(){ if(vez) gravar(vez, {status: "pago"}); };
+  $("btnDeve").onclick = function(){ if(vez) gravar(vez, {status: "deve"}); };
+  $("btnEditarAgora").onclick = function(){ if(vez) abrirEditor(vez); };
+
+  // ---------- Avisos (mesmo esquema da Escala de almoço: carrilhão, painel de aeroporto, voz e mp3) ----------
+  AvisosEquipe.iniciar({fontes: ["pelinha"], dados: {pelinha: DADOS}, audio: "/dashboards/pelinha/audio", chave: "ow-pelinha",
+                        aoPagar: function(dia){ gravar(deIso(dia), {status: "pago"}); }});
+  var A = AvisosEquipe;
+  function renderSom(){
+    var e = A.estado(), el = $("estadoSom");
+    el.className = "estado " + (e.liberado ? "on" : "off");
+    el.textContent = e.liberado ? "Aviso ativo. Deixe esta página aberta para tocar a cobrança no horário."
+                                : "O navegador só libera o som depois de um clique. Ative abaixo e deixe esta página aberta.";
+    $("btnAtivar").style.display = e.liberado ? "none" : "";
+    $("audioInfo").textContent = e.temMp3 ? "Toca o áudio da cobrança antes do anúncio" : "Sem arquivo de áudio: só o carrilhão e a voz";
+    var sel = $("optVozNome"), vs = A.vozes(), atual = A.vozAtual();
+    if(sel.options.length !== vs.length + 1){
+      sel.innerHTML = '<option value="">Thalita (Central) · padrão</option>';   // gerada pela Central: igual em qualquer navegador
+      vs.forEach(function(v){ var o = document.createElement("option"); o.value = v.name; o.textContent = v.name + " (" + v.lang + ") · do navegador"; sel.appendChild(o); });
+    }
+    sel.value = atual ? atual.name : "";
+  }
+  A.aoMudar(renderSom);
+  $("optAudio").checked = A.pref.audio; $("optVoz").checked = A.pref.voz; $("optPre").checked = A.pref.pre;
+  $("optVol").value = A.pref.vol; $("volTxt").textContent = A.pref.vol + "%";
+  $("optAudio").onchange = function(){ A.pref.audio = this.checked; A.salvarPref(); };
+  $("optVoz").onchange = function(){ A.pref.voz = this.checked; A.salvarPref(); };
+  $("optPre").onchange = function(){ A.pref.pre = this.checked; A.salvarPref(); renderAvisos(new Date()); };
+  $("optVol").oninput = function(){ A.pref.vol = +this.value; $("volTxt").textContent = A.pref.vol + "%"; A.salvarPref(); };
+  $("optVozNome").onchange = function(){ A.escolherVoz(this.value); };
+  $("btnAtivar").onclick = function(){ if(window.AtencaoCentral) AtencaoCentral.pedir(); A.anunciar("Atenção, por favor. O aviso da pelinha da OneWay IT está ativado."); };
+  $("btnTestar").onclick = function(){ A.testar("pelinha"); };
+
+  // avisos de hoje (ou do próximo dia com pelinha), com a mesma etiqueta do almoço
+  function renderAvisos(a){
+    var base = new Date(a.getFullYear(), a.getMonth(), a.getDate()), evs = A.eventos(base), titulo = "Avisos de hoje";
+    var ultimo = evs.length ? (function(){ var t = new Date(base); t.setHours(evs[evs.length-1].h, evs[evs.length-1].m + 5); return t; })() : null;
+    if(!evs.length || a > ultimo){
+      for(var i = 0; i < 60; i++){ base.setDate(base.getDate()+1); evs = A.eventos(base); if(evs.length) break; }
+      titulo = "Avisos de " + A.diaExtenso(base) + ", " + p2(base.getDate()) + "/" + p2(base.getMonth()+1);
+    }
+    $("tituloAvisos").textContent = titulo;
+    var prox = false, html = "";
+    evs.forEach(function(ev){
+      var t = new Date(base); t.setHours(ev.h, ev.m, 0, 0); var chip;
+      if(!A.ativo(ev, base)) chip = statusDo(base) === "pago" && ev.fonte === "pelinha" ? '<span class="chip c-ok">Pago</span>' : '<span class="chip c-off">Desligado</span>';
+      else if(t <= a) chip = '<span class="chip c-ok">Avisado</span>';
+      else if(!prox){ chip = '<span class="chip c-prox">Próximo</span>'; prox = true; }
+      else chip = '<span class="chip c-pend">Agendado</span>';
+      html += '<div class="item"><span class="h">' + p2(ev.h) + ":" + p2(ev.m) + '</span><span class="t">' + esc(ev.lista) + "<small>" + esc(ev.titulo) + "</small></span>" + chip + "</div>";
+    });
+    $("listaAvisos").innerHTML = html || '<div class="item"><span class="t">Nenhuma pelinha agendada.</span></div>';
+    var pm = (MM + 55) % 60, ph = MM >= 5 ? HH : HH - 1;
+    $("preInfo").textContent = "Às " + ph + "h" + p2(pm);
+  }
+
+  // ---------- Relógio ----------
+  var diaRender = iso(new Date());
+  function tick(){
+    var a = new Date();
+    $("hora").innerHTML = p2(a.getHours()) + ":" + p2(a.getMinutes()) + "<span>:" + p2(a.getSeconds()) + "</span>";
+    $("data").textContent = DIAS[a.getDay()] + ", " + a.getDate() + " de " + MESES[a.getMonth()] + " de " + a.getFullYear();
+    var hr = a.getHours();
+    $("saudacao").textContent = (hr < 12 ? "Bom dia" : hr < 18 ? "Boa tarde" : "Boa noite") + ", equipe!";
+    if(iso(a) !== diaRender){ diaRender = iso(a); anoAtivo = a.getFullYear(); mesAtivo = a.getMonth(); redesenhar(); }
+    else renderAgora(a);
+    if(a.getSeconds() === 0) renderAvisos(a);
+  }
+  if(!PODE_EDITAR) ["btnPago", "btnDeve", "btnEditarAgora"].forEach(function(id){ $(id).style.display = "none"; });
+  lerHora();
+  renderSom();
+  montarCfg();
+  redesenhar();
+  tick();
+  setInterval(tick, 1000);
+  setInterval(sincronizar, 60000);   // outras telas veem o que foi marcado aqui
+})();
+{% endraw %}</script>
+</body>
+</html>

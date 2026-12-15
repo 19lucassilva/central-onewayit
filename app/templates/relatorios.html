@@ -1,0 +1,61 @@
+{% extends "base.html" %}{% set pagina='relatorios' %}
+{% block titulo %}Relatórios{% endblock %}
+{% block cabeca %}<h2>Relatório técnico</h2><div class="sub-cab"><span class="ponto"></span>Tarefas com tempo lançado no período · o CSV sai no mesmo formato do GLPI (Ferramentas › Relatórios)</div>{% endblock %}
+{% block acoes %}{% from "_icones.html" import ic %}{% if lista %}<a class="botao acao" href="/relatorios/tecnico.csv?inicio={{ inicio }}&fim={{ fim }}&tecnico_id={{ tecnico_id }}&empresa_id={{ empresa_id }}">{{ ic('documento') }}Exportar CSV</a>{% endif %}{% endblock %}
+{% block conteudo %}{% from "_icones.html" import ic %}
+<form method="get" class="cartao bloco">
+  <input type="hidden" name="pesquisar" value="1">
+  <div class="grade2" style="grid-template-columns: repeat(auto-fit, minmax(180px, 1fr))">
+    <div class="campo"><label>Data inicial</label><input type="date" name="inicio" value="{{ inicio }}" required></div>
+    <div class="campo"><label>Data final</label><input type="date" name="fim" value="{{ fim }}" required></div>
+    <div class="campo"><label>Técnico</label><select name="tecnico_id"><option value="0">Todos</option>{% for t in tecnicos_rel %}<option value="{{ t.id }}" {{ 'selected' if tecnico_id==t.id }}>{{ t.nome }}{{ ' (inativo)' if not t.ativo }}</option>{% endfor %}</select></div>
+    <div class="campo"><label>Cliente</label><select name="empresa_id"><option value="0">Todos</option>{% for e in empresas %}<option value="{{ e.id }}" {{ 'selected' if empresa_id==e.id }}>{{ e.nome }}</option>{% endfor %}</select></div>
+  </div>
+  <button class="botao acao">{{ ic('busca') }}Pesquisar</button>
+</form>
+
+{% if lista is not none %}
+{% if not lista %}
+<div class="aviso">Nenhuma tarefa com tempo lançado entre {{ inicio|fmt }} e {{ fim|fmt }} com esses filtros.</div>
+{% else %}
+<div class="kpis">
+  <div class="kpi"><div class="icone t-azul">{{ ic('relogio') }}</div><div class="val">{{ total|horas }}</div><div class="rot">Horas lançadas</div><div class="sub">{{ inicio|fmt }} a {{ fim|fmt }}</div></div>
+  <div class="kpi"><div class="icone t-laranja">{{ ic('tarefa') }}</div><div class="val">{{ lista|length }}</div><div class="rot">Tarefas</div></div>
+  <div class="kpi"><div class="icone t-azul">{{ ic('lista') }}</div><div class="val">{{ lista|map(attribute='chamado_id')|unique|list|length }}</div><div class="rot">Chamados</div></div>
+  <div class="kpi"><div class="icone t-laranja">{{ ic('equipe') }}</div><div class="val">{{ resumo|length }}</div><div class="rot">Técnicos</div></div>
+</div>
+
+{% if resumo|length > 1 %}
+<div class="cartao bloco">
+  <h3>Por técnico</h3>
+  <div class="rolagem"><table class="tab">
+    <thead><tr><th>Técnico</th><th class="num">Chamados</th><th class="num">Tarefas</th><th class="num">Horas</th></tr></thead>
+    <tbody>{% for n, m, q, c in resumo %}<tr><td><b>{{ n }}</b></td><td class="num">{{ c }}</td><td class="num">{{ q }}</td><td class="num">{{ m|horas }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+</div>
+{% endif %}
+
+<div class="cartao">
+  <div class="rolagem"><table class="tab">
+    <thead><tr><th>Demanda</th><th>Data</th><th>Cliente</th><th>Tipo de atendimento</th><th>Requerente</th><th>Atividade</th><th>Analista</th><th>Categoria</th><th class="num">Tempo</th></tr></thead>
+    <tbody>
+    {% for t in lista %}
+    <tr>
+      <td class="num"><a href="/chamados/{{ t.chamado_id }}"><b>{{ t.chamado_id }}</b></a></td>
+      <td class="num" style="white-space:nowrap">{{ t.inicio|fmt(False) }}</td>
+      <td>{{ t.chamado.empresa.nome if t.chamado.empresa else '—' }}</td>
+      <td class="mini">{{ t.tipo.nome if t.tipo else '—' }}</td>
+      <td class="mini">{{ t.chamado.solicitante.nome if t.chamado.solicitante else '—' }}</td>
+      <td class="mini" style="min-width:260px">{{ (t.descricao or '')|striptags|truncate(160) }}</td>
+      <td>{{ t.tecnico.nome if t.tecnico else '—' }}</td>
+      <td class="mini">{{ t.chamado.categoria.caminho if t.chamado.categoria else '—' }}</td>
+      <td class="num">{{ t.minutos|horas }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+    <tfoot><tr><td colspan="8"><b>Total</b></td><td class="num"><b>{{ total|horas }}</b></td></tr></tfoot>
+  </table></div>
+</div>
+{% endif %}
+{% endif %}
+{% endblock %}

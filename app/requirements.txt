@@ -1,0 +1,17 @@
+fastapi==0.115.*
+uvicorn[standard]==0.30.*
+sqlalchemy==2.0.*
+psycopg[binary]==3.2.*
+jinja2==3.1.*
+python-multipart==0.0.*
+itsdangerous==2.2.*
+bcrypt==4.2.*
+httpx==0.27.*
+apscheduler==3.10.*
+pymysql==1.1.*
+openpyxl==3.1.*
+edge-tts==7.*   # voz Thalita (a mesma do Edge) gerada no servidor para os avisos dos Dashboards   # Relatório exportável em .xlsx (modelo de relatório técnico)
+pillow==11.*
+pillow-heif==0.*
+faster-whisper==1.*
+av==15.*   # o faster-whisper 1.x passa metadata_errors, que o PyAV 16 tirou

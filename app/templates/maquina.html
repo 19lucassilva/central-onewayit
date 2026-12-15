@@ -1,0 +1,61 @@
+{% extends "base.html" %}{% set pagina='inventario' %}
+{% block titulo %}{{ m.nome }}{% endblock %}
+{% block cabeca %}<div class="rotulo">Inventário</div><h2>{{ m.nome }}</h2>{% endblock %}
+{% block conteudo %}{% from "_icones.html" import ic %}
+<a href="/inventario?empresa_id={{ m.empresa_id or 0 }}" class="voltar">← Inventário{{ ' de ' ~ m.empresa.nome if m.empresa }}</a>
+<div class="duas">
+<div class="coluna">
+  <div class="kpis">
+    <div class="kpi"><div class="icone t-laranja">{{ ic('maquina') }}</div><div class="rot" style="margin-top:0">{{ {'estacao':'Estação','notebook':'Notebook','servidor':'Servidor'}[m.tipo] }}</div><div class="sub"><b>{{ m.fabricante or '' }} {{ m.modelo or '' }}</b><br>Série {{ m.serial or '—' }}</div></div>
+    <div class="kpi"><div class="icone t-azul">{{ ic('raio') }}</div><div class="rot" style="margin-top:0">Hardware</div><div class="sub">{{ m.cpu or '—' }}<br>{{ m.ram_mb|mb if m.ram_mb else '—' }} RAM{% if m.disco_gb %} · {{ m.disco_gb }} GB disco{% endif %}</div></div>
+    <div class="kpi"><div class="icone t-verde">{{ ic('escudo') }}</div><div class="rot" style="margin-top:0">Sistema</div><div class="sub">{{ m.so or '—' }}{% if m.so_versao %}<br>{{ m.so_versao }}{% endif %}{% if m.antivirus %}<br>Antivírus: {{ m.antivirus }}{% endif %}</div></div>
+  </div>
+  {% if dados.erro %}<div class="aviso erro">Não foi possível ler o detalhe no OCS: {{ dados.erro }}</div>{% endif %}
+  <div class="grade2">
+    <div class="cartao"><div class="cartao-topo"><h3>Discos</h3></div>
+      <table class="tab"><tbody>{% for d in dados.get('discos', []) %}{% set tot = (d.total_mb or 0)|float %}{% set liv = (d.livre_mb or 0)|float %}
+        <tr><td><b>{{ d.letra }}</b> <span class="mini">{{ d.sistema or '' }}</span></td><td style="width:45%">{% if tot %}<span class="uso"><span style="width:{{ (100*(tot-liv)/tot)|round }}%" class="{{ 'cheio' if liv/tot < 0.1 }}"></span></span>{% endif %}</td><td class="num">{{ liv|mb }} livres de {{ tot|mb }}</td></tr>
+      {% else %}<tr><td class="vazio">Sem dados.</td></tr>{% endfor %}</tbody></table></div>
+    <div class="cartao"><div class="cartao-topo"><h3>Rede</h3></div>
+      <table class="tab"><tbody>{% for n in dados.get('rede', []) %}<tr><td>{{ n.descricao or '' }}<div class="mini num">{{ n.mac or '' }}</div></td><td class="num">{{ n.ip }}</td></tr>{% else %}<tr><td class="vazio">Sem dados.</td></tr>{% endfor %}</tbody></table></div>
+  </div>
+  <div class="cartao">
+    <div class="cartao-topo"><h3>Programas instalados</h3><span class="nota">{{ softwares|length }} programas</span></div>
+    <div style="padding:0 18px 12px"><input id="filtroSw" placeholder="Filtrar programa ou versão" oninput="filtrarTabela(this,'tabSw')"></div>
+    <div class="rolagem" style="max-height:480px"><table class="tab" id="tabSw"><thead><tr><th>Programa</th><th>Versão</th><th>Editor</th></tr></thead><tbody>
+      {% for s in softwares %}<tr><td>{{ s[0] }}</td><td class="num">{{ s[1] }}</td><td class="mini">{{ s[2] }}</td></tr>{% else %}<tr><td colspan="3" class="vazio">Sem lista de programas.</td></tr>{% endfor %}
+    </tbody></table></div>
+  </div>
+  <div class="cartao"><div class="cartao-topo"><h3>Chamados deste computador</h3><a href="/chamados/novo?empresa_id={{ m.empresa_id or 0 }}" class="botao pequeno">{{ ic('novo') }}Abrir chamado</a></div>
+    <table class="tab"><tbody>{% for c in chamados %}<tr class="clicavel" onclick="location.href='/chamados/{{ c.id }}'"><td class="num">#{{ c.id }}</td><td>{{ c.titulo }}</td><td>{% include "_status.html" %}</td><td class="mini">{{ c.aberto_em|fmt(False) }}</td></tr>{% else %}<tr><td class="vazio">Nenhum chamado vinculado.</td></tr>{% endfor %}</tbody></table></div>
+</div>
+<aside class="lado">
+  <div class="cartao destaque-remoto"><h3>Acesso remoto</h3>
+    {% if m.rustdesk_id %}
+      <div class="id-remoto">{{ m.rustdesk_id }}</div>
+      <a class="botao acao largo conectar" href="rustdesk://connection/new/{{ m.rustdesk_id }}">{{ ic('remoto') }}Conectar pelo RustDesk</a>
+      <button type="button" class="botao pequeno largo" onclick="copiar('{{ m.rustdesk_id }}', this)">{{ ic('copiar') }}Copiar ID</button>
+    {% else %}<div class="mini">Sem ID do RustDesk. Ele aparece sozinho quando o GLPI Agent inventaria uma máquina com o RustDesk instalado — ou preencha abaixo.</div>{% endif %}
+    {% if m.anydesk_id %}<a class="botao pequeno largo" href="anydesk:{{ m.anydesk_id }}">AnyDesk · {{ m.anydesk_id }}</a>{% endif %}
+    {% if m.acesso_obs %}<div class="mini">{{ m.acesso_obs }}</div>{% endif %}
+  </div>
+  <div class="cartao"><h3>Situação</h3>
+    <div class="kv"><span>Usuário</span><span>{{ m.usuario or '—' }}</span></div>
+    <div class="kv"><span>Domínio</span><span>{{ m.dominio or '—' }}</span></div>
+    <div class="kv"><span>IP</span><span class="num">{{ m.ip or '—' }}</span></div>
+    <div class="kv"><span>Último inventário</span><span>{{ m.ultimo_inventario|fmt if m.ultimo_inventario else '—' }}</span></div>
+    <div class="kv"><span>Fonte</span><span>{{ {'agente':'GLPI Agent','ocs':'OCS (leitura)','manual':'Cadastro manual'}[m.origem] }}{% if m.tag %} · TAG {{ m.tag }}{% endif %}</span></div>
+  </div>
+  <form method="post" action="/inventario/{{ m.id }}" class="cartao"><h3>Editar</h3>
+    <div class="campo"><label>Cliente</label><select name="empresa_id"><option value="0">—</option>{% for e in empresas %}<option value="{{ e.id }}" {{ 'selected' if e.id==m.empresa_id }}>{{ e.nome }}</option>{% endfor %}</select></div>
+    <div class="campo"><label>Local</label><select name="local_id"><option value="0">—</option>{% for l in locais %}<option value="{{ l.id }}" {{ 'selected' if l.id==m.local_id }}>{{ l.nome }}</option>{% endfor %}</select></div>
+    <div class="campo"><label>Tipo</label><select name="tipo">{% for t, l in [('estacao','Estação'),('notebook','Notebook'),('servidor','Servidor')] %}<option value="{{ t }}" {{ 'selected' if m.tipo==t }}>{{ l }}</option>{% endfor %}</select></div>
+    <div class="campo"><label>ID RustDesk</label><input name="rustdesk_id" value="{{ m.rustdesk_id or '' }}" inputmode="numeric"></div>
+    <div class="campo"><label>ID AnyDesk</label><input name="anydesk_id" value="{{ m.anydesk_id or '' }}"></div>
+    <div class="campo"><label>Observação de acesso</label><input name="acesso_obs" value="{{ m.acesso_obs or '' }}" placeholder="Ex.: pedir autorização ao usuário antes"></div>
+    <div class="campo"><label>Situação</label><select name="ativo"><option value="1">Ativa</option><option value="0" {{ 'selected' if not m.ativo }}>Desativada (some das listas)</option></select></div>
+    <button class="botao pequeno">Salvar</button>
+  </form>
+</aside>
+</div>
+{% endblock %}

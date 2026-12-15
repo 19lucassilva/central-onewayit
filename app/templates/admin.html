@@ -1,0 +1,682 @@
+{% extends "base.html" %}{% set pagina='adm-' ~ aba %}
+
+{% set titulos = {'empresas': ('Administração', 'Entidades (clientes) e locais'), 'usuarios': ('Administração', 'Usuários (clientes)'), 'tecnicos': ('Administração', 'Técnicos da OneWay IT'), 'grupos': ('Administração', 'Grupos de atendimento'),
+  'regras': ('Configuração', 'Regras de negócio para chamados'), 'perfis': ('Configuração', 'Perfis de acesso'), 'categorias': ('Configuração', 'Categorias ITIL'),
+  'atividades': ('Configuração', 'Tipos de atividade'), 'modelos': ('Configuração', 'Modelos de tarefa'), 'solucoes': ('Configuração', 'Tipos de solução'), 'status': ('Configuração', 'Status dos chamados'), 'formularios': ('Configuração', 'Formulários'),
+  'sla': ('Configuração', 'SLAs'), 'email': ('Notificações', 'E-mail'), 'whatsapp': ('Notificações', 'WhatsApp'), 'fechamento': ('Notificações', 'Fechamento de horas'), 'automaticas': ('Configuração', 'Ações automáticas')} %}
+{% block titulo %}{{ titulos.get(aba, ('', 'Cadastros'))[1] }}{% endblock %}
+{% block cabeca %}<div class="rotulo">{{ titulos.get(aba, ('Cadastros',''))[0] }}</div>{% if aba=='categorias' and lista is not none %}<h2><a href="/admin?aba=categorias" style="color:var(--tinta-fraca)">Categorias</a> › {{ srv.nome if srv else 'Busca em todos os serviços' }}</h2><div class="sub-cab"><span class="ponto"></span>{{ lista|rejectattr('nivel','equalto',1)|list|length if not srv else lista|length }} categoria{{ 's' }} {{ ('de ' ~ total_srv) if srv }}{{ ' (com filtro)' if f.q or f.situacao or f.tipo }}</div>{% else %}<h2>{{ titulos.get(aba, ('', 'Cadastros'))[1] }}</h2>{% endif %}{% endblock %}
+{% block acoes %}{% if aba=='categorias' %}{% from "_icones.html" import ic %}{% if lista is not none %}<a class="botao suave" href="/admin?aba=categorias">{{ ic('voltar') }}Serviços</a>{% endif %}{% if srv %}<a class="botao acao" href="/admin?aba=categorias&servico={{ srv.id }}&nova={{ srv.id }}#nova-cat">{{ ic('mais') }}Nova categoria</a>{% else %}<a class="botao acao" href="/admin?aba=categorias&nova=0#nova-cat">{{ ic('mais') }}Novo serviço</a>{% endif %}{% endif %}{% endblock %}
+{% block conteudo %}{% from "_icones.html" import ic, sel_duracao %}
+{% macro abas_situacao(aba, situacao, n, extra='') %}<div class="abas" style="margin-bottom:12px">{% for k, rot in [('ativos', 'Ativos'), ('inativos', 'Inativos'), ('todos', 'Todos')] + ([('lixeira', 'Lixeira')] if 'lixeira' in n else []) %}<a href="?aba={{ aba }}&situacao={{ k }}{{ extra }}" class="{{ 'on' if situacao == k }}">{{ rot }} ({{ n[k] }})</a>{% endfor %}</div>{% endmacro %}
+{% if aba=='empresas' %}
+{% set ed = (empresas|selectattr('id','equalto',editar)|first) if editar else none %}
+{% set inventario_ativo = false %}{# TAG do inventário, máquinas e GLPI Agent: fora de uso por enquanto #}
+{% if inventario_ativo and soltas %}<div class="aviso alerta">TAGs do inventário ainda sem empresa: {% for t, n in soltas %}<b>{{ t }}</b> ({{ n }}){{ ', ' if not loop.last }}{% endfor %}. Edite a empresa e preencha o campo <b>TAG do inventário</b> — as máquinas se ligam na hora.</div>{% endif %}
+{{ abas_situacao(aba, situacao, contagem_situacao) }}
+<div class="duas">
+<div class="cartao"><div class="rolagem"><table class="tab"><thead><tr><th>Empresa</th><th>Domínios de e-mail</th>{% if inventario_ativo %}<th>TAG do inventário</th><th>Máquinas</th>{% endif %}<th>Usuários</th><th></th></tr></thead><tbody>
+{% for e in empresas_lista %}<tr class="{{ 'sel' if ed and ed.id==e.id }}" style="{{ 'opacity:.5' if not e.ativo }}"><td><a href="/admin/empresas/{{ e.id }}"><b>{{ e.nome }}</b></a>{% if not e.ativo %} <span class="etiqueta">inativa</span>{% endif %}{% if e.cnpj %}<div class="mini">{{ e.cnpj }}</div>{% endif %}</td><td class="mini">{{ e.dominios or '—' }}</td>{% if inventario_ativo %}<td>{% for t in e.tags %}<span class="etiqueta">{{ t }}</span> {% else %}<span class="mini">—</span>{% endfor %}</td><td class="num">{{ maq.get(e.id, 0) }}</td>{% endif %}<td class="num">{{ e.usuarios|length }}</td><td style="white-space:nowrap"><a href="/admin/empresas/{{ e.id }}" class="botao pequeno suave">Abrir</a>{% if e.nome != 'OneWay IT' and u.pode('entidades.excluir') %}<form method="post" action="/admin/empresas/{{ e.id }}/alternar" style="display:inline"{% if e.ativo %} onsubmit="return confirm('Desativar {{ e.nome }}? Os usuários da empresa perdem o acesso; os chamados ficam como histórico.')"{% endif %}><button class="botao pequeno suave">{{ 'Desativar' if e.ativo else 'Ativar' }}</button></form>{% endif %}</td></tr>{% else %}<tr><td colspan="6" class="mini">Nenhuma empresa {{ 'inativa' if situacao == 'inativos' else 'ativa' if situacao == 'ativos' else '' }}.</td></tr>{% endfor %}
+</tbody></table></div></div>
+<div class="lado">
+<form method="post" action="/admin/empresas" class="cartao"><h3>{{ 'Editar ' ~ ed.nome if ed else 'Nova empresa' }}</h3>
+  <input type="hidden" name="id" value="{{ ed.id if ed else 0 }}">
+  <div class="campo"><label>Nome</label><input name="nome" required value="{{ ed.nome if ed else '' }}"></div>
+  <div class="campo"><label>CNPJ</label><input name="cnpj" value="{{ ed.cnpj or '' if ed else '' }}"></div>
+  <div class="campo"><label>Domínios de e-mail (vírgula)</label><input name="dominios" value="{{ ed.dominios or '' if ed else '' }}" placeholder="cliente.com.br, cliente.com"></div>
+  {% if inventario_ativo %}<div class="campo"><label>TAG do inventário (OCS / GLPI Agent)</label><input name="tag_inventario" value="{{ ed.tag_inventario or '' if ed else '' }}" placeholder="NMBM"></div>{% endif %}
+  <div class="mini">Remetentes desses domínios viram chamados e cadastros automaticamente.</div>
+  <div class="ferramentas"><button class="botao acao">{{ 'Salvar' if ed else 'Cadastrar' }}</button>{% if ed %}<a href="?aba=empresas" class="botao suave">Cancelar</a>{% endif %}</div>
+</form>
+{% if ed %}
+<div class="cartao"><h3>Locais de {{ ed.nome }}</h3>
+  {% for l in ed.locais %}<div class="kv" style="{{ 'opacity:.5' if not l.ativo }}"><span>{{ l.nome }}{% if l.endereco %}<br><small class="mini">{{ l.endereco }}</small>{% endif %}</span><span><form method="post" action="/admin/locais/{{ l.id }}/remover"><button class="fantasma mini">{{ 'desativar' if l.ativo else 'ativar' }}</button></form></span></div>{% else %}<div class="mini">Nenhum local. Ex.: Sede, Filial Contagem, 3º andar.</div>{% endfor %}
+  <form method="post" action="/admin/empresas/{{ ed.id }}/local" class="col-form"><input name="nome" placeholder="Nome do local" required><input name="endereco" placeholder="Endereço (opcional)"><button class="botao pequeno">Adicionar local</button></form>
+</div>
+{% if inventario_ativo %}<div class="cartao"><h3>GLPI Agent de {{ ed.nome }}</h3>
+  <div class="mini">Instale o GLPI Agent (MSI, Windows) nas máquinas deste cliente com o comando abaixo. O inventário chega aqui a cada 12 h, já ligado à empresa, com o ID do RustDesk.</div>
+  <div class="copiavel"><code id="cmdAgente">msiexec /i GLPI-Agent-1.21-x64.msi /quiet SERVER="{{ APP_URL }}/inventario/agente/{{ ed.token_agente }}" TAG="{{ ed.tags[0] if ed.tags else 'CLIENTE' }}" RUNNOW=1 EXECMODE=1</code><button type="button" class="botao pequeno" onclick="copiar(document.getElementById('cmdAgente').innerText, this)">{{ ic('copiar') }}</button></div>
+  <form method="post" action="/admin/empresas/{{ ed.id }}/token" onsubmit="return confirm('Gerar novo endereço? Os agentes já instalados param de enviar até receberem o novo SERVER.')"><button class="botao pequeno suave">Gerar novo endereço</button></form>
+</div>{% endif %}
+{% endif %}
+</div>
+</div>
+
+{% elif aba == 'usuarios' and clientes_usu is defined %}
+<div class="aviso">Usuários dos clientes, separados por empresa. Clique na empresa para ver, editar ou cadastrar os usuários dela.</div>
+<div class="cartao">
+  <div class="barra-ferr"><input placeholder="Filtrar empresa" oninput="const t=this.value.toLowerCase();document.querySelectorAll('#cardsUsu .kpi').forEach(c=>c.style.display=c.dataset.nome.includes(t)?'':'none')">
+    <span class="mini">{{ total_usu[0] }} ativos · {{ total_usu[1] }} inativos</span>
+    <div class="ferramentas" style="margin-left:auto"><a class="botao pequeno suave" href="/admin?aba=usuarios&empresa_id=-1">Ver todos em lista</a><a class="botao pequeno suave" href="/admin?aba=usuarios&empresa_id=-1&situacao=lixeira">Lixeira</a></div></div>
+  <div id="cardsUsu" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;padding:14px">
+  {% for e, a, i in clientes_usu %}
+    <a href="/admin?aba=usuarios&empresa_id={{ e.id }}" class="kpi" data-nome="{{ e.nome|lower }}" style="{{ 'opacity:.6' if not a }}">
+      <div class="icone {{ 't-verde' if a else ('t-ambar' if i else 't-azul') }}">{{ ic('predio') }}</div>
+      <div style="font-weight:600;font-size:15px;line-height:1.25">{{ e.nome }}{% if not e.ativo %} <span class="etiqueta">inativa</span>{% endif %}</div>
+      <div class="mini" style="margin-top:6px">{% if a or i %}{{ a }} ativo{{ 's' if a != 1 }}{% if i %} · {{ i }} inativo{{ 's' if i != 1 }}{% endif %}{% else %}Nenhum usuário — cadastrar{% endif %}</div>
+    </a>
+  {% endfor %}
+  </div>
+</div>
+{% elif aba in ('usuarios', 'tecnicos') %}
+{% if request.query_params.get('ok') == 'senha' %}<div class="aviso ok">Senha definida. A pessoa já pode entrar com ela.</div>{% endif %}
+{% set ed = (usuarios|selectattr('id','equalto',editar)|first) if editar else none %}
+{% set tec = aba == 'tecnicos' %}
+{% if not tec %}<div class="ferramentas" style="margin-bottom:10px"><a class="botao suave pequeno" href="/admin?aba=usuarios&empresa_id=0">{{ ic('voltar') }}Empresas</a>{% if ent_usuarios %}<b>{{ ent_usuarios.nome }}</b>{% else %}<b>Todas as empresas</b>{% endif %}</div>{% endif %}
+<div class="aviso">{{ 'Equipe da OneWay IT (e-mails @onewayit.com.br). Login padrão: ow + inicial do nome e do sobrenome (ex.: owcl).' if tec else 'Usuários dos clientes. Login padrão: nome.sobrenome. O perfil “Cliente responsável” vê todos os chamados da empresa.' }} Também é possível entrar com o e-mail. Cada pessoa pode ter <b>mais de um perfil</b>: vale a soma das permissões.</div>
+{% if so_eu %}<div class="aviso">Aqui fica o seu cadastro: você pode atualizar seus dados e sua senha.</div>{% else %}{{ abas_situacao(aba, situacao, contagem_situacao, qemp|default('')) }}{% endif %}
+{% if situacao == 'lixeira' %}<div class="aviso alerta">Lixeira: pessoas excluídas não aparecem nas listas e não acessam a Central. Use <b>Restaurar</b> se a exclusão foi por engano.</div>{% endif %}
+<div class="duas"><div class="cartao"><div class="barra-ferr"><input placeholder="Filtrar por nome, e-mail ou empresa" oninput="filtrarTabela(this,'tabUsu')"><span class="mini">{{ usuarios|length }} {{ 'técnicos' if tec else 'usuários' }}</span></div>
+<div class="rolagem"><table class="tab" id="tabUsu"><thead><tr><th>Nome</th><th>Login</th><th>E-mail</th>{% if not tec %}<th>Empresa</th>{% else %}<th>Grupos</th>{% endif %}<th>Perfis</th><th></th></tr></thead><tbody>
+{% for x in usuarios %}<tr style="{{ 'opacity:.5' if not x.ativo }}" class="{{ 'sel' if ed and ed.id==x.id }}"><td><b>{{ x.nome }}</b>{% if not x.ativo %} <span class="etiqueta">inativo</span>{% endif %}</td><td class="num"><b>{{ x.login or '—' }}</b></td><td class="mini">{{ x.email }}</td>
+<td class="mini">{{ (grupos_de.get(x.id, [])|join(', ') or '—') if tec else (x.empresa.nome if x.empresa else '') }}</td>
+<td>{% for p in x.perfis %}<span class="etiqueta {{ 'acao' if 'admin' in p.lista else ('info' if 'chamado_todos' in p.lista else '') }}">{{ p.nome }}</span> {% endfor %}</td>
+<td style="white-space:nowrap">{% if situacao == 'lixeira' %}<span class="mini">excluído em {{ x.excluido_em|fmt(False) }}</span> {% if u.pode(('tecnicos' if tec else 'usuarios') ~ '.excluir') %}<form method="post" action="/admin/usuarios/{{ x.id }}/restaurar" style="display:inline"><button class="botao pequeno">Restaurar</button></form>{% endif %}{% else %}<a href="?aba={{ aba }}&situacao={{ situacao }}&editar={{ x.id }}{{ qemp|default('') }}" class="botao pequeno suave">Editar</a>{% if x.id != u.id and u.pode(('tecnicos' if tec else 'usuarios') ~ '.excluir') %}<form method="post" action="/admin/usuarios/{{ x.id }}/alternar" style="display:inline"><button class="botao pequeno suave">{{ 'Desativar' if x.ativo else 'Ativar' }}</button></form>
+<form method="post" action="/admin/usuarios/{{ x.id }}/excluir" style="display:inline" onsubmit="return confirm('Excluir {{ x.nome_pessoa }}? A pessoa vai para a Lixeira e pode ser restaurada.')"><input type="hidden" name="volta" value="/admin?aba={{ aba }}&situacao={{ situacao }}{{ qemp|default('') }}"><button class="botao pequeno suave perigo" title="Vai para a Lixeira">Excluir</button></form>{% endif %}{% endif %}</td></tr>{% endfor %}
+</tbody></table></div></div>
+<div class="lado">
+{% if ed or not so_eu %}<form method="post" action="/admin/usuarios" class="cartao"><h3>{{ ('Meu cadastro' if ed.id == u.id else 'Editar ' ~ ed.nome) if ed else ('Novo técnico' if tec else 'Novo usuário') }}</h3>
+  <input type="hidden" name="id" value="{{ ed.id if ed else 0 }}"><input type="hidden" name="voltar" value="{{ aba }}">
+  <div class="campo"><label>Nome</label><input name="nome" required value="{{ ed.nome if ed else '' }}"></div>
+  <div class="campo"><label>E-mail</label><input name="email" type="email" required value="{{ ed.email if ed else '' }}" placeholder="{{ 'nome@onewayit.com.br' if tec else '' }}"></div>
+  <div class="campo"><label>Login</label><input name="login" value="{{ ed.login or '' if ed else '' }}" placeholder="{{ 'vazio = ow + iniciais (ex.: owcl)' if tec else 'vazio = nome.sobrenome' }}" autocapitalize="none"></div>
+  <div class="campo"><label>Empresa</label><select name="empresa_id">{% for e in empresas if e.ativo or (ed and ed.empresa_id==e.id) %}<option value="{{ e.id }}" {{ 'selected' if (ed and ed.empresa_id==e.id) or (not ed and tec and e.nome=='OneWay IT') or (not ed and not tec and ent_usuarios and ent_usuarios.id==e.id) }}>{{ e.nome }}{{ ' (inativa)' if not e.ativo }}</option>{% endfor %}</select></div>
+  {% if u.pode('perfis.atualizar') %}<div class="campo"><label>Perfis de acesso</label><div class="lista-check">{% set meus = ed.perfis|map(attribute='id')|list if ed else [] %}
+    {% for p in perfis %}<label class="opcao"><input type="checkbox" name="perfis" value="{{ p.id }}" {{ 'checked' if p.id in meus or (not ed and p.nome == ('Assistente' if tec else 'Cliente')) }}>{{ p.nome }}</label>{% endfor %}</div></div>{% else %}<div class="mini">Perfis: {{ (ed.perfis|map(attribute='nome')|join(', ')) if ed else ('Assistente' if tec else 'Cliente') }} (só quem altera Perfis muda isso).</div>{% endif %}
+  <div class="campo"><label>Telefone / WhatsApp</label><input name="telefone" value="{{ ed.telefone or '' if ed else '' }}"></div>
+  {% if not ed %}<div class="campo"><label>Senha inicial (opcional)</label><input name="senha" type="password" minlength="8" autocomplete="new-password" placeholder="vazio = a pessoa define pelo link do e-mail"></div>
+  {% else %}<div class="campo"><label>Definir nova senha</label><input name="senha" type="password" minlength="8" autocomplete="new-password" placeholder="vazio = mantém a senha atual"><span class="mini">mínimo 8 caracteres; passe a senha para a pessoa por um canal seguro</span></div>{% endif %}
+  <div class="ferramentas"><button class="botao acao">{{ 'Salvar' if ed else 'Cadastrar e enviar convite' }}</button>{% if ed %}<a href="?aba={{ aba }}{{ qemp|default('') }}" class="botao suave">Cancelar</a>{% endif %}</div>
+</form>{% endif %}
+</div></div>
+
+{% elif aba=='categorias' %}
+{% set okc = request.query_params.get('ok', '') %}
+{% if okc %}{% set pm = okc.split('-') %}
+<div class="aviso {{ 'erro' if okc.startswith('nao') or 'erro' in okc else 'ok' }}">{% if okc.startswith('massa-erro-destino') %}Escolha para onde mover as categorias marcadas.{% elif okc.startswith('massa-erro-tipo') %}Escolha o novo tipo.{% elif okc.startswith('massa-') and pm|length >= 4 %}{{ {'ativar':'Ativadas','desativar':'Desativadas','mover':'Movidas','tipo':'Tipo trocado em'}.get(pm[1], 'Feito') }}: {{ pm[2] }} categoria{{ 's' if pm[2] != '1' }}.{% if pm[3] != '0' %} {{ pm[3] }} não {{ 'pôde' if pm[3]=='1' else 'puderam' }} ser movida{{ 's' if pm[3] != '1' }} (ficaria dentro dela mesma ou com mais de 3 níveis).{% endif %}{% elif okc=='nao-apagada' %}Essa categoria já foi usada (chamado, recorrência, formulário ou regra) ou tem subcategorias: não pode ser apagada. Use Desativar.{% elif okc=='apagada' %}Categoria apagada.{% elif okc=='incluida' %}Categoria incluída.{% else %}Categoria salva.{% endif %}</div>{% endif %}
+
+{% if ed %}
+<form method="post" action="/admin/categorias" class="cartao bloco" id="editar-cat"><h3>Editar {{ ed.caminho }}</h3><input type="hidden" name="id" value="{{ ed.id }}"><input type="hidden" name="volta" value="{{ volta_cat }}">
+  <div class="grade2">
+    <div class="campo"><label>Nome</label><input name="nome" required value="{{ ed.nome }}"></div>
+    <div class="campo"><label>Dentro de</label><select data-busca="Digite para buscar o serviço…" name="pai_id"><option value="0">— é um serviço (nível 1) —</option>{% for c in pais if c.id != ed.id and c.pai_id != ed.id %}<option value="{{ c.id }}" {{ 'selected' if ed.pai_id==c.id }}>{{ c.caminho }}</option>{% endfor %}</select></div>
+    <div class="campo"><label>Tipo</label><select name="tipo"><option value="requisicao">Requisição</option><option value="incidente" {{ 'selected' if ed.tipo=='incidente' }}>Incidente</option><option value="projeto" {{ 'selected' if ed.tipo=='projeto' }}>Projeto (sem SLA)</option></select></div>
+    <div class="campo"><label>Descrição para o cliente</label><input name="descricao" value="{{ ed.descricao or '' }}"></div>
+    <div class="campo"><label>SLA resposta (min)</label><input name="sla_resposta_min" inputmode="numeric" value="{{ ed.sla_resposta_min or '' }}" placeholder="da prioridade"></div>
+    <div class="campo"><label>SLA solução (min)</label><input name="sla_solucao_min" inputmode="numeric" value="{{ ed.sla_solucao_min or '' }}" placeholder="da prioridade"></div>
+    <div class="campo"><label>Ordem <span class="mini">(posição entre as do mesmo nível)</span></label><input name="ordem" type="number" value="{{ ed.ordem or 0 }}"></div>
+  </div>
+  <label class="opcao"><input type="checkbox" name="visivel_cliente" value="1" {{ 'checked' if ed.visivel_cliente }}>Aparece para o cliente no portal</label>
+  <div class="ferramentas"><button class="botao acao">Salvar</button><a href="{{ volta_cat }}{{ '#c' ~ ed.id if ed.pai_id }}" class="botao suave">Cancelar</a></div>
+</form>
+{% endif %}
+
+{% if nova is not none %}
+<form method="post" action="/admin/categorias" class="cartao bloco" id="nova-cat"><h3>{{ 'Novo serviço' if not nova else 'Nova categoria' }}</h3><input type="hidden" name="id" value="0">
+  <div class="grade2">
+    <div class="campo"><label>Nome</label><input name="nome" required autofocus maxlength="120"></div>
+    <div class="campo"><label>Dentro de</label><select data-busca="Digite para buscar o serviço…" name="pai_id"><option value="0">— é um serviço (nível 1) —</option>{% for c in pais %}<option value="{{ c.id }}" {{ 'selected' if nova==c.id }}>{{ c.caminho }}</option>{% endfor %}</select></div>
+    <div class="campo"><label>Tipo</label><select name="tipo"><option value="requisicao">Requisição</option><option value="incidente" {{ 'selected' if f.tipo=='incidente' }}>Incidente</option><option value="projeto" {{ 'selected' if f.tipo=='projeto' }}>Projeto (sem SLA)</option></select></div>
+    <div class="campo"><label>Descrição para o cliente</label><input name="descricao"></div>
+    <div class="campo"><label>SLA resposta (min)</label><input name="sla_resposta_min" inputmode="numeric" placeholder="da prioridade"></div>
+    <div class="campo"><label>SLA solução (min)</label><input name="sla_solucao_min" inputmode="numeric" placeholder="da prioridade"></div>
+  </div>
+  <label class="opcao"><input type="checkbox" name="visivel_cliente" value="1" checked>Aparece para o cliente no portal</label>
+  <div class="ferramentas"><button class="botao acao">Criar</button><a href="{{ volta_cat }}" class="botao suave">Cancelar</a></div>
+</form>
+{% endif %}
+
+{% if lista is none %}
+{# ---------- primeira tela: um cartão por serviço ---------- #}
+<div class="itil-explica">
+  <div class="cartao bloco itil-i"><div class="itil-cab"><span class="ti ti-incidente">I</span><b>Incidente</b></div>
+    <div class="mini">Algo <b>parou ou piorou</b> sem estar planejado: erro, lentidão, sem acesso, equipamento com defeito. O objetivo é <b>restaurar o serviço o quanto antes</b> — entra na fila com prioridade pela urgência × impacto.</div></div>
+  <div class="cartao bloco itil-r"><div class="itil-cab"><span class="ti ti-requisicao">R</span><b>Requisição</b></div>
+    <div class="mini">Um <b>pedido padrão</b>, previsível: criar usuário, liberar acesso, instalar programa, entregar equipamento, orientação. O objetivo é <b>cumprir o pedido no prazo</b> — normalmente com roteiro conhecido.</div></div>
+  <div class="cartao bloco"><div class="itil-cab"><b>Como organizar</b></div>
+    <div class="mini">Serviço (nível 1) agrupa o assunto; cada item final é <b>um incidente, uma requisição ou um projeto</b>, nunca dois ao mesmo tempo. <b>Projeto</b> é trabalho longo e planejado (implantação, migração, mudança de estrutura): segue os status normais, mas <b>não tem SLA</b>. “Duplicado” e “erro operacional” não são categoria: são o tipo da solução.</div></div>
+</div>
+<div class="kpis seis">
+  <div class="kpi"><div class="icone t-laranja">{{ ic('cadastros') }}</div><div class="val">{{ kc.servicos }}</div><div class="rot">Serviços</div></div>
+  <a href="?aba=categorias&tipo=incidente&situacao=ativas" class="kpi"><div class="icone t-erro">{{ ic('alerta') }}</div><div class="val">{{ kc.incidentes }}</div><div class="rot">Itens de incidente</div></a>
+  <a href="?aba=categorias&tipo=requisicao&situacao=ativas" class="kpi"><div class="icone t-azul">{{ ic('novo') }}</div><div class="val">{{ kc.requisicoes }}</div><div class="rot">Itens de requisição</div></a>
+  <a href="?aba=categorias&situacao=sem_uso" class="kpi"><div class="icone t-ambar">{{ ic('espera') }}</div><div class="val">{{ kc.sem_uso }}</div><div class="rot">Itens sem uso</div><div class="sub">nenhum chamado ainda</div></a>
+  <a href="/chamados?l=and&c=categoria&o=vazio&v=" class="kpi"><div class="icone t-alerta">{{ ic('fila') }}</div><div class="val">{{ kc.a_classificar }}</div><div class="rot">Chamados a classificar</div></a>
+  <a href="?aba=categorias&situacao=inativas" class="kpi"><div class="icone t-verde">{{ ic('ok') }}</div><div class="val">{{ kc.inativas }}</div><div class="rot">Inativas</div></a>
+</div>
+<div class="cartao" style="margin-top:16px">
+  <form method="get" class="barra-ferr">
+    <input type="hidden" name="aba" value="categorias">
+    <div class="ferramentas"><input name="q" id="buscaCatGlobal" list="dlCats" autocomplete="off" placeholder="Buscar categoria em todos os serviços…" style="width:300px"><button class="botao pequeno">Buscar</button></div>
+    <div class="ferramentas">
+      <select name="situacao" onchange="this.form.submit()" style="width:150px"><option value="">Todas</option><option value="ativas">Ativas</option><option value="inativas">Inativas</option><option value="sem_uso">Sem uso</option></select>
+      <select name="tipo" onchange="this.form.submit()" style="width:150px"><option value="">Qualquer tipo</option><option value="incidente">Incidentes</option><option value="requisicao">Requisições</option><option value="projeto">Projetos</option></select>
+    </div>
+  </form>
+  <datalist id="dlCats">{% for c in todas|sort(attribute='caminho') if c.pai_id %}<option value="{{ c.caminho }}" data-href="?aba=categorias&servico={{ c.raiz.id }}&destaque={{ c.id }}#c{{ c.id }}"></option>{% endfor %}</datalist>
+  <div class="grade-servicos" id="gradeServicos">
+    {% if kc.a_classificar %}<a href="/chamados?l=and&c=categoria&o=vazio&v=" class="kpi cartao-srv destaque-srv" data-busca="a classificar">
+      <div class="icone t-alerta">{{ ic('fila') }}</div><div class="srv-nome">A classificar</div>
+      <div class="mini">{{ kc.a_classificar }} chamado{{ 's' if kc.a_classificar != 1 }} sem categoria — classificar agora</div></a>{% endif %}
+    {% for k in cartoes %}{% set r = k.r %}
+    <a href="?aba=categorias&servico={{ r.id }}" class="kpi cartao-srv {{ 'inativa' if not r.ativo }}" data-busca="{{ k.busca }}">
+      <div class="icone {{ 't-verde' if r.ativo and not k.sem_uso else ('t-ambar' if r.ativo else 't-azul') }}">{{ ic('cadastros') }}</div>
+      <div class="srv-nome">{{ r.nome }}{% if not r.visivel_cliente %} <span class="etiqueta">interno</span>{% endif %}{% if not r.ativo %} <span class="etiqueta">inativo</span>{% endif %}</div>
+      {% if r.descricao %}<div class="mini srv-desc">{{ r.descricao }}</div>{% endif %}
+      <div class="mini" style="margin-top:6px">{% if k.subs %}{{ k.subs }} subcategoria{{ 's' if k.subs != 1 }} · {{ k.ativas }} ativa{{ 's' if k.ativas != 1 }}{% if k.inativas %} · {{ k.inativas }} inativa{{ 's' if k.inativas != 1 }}{% endif %}{% else %}Nenhuma subcategoria — incluir{% endif %}</div>
+      <div class="srv-numeros"><span title="Itens de incidente"><span class="ti ti-incidente">I</span> {{ k.inc }}</span><span title="Itens de requisição"><span class="ti ti-requisicao">R</span> {{ k.req }}</span>{% if k.proj %}<span title="Itens de projeto"><span class="ti ti-projeto">P</span> {{ k.proj }}</span>{% endif %}<span title="Chamados nestas categorias">{{ k.chamados }} chamado{{ 's' if k.chamados != 1 }}</span></div>
+      {% if k.sem_uso %}<div><span class="etiqueta alerta">{{ k.sem_uso }} sem uso</span></div>{% endif %}
+    </a>
+    {% endfor %}
+    <div class="mini vazio-grade" hidden style="padding:6px 2px">Nenhum serviço com esse nome. Tecle Enter para buscar nas subcategorias.</div>
+  </div>
+</div>
+{% else %}
+{# ---------- dentro do serviço (ou resultado de busca/filtro em todos) ---------- #}
+<div class="cartao">
+  <form method="get" class="barra-ferr">
+    <input type="hidden" name="aba" value="categorias">{% if srv %}<input type="hidden" name="servico" value="{{ srv.id }}">{% endif %}
+    <div class="ferramentas">
+      <select name="situacao" onchange="this.form.submit()" style="width:150px"><option value="">Todas</option><option value="ativas" {{ 'selected' if f.situacao=='ativas' }}>Ativas</option><option value="inativas" {{ 'selected' if f.situacao=='inativas' }}>Inativas</option><option value="sem_uso" {{ 'selected' if f.situacao=='sem_uso' }}>Sem uso</option></select>
+      <select name="tipo" onchange="this.form.submit()" style="width:150px"><option value="">Qualquer tipo</option><option value="incidente" {{ 'selected' if f.tipo=='incidente' }}>Incidentes</option><option value="requisicao" {{ 'selected' if f.tipo=='requisicao' }}>Requisições</option><option value="projeto" {{ 'selected' if f.tipo=='projeto' }}>Projetos</option></select>
+    </div>
+    <div class="ferramentas"><input name="q" value="{{ f.q }}" placeholder="{{ 'Buscar neste serviço…' if srv else 'Buscar em todos os serviços…' }}" style="width:240px"><button class="botao pequeno">Buscar</button>{% if f.q or f.situacao or f.tipo %} <a class="botao pequeno suave" href="?aba=categorias{{ '&servico=' ~ srv.id if srv }}">Limpar</a>{% endif %}</div>
+  </form>
+  {% if srv %}<div class="srv-resumo"><div><b>{{ srv.nome }}</b>{% if not srv.visivel_cliente %} <span class="etiqueta">interno</span>{% endif %}{% if not srv.ativo %} <span class="etiqueta">inativo</span>{% endif %}{% if srv.sla_solucao_min %} <span class="etiqueta">SLA {{ srv.sla_solucao_min|horas }}</span>{% endif %}<div class="mini">{{ srv.descricao or '' }}</div></div>
+    <form method="post" action="/admin/categorias/{{ srv.id }}/alternar" class="ferramentas"><input type="hidden" name="volta" value="{{ volta_cat }}">
+      <a class="botao pequeno suave" href="?aba=categorias&servico={{ srv.id }}&editar={{ srv.id }}#editar-cat">Editar serviço</a>
+      <button class="botao pequeno suave" {% if srv.ativo %}onclick="return confirm('Desativar o serviço {{ srv.nome|replace("'", "") }}? Ele e as subcategorias somem da abertura de chamados.')"{% endif %}>{{ 'Desativar serviço' if srv.ativo else 'Ativar serviço' }}</button>
+      {% if uso.get(srv.id, 0) %}<a class="botao pequeno suave" href="/chamados?l=and&c=servico&o=eq&v={{ srv.id }}">Chamados</a>{% endif %}</form></div>{% endif %}
+
+  {% if srv %}
+  <form method="post" action="/admin/categorias/rapido" class="add-cat add-cat-lista"><input type="hidden" name="volta" value="{{ volta_cat }}">
+    <select name="pai_id" title="Dentro de"><option value="{{ srv.id }}">{{ srv.nome }}</option>{% for sb in pais if sb.pai_id == srv.id %}<option value="{{ sb.id }}">› {{ sb.nome }}</option>{% endfor %}</select>
+    <select name="tipo" title="Tipo"><option value="incidente">Incidente</option><option value="requisicao">Requisição</option><option value="projeto">Projeto</option></select>
+    <input name="nome" placeholder="+ inclusão rápida: nome do item" required maxlength="120"><button class="botao pequeno">Incluir</button></form>
+  {% endif %}
+  <form method="post" id="fMassaCat"><input type="hidden" name="volta" value="{{ volta_cat }}">
+  <div class="ferramentas barra-massa"><span class="mini">Marcadas: <b id="nMarcadasCat">0</b></span>
+    <button class="botao pequeno" formaction="/admin/categorias/massa/ativar" data-massa>Ativar</button>
+    <button class="botao pequeno suave" formaction="/admin/categorias/massa/desativar" data-massa="Desativar as categorias marcadas?">Desativar</button>
+    <details class="pop-massa"><summary class="botao pequeno suave">Mover…</summary>
+      <div class="cartao pop-massa-caixa">
+        <div class="campo"><label>Mover para dentro de</label><select name="destino" data-busca="Digite para buscar o destino…"><option value="-1">— escolha —</option><option value="0">— virar serviço (nível 1) —</option>{% for c in pais %}<option value="{{ c.id }}">{{ c.caminho }}</option>{% endfor %}</select></div>
+        <div class="mini">Máximo de 3 níveis (serviço › item › detalhe). O que passar disso fica onde está.</div>
+        <button class="botao pequeno acao" formaction="/admin/categorias/massa/mover" data-massa="Mover as categorias marcadas?">Mover as marcadas</button>
+      </div></details>
+    <details class="pop-massa"><summary class="botao pequeno suave">Trocar tipo…</summary>
+      <div class="cartao pop-massa-caixa">
+        <div class="campo"><label>Novo tipo</label><select name="novo_tipo"><option value="incidente">Incidente</option><option value="requisicao">Requisição</option><option value="projeto">Projeto (sem SLA)</option></select></div>
+        <div class="mini">Vale para os próximos chamados; os já abertos mantêm o tipo.</div>
+        <button class="botao pequeno acao" formaction="/admin/categorias/massa/tipo" data-massa="Trocar o tipo das categorias marcadas?">Aplicar nas marcadas</button>
+      </div></details>
+  </div>
+  <div class="rolagem">
+  <table class="tab tab-cats">
+    <thead><tr><th style="width:28px"><input type="checkbox" id="marcarTodasCat" title="Marcar todas"></th><th>Categoria</th><th>Tipo</th><th class="num">Chamados</th><th>SLA solução</th><th>Portal</th><th>Situação</th><th></th></tr></thead>
+    <tbody>
+    {% for l in lista %}{% set c = l.c %}
+    {% if not srv and (loop.first or c.raiz.id != loop.previtem.c.raiz.id) %}{% set rz = c.raiz %}<tr class="grupo-cat"><td colspan="8"><a href="?aba=categorias&servico={{ rz.id }}">{{ ic('cadastros') }} {{ rz.nome }}</a>{% if not rz.ativo %} <span class="etiqueta">inativo</span>{% endif %}</td></tr>{% endif %}
+    {% if not (not srv and l.nivel == 1) %}
+    <tr id="c{{ c.id }}" class="{{ 'sel' if destaque == c.id }} {{ 'cat-inativa' if not c.ativo }}">
+      <td><input type="checkbox" name="ids" value="{{ c.id }}"></td>
+      <td class="cat-n{{ l.nivel }}">{% if not srv %}<div class="mini">{{ c.pai.caminho }}</div>{% elif l.nivel > 2 %}<span class="mini">{{ c.pai.nome }} › </span>{% endif %}
+        <a href="?aba=categorias&servico={{ c.raiz.id }}&editar={{ c.id }}#editar-cat"><b>{{ c.nome }}</b></a>
+        {% if c.descricao %}<div class="mini">{{ c.descricao }}</div>{% endif %}</td>
+      <td>{% if l.folha %}<span class="ti ti-{{ c.tipo }}">{{ {'incidente':'I','requisicao':'R','projeto':'P'}.get(c.tipo,'R') }}</span> {{ TIPO_LABEL.get(c.tipo, 'Requisição') }}{% else %}<span class="mini">agrupa {{ l.n_filhos }} ite{{ 'ns' if l.n_filhos != 1 else 'm' }}</span>{% endif %}</td>
+      <td class="num">{% if l.uso %}<a href="/chamados?l=and&c=categoria&o=eq&v={{ c.id }}">{{ l.uso }}</a>{% elif l.folha and c.ativo %}<span class="etiqueta alerta">sem uso</span>{% else %}0{% endif %}</td>
+      <td>{% if c.sla_solucao_min %}{{ c.sla_solucao_min|horas }}{% else %}<span class="mini" title="Usa o SLA da prioridade do chamado">padrão</span>{% endif %}</td>
+      <td>{{ 'Visível' if c.visivel_cliente else 'Interno' }}</td>
+      <td>{% if c.ativo %}<span class="etiqueta ok">ativa</span>{% else %}<span class="etiqueta">inativa</span>{% endif %}</td>
+      <td class="acoes-cat">
+        <a class="botao pequeno suave" href="?aba=categorias&servico={{ c.raiz.id }}&editar={{ c.id }}#editar-cat" title="Editar nome, local, tipo, SLA e ordem">Editar</a>
+        {% if l.nivel == 2 %}<a class="botao pequeno suave" href="?aba=categorias&servico={{ c.raiz.id }}&nova={{ c.id }}#nova-cat" title="Nova subcategoria dentro desta">+ Sub</a>{% endif %}
+        {% if l.folha %}<button class="botao pequeno suave" formaction="/admin/categorias/{{ c.id }}/tipo" title="Trocar para {{ {'incidente':'requisição','requisicao':'projeto'}.get(c.tipo,'incidente') }}">⇄ {{ {'incidente':'R','requisicao':'P'}.get(c.tipo,'I') }}</button>{% endif %}
+        <button class="botao pequeno suave" formaction="/admin/categorias/{{ c.id }}/alternar">{{ 'Desativar' if c.ativo else 'Ativar' }}</button>
+        {% if l.apagavel %}<button class="botao pequeno suave perigo" formaction="/admin/categorias/{{ c.id }}/excluir" onclick="return confirm('Apagar de vez {{ c.caminho|replace("'", "") }}? Ela nunca foi usada.')">Apagar</button>{% endif %}
+      </td>
+    </tr>
+    {% endif %}
+    {% else %}<tr><td colspan="8" style="color:var(--tinta-suave)">Nenhuma categoria{{ ' com esse filtro' if f.q or f.situacao or f.tipo else ' neste serviço' }}.{% if srv %} <a href="?aba=categorias&servico={{ srv.id }}&nova={{ srv.id }}#nova-cat">Criar uma</a>.{% endif %}</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  </div>
+  </form>
+</div>
+{% endif %}
+{% elif aba=='atividades' %}
+<div class="duas"><div class="cartao"><table class="tab"><thead><tr><th>Nº</th><th>Tipo de atividade da tarefa</th><th></th></tr></thead><tbody>
+{% for t in tipos %}<tr style="{{ 'opacity:.5' if not t.ativo }}"><td colspan="2"><form method="post" action="/admin/atividades/{{ t.id }}" class="linha-form"><input name="ordem" type="number" value="{{ t.ordem }}" style="width:76px" title="Número"><input name="nome" value="{{ t.nome }}" required><button class="botao pequeno">Salvar</button></form></td>
+<td style="white-space:nowrap"><form method="post" action="/admin/atividades/{{ t.id }}/alternar" style="display:inline"><button class="botao pequeno suave">{{ 'Desativar' if t.ativo else 'Ativar' }}</button></form>{% if uso_tipo.get(t.id) %}<button class="botao pequeno suave perigo" disabled title="Usado em {{ uso_tipo[t.id] }} tarefa(s): não dá para apagar sem perder a classificação das horas. Use Desativar.">Apagar</button>{% else %}<form method="post" action="/admin/atividades/{{ t.id }}/excluir" style="display:inline" onsubmit="return confirm({{ ('Apagar o tipo ' ~ t.nome ~ ' de vez?' ~ (('\n\n' ~ modelos_tipo[t.id] ~ ' modelo(s) de tarefa com este tipo ficam sem tipo.') if modelos_tipo.get(t.id) else '') ~ '\n\nSe quiser só tirar de uso, use Desativar.')|tojson }})"><button class="botao pequeno suave perigo" title="Apagar o tipo">Apagar</button></form>{% endif %}</td></tr>{% endfor %}
+</tbody></table></div>
+<form method="post" action="/admin/atividades" class="cartao bloco"><h3>Novo tipo</h3><div class="campo"><label>Nome</label><input name="nome" required></div><div class="mini">É a "categoria da tarefa" do GLPI: separa as horas por remoto, presencial, hora extra… na Visão geral. O número define a ordem em que aparecem (01, 02…).</div><button class="botao acao">Cadastrar</button></form></div>
+
+{% elif aba=='status' %}
+{% set ed = itens.get(request.query_params.get('st', '')) %}{% set ed_k = request.query_params.get('st', '') %}
+<div class="duas"><div class="cartao"><table class="tab"><thead><tr><th>GLPI</th><th>Status</th><th>Chamados</th><th></th></tr></thead><tbody>
+{% for k, it in itens.items() %}<tr style="{{ 'opacity:.5' if not it.ativo }}"><td class="num">{{ glpi[k] }}</td>
+<td><span class="etiqueta" style="background:{{ it.cor }}22;color:{{ it.cor }};border-color:{{ it.cor }}55">{{ it.nome }}</span>{% if not it.ativo %} <span class="etiqueta">desativado</span>{% endif %}<div class="mini">{{ it.descricao }}</div></td>
+<td class="num">{{ uso.get(k, 0) }}</td>
+<td style="white-space:nowrap"><a href="?aba=status&st={{ k }}" class="botao pequeno suave">Editar</a>{% if k in ['planejado'] %}<form method="post" action="/admin/status/{{ k }}/alternar" style="display:inline"><button class="botao pequeno suave">{{ 'Desativar' if it.ativo else 'Ativar' }}</button></form>{% endif %}</td></tr>
+{% endfor %}</tbody></table>
+<form method="post" action="/admin/status/automatico" class="bloco" style="padding:14px;border-top:1px solid var(--linha)">
+  <label class="opcao"><input type="checkbox" name="auto_planejado" value="1" {{ 'checked' if auto_planejado }} onchange="this.form.submit()">Mudar sozinho para <b>{{ itens.planejado.nome }}</b> quando o chamado tiver tarefa “a fazer” (e voltar para <b>{{ itens.em_atendimento.nome }}</b> quando não tiver mais) — como no GLPI</label>
+</form>
+<form method="post" action="/admin/status" class="cartao bloco">{% if ed %}<h3>Editar status</h3><input type="hidden" name="chave" value="{{ ed_k }}">
+  <div class="mini">Código no GLPI: <b>{{ glpi[ed_k] }}</b></div>
+  <div class="campo"><label>Nome</label><input name="nome" required maxlength="60" value="{{ ed.nome }}"></div>
+  <div class="campo"><label>Cor</label><input name="cor" type="color" value="{{ ed.cor }}" style="height:38px;padding:2px"></div>
+  <div class="campo"><label>Descrição (para que serve)</label><textarea name="descricao" rows="3">{{ ed.descricao }}</textarea></div>
+  <div class="ferramentas"><button class="botao acao">Salvar</button><a href="?aba=status" class="botao suave">Cancelar</a>
+    <button class="botao suave" formaction="/admin/status/{{ ed_k }}/padrao" onclick="return confirm('Voltar nome, cor e descrição ao padrão do GLPI?')">Restaurar padrão</button></div>
+  {% else %}<h3>Status dos chamados</h3><p class="mini">Clique em <b>Editar</b> num status para mudar o nome, a cor ou a descrição. Os chamados não mudam de status por isso — só o que aparece nas telas, no painel, na TV e nos e-mails.</p>{% endif %}
+</form></div>
+
+{% elif aba=='modelos' %}
+{% set ed = (modelos|selectattr('id','equalto',editar)|first) if editar else none %}
+<div class="duas"><div class="cartao"><table class="tab"><thead><tr><th>Modelo</th><th>Tipo</th><th>Duração</th><th></th></tr></thead><tbody>
+{% for m in modelos %}<tr style="{{ 'opacity:.5' if not m.ativo }}"><td><b>{{ m.nome }}</b>{% if m.privada %} <span class="etiqueta alerta">privada</span>{% endif %}<div class="mini">{{ m.descricao[:120] }}</div></td><td>{{ m.tipo.nome if m.tipo else '—' }}</td><td class="num">{{ m.minutos|horas }}</td>
+<td style="white-space:nowrap"><a href="?aba=modelos&editar={{ m.id }}" class="botao pequeno suave">Editar</a><form method="post" action="/admin/modelos/{{ m.id }}/alternar" style="display:inline"><button class="botao pequeno suave">{{ 'Desativar' if m.ativo else 'Ativar' }}</button></form><form method="post" action="/admin/modelos/{{ m.id }}/excluir" style="display:inline" onsubmit="return confirm({{ ('Apagar o modelo ' ~ m.nome ~ ' de vez?\n\nAs tarefas já lançadas com ele não mudam. Se quiser só tirar de uso, use Desativar.')|tojson }})"><button class="botao pequeno suave perigo" title="Apagar o modelo">Apagar</button></form></td></tr>
+{% else %}<tr><td colspan="4" class="vazio">Nenhum modelo.</td></tr>{% endfor %}</tbody></table></div>
+<form method="post" action="/admin/modelos" class="cartao bloco"><h3>{{ 'Editar modelo' if ed else 'Novo modelo de tarefa' }}</h3><input type="hidden" name="id" value="{{ ed.id if ed else 0 }}">
+  <div class="campo"><label>Nome</label><input name="nome" required value="{{ ed.nome if ed else '' }}"></div>
+  <div class="campo"><label>Texto da tarefa</label><textarea name="descricao" rows="4">{{ ed.descricao if ed else '' }}</textarea></div>
+  <div class="grade2"><div class="campo"><label>Tipo de atendimento</label><select name="tipo_id"><option value="0">—</option>{% for t in tipos %}<option value="{{ t.id }}" {{ 'selected' if ed and ed.tipo_id==t.id }}>{{ t.nome }}</option>{% endfor %}</select></div>
+  <div class="campo"><label>Duração</label>{{ sel_duracao(ed.minutos if ed else 30) }}</div></div>
+  <label class="opcao"><input type="checkbox" name="privada" value="1" {{ 'checked' if ed and ed.privada }}>Tarefa privada</label>
+  <div class="ferramentas"><button class="botao acao">{{ 'Salvar' if ed else 'Cadastrar' }}</button>{% if ed %}<a href="?aba=modelos" class="botao suave">Cancelar</a>{% endif %}</div></form></div>
+{% elif aba=='modelos_solucao' %}
+{% set ed = (modelos|selectattr('id','equalto',editar)|first) if editar else none %}
+<div class="duas"><div class="cartao"><table class="tab"><thead><tr><th>Modelo</th><th>Tipo de solução</th><th></th></tr></thead><tbody>
+{% for m in modelos %}<tr style="{{ 'opacity:.5' if not m.ativo }}"><td><b>{{ m.nome }}</b>{% if m.glpi_id %} <span class="etiqueta info" title="Importado do GLPI">GLPI</span>{% endif %}<div class="mini">{{ m.texto[:140] }}</div></td><td>{{ SOLUCAO_TIPOS.get(m.tipo, m.tipo) }}</td>
+<td style="white-space:nowrap"><a href="?aba=modelos_solucao&editar={{ m.id }}" class="botao pequeno suave">Editar</a><form method="post" action="/admin/modelos_solucao/{{ m.id }}/alternar" style="display:inline"><button class="botao pequeno suave">{{ 'Desativar' if m.ativo else 'Ativar' }}</button></form><form method="post" action="/admin/modelos_solucao/{{ m.id }}/excluir" style="display:inline" onsubmit="return confirm({{ ('Apagar o modelo ' ~ m.nome ~ ' de vez?\n\nAs soluções já registradas com ele não mudam. Se quiser só tirar de uso, use Desativar.')|tojson }})"><button class="botao pequeno suave perigo" title="Apagar o modelo">Apagar</button></form></td></tr>
+{% else %}<tr><td colspan="3" class="vazio">Nenhum modelo.</td></tr>{% endfor %}</tbody></table>
+<p class="mini">No chamado, em Solução, o técnico escolhe o modelo e o texto e o tipo já vêm preenchidos; dá para ajustar antes de registrar.</p></div>
+<form method="post" action="/admin/modelos_solucao" class="cartao bloco"><h3>{{ 'Editar modelo' if ed else 'Novo modelo de solução' }}</h3><input type="hidden" name="id" value="{{ ed.id if ed else 0 }}">
+  <div class="campo"><label>Nome</label><input name="nome" required maxlength="120" value="{{ ed.nome if ed else '' }}"></div>
+  <div class="campo"><label>Texto da solução</label><textarea name="texto" rows="5">{{ ed.texto if ed else '' }}</textarea></div>
+  <div class="campo"><label>Tipo de solução</label><select name="tipo">{% for k, v, txt in SOLUCAO_ATIVOS %}<option value="{{ k }}" {{ 'selected' if ed and ed.tipo==k }}>{{ v }}</option>{% endfor %}</select></div>
+  <div class="ferramentas"><button class="botao acao">{{ 'Salvar' if ed else 'Cadastrar' }}</button>{% if ed %}<a href="?aba=modelos_solucao" class="botao suave">Cancelar</a>{% endif %}</div></form></div>
+{% elif aba=='solucoes' %}
+{% set ed = (solucoes|selectattr('id','equalto',editar)|first) if editar else none %}
+<div class="duas"><div class="cartao"><table class="tab"><thead><tr><th>Nº</th><th>Tipo de solução</th><th>Chamados</th><th></th></tr></thead><tbody>
+{% for t in solucoes %}<tr style="{{ 'opacity:.5' if not t.ativo }}"><td class="num">{{ t.ordem }}</td><td><b>{{ t.nome }}</b>{% if not t.ativo %} <span class="etiqueta">inativo</span>{% endif %}{% if fixos.get(t.chave) %} <span class="etiqueta info" title="Não pode ser apagado">{{ fixos[t.chave] }}</span>{% endif %}{% if t.texto %}<div class="mini">{{ t.texto[:120] }}</div>{% endif %}</td><td class="num">{{ uso.get(t.chave, 0) }}</td>
+<td style="white-space:nowrap"><a href="?aba=solucoes&editar={{ t.id }}" class="botao pequeno suave">Editar</a>{% if t.chave != 'resolvido' %}<form method="post" action="/admin/solucoes/{{ t.id }}/alternar" style="display:inline"><button class="botao pequeno suave">{{ 'Desativar' if t.ativo else 'Ativar' }}</button></form>{% endif %}{% if not fixos.get(t.chave) and not uso.get(t.chave) %}<form method="post" action="/admin/solucoes/{{ t.id }}/excluir" style="display:inline" onsubmit="return confirm({{ ('Apagar o tipo de solução ' ~ t.nome ~ ' de vez?')|tojson }})"><button class="botao pequeno suave perigo">Apagar</button></form>{% endif %}</td></tr>
+{% else %}<tr><td colspan="4" class="vazio">Nenhum tipo de solução.</td></tr>{% endfor %}</tbody></table>
+<p class="mini">Tipo já usado em chamados não se apaga: desative para tirar da lista (os chamados antigos continuam mostrando o nome). Mudar o nome vale também para os chamados já solucionados.</p></div>
+<form method="post" action="/admin/solucoes" class="cartao bloco"><h3>{{ 'Editar tipo de solução' if ed else 'Novo tipo de solução' }}</h3><input type="hidden" name="id" value="{{ ed.id if ed else 0 }}">
+  <div class="campo"><label>Nome</label><input name="nome" required maxlength="120" value="{{ ed.nome if ed else '' }}"></div>
+  <div class="campo"><label>Texto padrão da solução (opcional)</label><textarea name="texto" rows="4" placeholder="Preenche o campo da solução ao escolher este tipo; o técnico pode ajustar antes de registrar.">{{ ed.texto if ed else '' }}</textarea></div>
+  <div class="campo"><label>Ordem na lista</label><input name="ordem" type="number" min="1" value="{{ ed.ordem if ed else '' }}" placeholder="no fim"></div>
+  <div class="ferramentas"><button class="botao acao">{{ 'Salvar' if ed else 'Cadastrar' }}</button>{% if ed %}<a href="?aba=solucoes" class="botao suave">Cancelar</a>{% endif %}</div></form></div>
+
+{% elif aba=='grupos' %}
+{% set ed = (grupos|selectattr('id','equalto',editar)|first) if editar else none %}
+<div class="aviso">Cada cliente é ligado a um grupo pelas <a href="?aba=regras">regras de negócio</a>. O chamado novo cai na <b>fila do grupo</b> e todos os técnicos dele são avisados; o primeiro que assumir fica com o chamado. Em “rodízio”, o sistema atribui um por vez.</div>
+<div class="duas"><div class="cartao"><table class="tab"><thead><tr><th>Grupo</th><th>Técnicos</th><th>Distribuição</th><th>Em aberto</th><th></th></tr></thead><tbody>
+{% for g in grupos %}<tr style="{{ 'opacity:.5' if not g.ativo }}" class="{{ 'sel' if ed and ed.id==g.id }}"><td><b>{{ g.nome }}</b><div class="mini">{{ g.descricao or '' }}</div></td><td>{% for t in g.tecnicos %}<span class="pessoa" style="margin:2px 8px 2px 0"><span class="avatar mini-av interno">{{ t.iniciais }}</span>{{ t.nome.split(' - ')[0] }}</span>{% else %}<span class="mini">sem membros</span>{% endfor %}</td>
+<td class="mini">{{ MODOS_GRUPO[g.modo] }}</td><td class="num"><a href="/chamados?l=and&c=grupo&o=eq&v={{ g.id }}&l=and&c=status&o=eq&v=nao_solucionado">{{ abertos_grupo.get(g.id, 0) }}</a></td>
+<td style="white-space:nowrap"><a href="?aba=grupos&editar={{ g.id }}" class="botao pequeno suave">Editar</a><form method="post" action="/admin/grupos/{{ g.id }}/alternar" style="display:inline"><button class="botao pequeno suave">{{ 'Desativar' if g.ativo else 'Ativar' }}</button></form><form method="post" action="/admin/grupos/{{ g.id }}/excluir" style="display:inline" onsubmit="return confirm({{ ('Apagar o grupo ' ~ g.nome ~ ' de vez?\n\n' ~ (abertos_grupo.get(g.id, 0) ~ ' chamado(s) em aberto ficam sem grupo') ~ '; as regras que só atribuíam este grupo também são apagadas.\n\nSe quiser só tirar de uso, use Desativar.')|tojson }})"><button class="botao pequeno suave perigo" title="Apagar o grupo">Apagar</button></form></td></tr>
+{% else %}<tr><td colspan="5" class="vazio">Nenhum grupo.</td></tr>{% endfor %}</tbody></table></div>
+<form method="post" action="/admin/grupos" class="cartao bloco"><h3>{{ 'Editar ' ~ ed.nome if ed else 'Novo grupo' }}</h3><input type="hidden" name="id" value="{{ ed.id if ed else 0 }}">
+  <div class="campo"><label>Nome</label><input name="nome" required value="{{ ed.nome if ed else '' }}" placeholder="Suporte Cliente X"></div>
+  <div class="campo"><label>Descrição</label><input name="descricao" value="{{ ed.descricao or '' if ed else '' }}"></div>
+  <div class="campo"><label>Como distribuir os chamados</label><select name="modo">{% for k, v in MODOS_GRUPO.items() %}<option value="{{ k }}" {{ 'selected' if ed and ed.modo==k }}>{{ v }}</option>{% endfor %}</select></div>
+  <div class="campo"><label>Técnicos do grupo</label><div class="lista-check">{% set ids = ed.membros|map(attribute='usuario_id')|list if ed else [] %}{% for t in tecnicos %}<label class="opcao"><input type="checkbox" name="membros" value="{{ t.id }}" {{ 'checked' if t.id in ids }}>{{ t.nome }}</label>{% endfor %}</div></div>
+  <div class="ferramentas"><button class="botao acao">{{ 'Salvar' if ed else 'Cadastrar' }}</button>{% if ed %}<a href="?aba=grupos" class="botao suave">Cancelar</a>{% endif %}</div></form></div>
+
+{% elif aba=='regras' %}
+{% set ed = (regras|selectattr('id','equalto',editar)|first) if editar else none %}
+<div class="aviso">Na abertura de um chamado (portal, e-mail ou formulário), as regras ativas são avaliadas de cima para baixo. A primeira que bater define grupo e técnico; com "parar" marcado, as seguintes não são avaliadas. Chamados abertos pela equipe com técnico já escolhido não passam pelas regras.</div>
+<div class="duas"><div class="cartao"><div class="rolagem"><table class="tab"><thead><tr><th>Regra</th><th>Quando</th><th>Então</th><th></th></tr></thead><tbody>
+{% for r in regras %}<tr style="{{ 'opacity:.5' if not r.ativo }}" class="{{ 'sel' if ed and ed.id==r.id }}"><td><b>{{ r.nome }}</b>{% if not r.parar %}<div class="mini">continua avaliando</div>{% endif %}</td>
+<td class="mini">{% set cs = [] %}{% if r.empresa %}{% set _ = cs.append('empresa = ' ~ r.empresa.nome) %}{% endif %}{% if r.servico %}{% set _ = cs.append('serviço = ' ~ r.servico.nome) %}{% endif %}{% if r.cond_tipo %}{% set _ = cs.append('tipo = ' ~ TIPO_LABEL[r.cond_tipo]) %}{% endif %}{% if r.cond_origem %}{% set _ = cs.append('origem = ' ~ ORIGENS[r.cond_origem]) %}{% endif %}{% if r.cond_palavra %}{% set _ = cs.append('assunto contém “' ~ r.cond_palavra ~ '”') %}{% endif %}{{ cs|join(' E ') or 'qualquer chamado' }}</td>
+<td class="mini">{% if r.grupo %}grupo <b>{{ r.grupo.nome }}</b>{% endif %}{% if r.tecnico %}{{ ' · ' if r.grupo }}técnico <b>{{ r.tecnico.nome }}</b>{% endif %}{% if r.acao_prioridade %} · prioridade {{ PRIORIDADE_LABEL[r.acao_prioridade] }}{% endif %}{% if r.acao_observadores %} · +{{ r.acao_observadores.split(',')|length }} observador(es){% endif %}</td>
+<td style="white-space:nowrap"><a href="?aba=regras&editar={{ r.id }}" class="botao pequeno suave">Editar</a><form method="post" action="/admin/regras/{{ r.id }}/alternar" style="display:inline"><button class="botao pequeno suave">{{ 'Desativar' if r.ativo else 'Ativar' }}</button></form></td></tr>
+{% else %}<tr><td colspan="5" class="vazio">Nenhuma regra.</td></tr>{% endfor %}</tbody></table></div></div>
+<div class="lado">
+<form method="post" action="/admin/regras" class="cartao bloco"><h3>{{ 'Editar regra' if ed else 'Nova regra' }}</h3><input type="hidden" name="id" value="{{ ed.id if ed else 0 }}">
+  <div class="campo"><label>Nome</label><input name="nome" required value="{{ ed.nome if ed else '' }}" placeholder="Atribuição técnica Cliente X"></div>
+  <input type="hidden" name="ordem" value="{{ ed.ordem if ed else 0 }}">
+  <label class="opcao"><input type="checkbox" name="parar" value="1" {{ 'checked' if not ed or ed.parar }}>Parar: não avaliar as regras seguintes</label>
+  <div class="resp-secao">Quando (todas as condições)</div>
+  <div class="campo"><label>Empresa</label><select name="cond_empresa_id"><option value="0">qualquer</option>{% for e in empresas if e.ativo %}<option value="{{ e.id }}" {{ 'selected' if ed and ed.cond_empresa_id==e.id }}>{{ e.nome }}</option>{% endfor %}</select></div>
+  <div class="campo"><label>Serviço do catálogo</label><select name="cond_servico_id"><option value="0">qualquer</option>{% for c in servicos_raiz %}<option value="{{ c.id }}" {{ 'selected' if ed and ed.cond_servico_id==c.id }}>{{ c.nome }}</option>{% endfor %}</select></div>
+  <div class="grade2"><div class="campo"><label>Tipo</label><select name="cond_tipo"><option value="">qualquer</option>{% for k, v in TIPO_LABEL.items() %}<option value="{{ k }}" {{ 'selected' if ed and ed.cond_tipo==k }}>{{ v }}</option>{% endfor %}</select></div>
+  <div class="campo"><label>Origem</label><select name="cond_origem"><option value="">qualquer</option>{% for k, v in ORIGENS_CANAIS.items() %}<option value="{{ k }}" {{ 'selected' if ed and ed.cond_origem==k }}>{{ v }}</option>{% endfor %}</select></div></div>
+  <div class="campo"><label>Assunto contém</label><input name="cond_palavra" value="{{ ed.cond_palavra or '' if ed else '' }}"></div>
+  <div class="resp-secao">Então</div>
+  <div class="campo"><label>Grupo de atendimento</label><select name="acao_grupo_id"><option value="0">—</option>{% for g in grupos %}<option value="{{ g.id }}" {{ 'selected' if ed and ed.acao_grupo_id==g.id }}>{{ g.nome }} · {{ MODOS_GRUPO[g.modo]|lower }}</option>{% endfor %}</select></div>
+  <div class="campo"><label>Técnico fixo (opcional, ignora a distribuição)</label><select name="acao_tecnico_id"><option value="0">—</option>{% for t in tecnicos %}<option value="{{ t.id }}" {{ 'selected' if ed and ed.acao_tecnico_id==t.id }}>{{ t.nome }}</option>{% endfor %}</select></div>
+  <div class="campo"><label>Prioridade</label><select name="acao_prioridade"><option value="">manter</option>{% for n in NIVEIS %}<option value="{{ n }}" {{ 'selected' if ed and ed.acao_prioridade==n }}>{{ PRIORIDADE_LABEL[n] }}</option>{% endfor %}</select></div>
+  <div class="campo"><label>Incluir observadores</label>
+    {% set obs = (ed.acao_observadores or '').split(',') if ed else [] %}
+    <div class="seletor-pessoas" data-nome="acao_observadores">
+      <div class="chips-sel">{% for p in pessoas if p.id|string in obs %}<span class="chip-sel" data-id="{{ p.id }}">{{ p.nome }}<input type="hidden" name="acao_observadores" value="{{ p.id }}"><button type="button">×</button></span>{% endfor %}</div>
+      <input class="busca-pessoa" list="listaPessoas" placeholder="Digite o nome ou e-mail e escolha">
+      <datalist id="listaPessoas">{% for p in pessoas %}<option value="{{ p.nome }} · {{ p.email }}" data-id="{{ p.id }}"></option>{% endfor %}</datalist>
+    </div></div>
+  <div class="ferramentas"><button class="botao acao">{{ 'Salvar' if ed else 'Cadastrar' }}</button>{% if ed %}<a href="?aba=regras" class="botao suave">Cancelar</a>{% endif %}</div></form>
+<div class="cartao bloco"><h3>Testar</h3><div class="mini">Para onde iria um chamado novo deste cliente?</div>
+  <select onchange="fetch('/admin/regras/testar?empresa_id='+this.value).then(r=>r.text()).then(t=>document.getElementById('resTeste').innerHTML=t)"><option>Escolha a empresa…</option>{% for e in empresas if e.ativo %}<option value="{{ e.id }}">{{ e.nome }}</option>{% endfor %}</select>
+  <div id="resTeste" class="mini"></div></div>
+</div></div>
+
+{% elif aba=='formularios' %}
+<div class="barra-topo"><div class="mini">Formulários do catálogo (Formcreator do GLPI), organizados por cliente. Clique no cliente para ver os formulários dele.</div><a href="/admin/formularios/0" class="botao acao">Novo formulário</a></div>
+{% for cliente, fs in por_cliente %}
+<details class="cartao dobra" data-dobra="forms-{{ loop.index }}"><summary><h3 style="text-transform:none;letter-spacing:0;font-size:14px;color:var(--tinta)">{{ cliente }} <span class="mini">· {{ fs|length }} formulário{{ 's' if fs|length != 1 }}</span></h3><span class="seta">{{ ic('voltar') }}</span></summary>
+<table class="tab"><tbody>{% for f in fs %}<tr style="{{ 'opacity:.5' if not f.ativo }}"><td><b>{{ f.nome }}</b>{% if f.descricao %}<div class="mini">{{ f.descricao }}</div>{% endif %}</td><td class="mini">{{ f.categoria.caminho if f.categoria else '—' }}</td><td class="num">{{ f.perguntas|length }} perguntas</td><td class="num">{{ usos.get(f.id, 0) }} usos</td>
+<td style="white-space:nowrap"><a href="/formularios/{{ f.id }}" class="botao pequeno suave">Abrir</a><a href="/admin/formularios/{{ f.id }}" class="botao pequeno">Editar</a></td></tr>{% endfor %}</tbody></table></details>
+{% else %}<div class="cartao bloco vazio">Nenhum formulário.</div>{% endfor %}
+
+{% elif aba=='perfis' %}
+{% set novo = editar == -1 %}{% set ed = (perfis|selectattr('id','equalto',editar)|first) if editar and not novo else none %}
+{% set secoes = [] %}{% for k, (sec, rot, acs) in MODULOS.items() %}{% if sec not in secoes %}{% set _ = secoes.append(sec) %}{% endif %}{% endfor %}
+<div class="aviso">Perfis no estilo do GLPI: cada módulo tem <b>Ler · Criar · Atualizar · Excluir</b>. Uma pessoa pode ter vários perfis; vale a soma. Quem tem <b>Administração (acesso total)</b> tem todos os direitos. <b>Excluir</b> também cobre desativar pessoas e entidades.</div>
+{% if request.query_params.get('ok') %}<div class="aviso ok">Perfil salvo. Vale a partir do próximo clique de cada pessoa.</div>{% endif %}
+<div class="perfis-pilulas">{% for p in perfis %}<a href="?aba=perfis&editar={{ p.id }}#editor-perfil" class="pilula-perfil {{ 'on' if ed and ed.id == p.id }}" style="{{ 'opacity:.5' if not p.ativo }}"><b>{{ p.nome }}</b><span>{{ contagem.get(p.id, 0) }} pessoa{{ 's' if contagem.get(p.id, 0) != 1 }}</span></a>{% endfor %}
+  {% if u.pode('perfis.criar') %}<a href="?aba=perfis&editar=-1#editor-perfil" class="pilula-perfil nova {{ 'on' if novo }}"><b>+ Novo perfil</b><span>começa em branco</span></a>{% endif %}</div>
+
+{% if ed or novo %}
+<form method="post" action="/admin/perfis" class="cartao editor-perfil" id="editor-perfil">
+  <input type="hidden" name="id" value="{{ ed.id if ed else 0 }}">
+  <div class="cartao-topo"><h3>{{ 'Perfil ' ~ ed.nome if ed else 'Novo perfil' }}</h3>
+    <div class="ferramentas">{% if ed and 'admin' not in ed.lista %}<button class="botao pequeno suave" formaction="/admin/perfis/{{ ed.id }}/alternar" formnovalidate>{{ 'Desativar perfil' if ed.ativo else 'Ativar perfil' }}</button>
+      {% if u.pode('perfis.excluir') %}{% if contagem.get(ed.id, 0) %}<span class="mini" title="Troque o perfil dessas pessoas antes de excluir">{{ contagem.get(ed.id) }} pessoa(s) neste perfil</span>{% else %}<button class="botao pequeno suave perigo" formaction="/admin/perfis/{{ ed.id }}/excluir" formnovalidate onclick="return confirm('Excluir o perfil {{ ed.nome }}?')">Excluir perfil</button>{% endif %}{% endif %}{% endif %}<a href="?aba=perfis" class="botao pequeno suave">Fechar</a></div></div>
+  <div class="grade2" style="padding:14px 18px 0"><div class="campo"><label>Nome</label><input name="nome" required value="{{ ed.nome if ed else '' }}"></div><div class="campo"><label>Descrição</label><input name="descricao" value="{{ ed.descricao or '' if ed else '' }}" placeholder="Para quem é este perfil"></div></div>
+  {% set tem = ed.lista if ed else [] %}
+  <div class="perfil-secao"><h4>Chamados e acesso geral</h4>
+    <div class="grade-perm">{% for k, rot in PERMISSOES.items() %}<label class="opcao"><input type="checkbox" name="permissoes" value="{{ k }}" {{ 'checked' if k in tem }}>{{ 'Administração (acesso total)' if k == 'admin' else rot }}</label>{% endfor %}</div></div>
+  {% for sec in secoes %}
+  <div class="perfil-secao"><h4>{{ sec }}</h4>
+    <table class="tab tab-direitos"><thead><tr><th>Módulo</th>{% for a, rot in ACOES.items() %}<th><label title="Marcar ou desmarcar a coluna nesta seção"><input type="checkbox" class="col-todos" data-acao="{{ a }}"> {{ rot }}</label></th>{% endfor %}</tr></thead><tbody>
+    {% for k, (s2, rot, acs) in MODULOS.items() if s2 == sec %}<tr><td>{{ rot }}</td>{% for a in ACOES %}<td>{% if a in acs %}<label class="cel-perm"><input type="checkbox" name="permissoes" value="{{ k }}.{{ a }}" data-acao="{{ a }}" {{ 'checked' if (k ~ '.' ~ a) in tem }}></label>{% else %}<span class="mini">—</span>{% endif %}</td>{% endfor %}</tr>{% endfor %}
+    </tbody></table></div>
+  {% endfor %}
+  <div class="comp-rodape" style="padding:14px 18px"><span class="mini">Marcar "Criar", "Atualizar" ou "Excluir" já marca "Ler" no mesmo módulo.</span><button class="botao acao">{{ 'Salvar perfil' if ed else 'Criar perfil' }}</button></div>
+</form>
+<script>
+(function () {
+  const f = document.getElementById("editor-perfil"); if (!f) return;
+  f.querySelectorAll(".perfil-secao").forEach(sec => sec.querySelectorAll(".col-todos").forEach(cb => {
+    const caixas = () => [...sec.querySelectorAll('tbody input[data-acao="' + cb.dataset.acao + '"]')];
+    cb.checked = caixas().length && caixas().every(x => x.checked);
+    cb.addEventListener("change", () => caixas().forEach(x => { x.checked = cb.checked; x.dispatchEvent(new Event("change", {bubbles: true})); }));
+  }));
+  // gravar no módulo exige ler; tirar o ler tira o resto
+  f.addEventListener("change", e => {
+    const x = e.target; if (!x.matches('tbody input[name=permissoes]')) return;
+    const [mod, acao] = x.value.split("."), ler = f.querySelector('input[value="' + mod + '.ler"]');
+    if (acao !== "ler" && x.checked && ler) ler.checked = true;
+    if (acao === "ler" && !x.checked) f.querySelectorAll('input[value^="' + mod + '."]').forEach(y => y.checked = false);
+  });
+})();
+</script>
+{% endif %}
+
+<div class="cartao" style="margin-top:18px"><div class="cartao-topo"><h3>Resumo dos perfis</h3><span class="nota">L ler · C criar · A atualizar · E excluir</span></div>
+<div class="rolagem"><table class="tab resumo-perfis"><thead><tr><th>Módulo</th>{% for p in perfis %}<th style="{{ 'opacity:.5' if not p.ativo }}"><a href="?aba=perfis&editar={{ p.id }}#editor-perfil">{{ p.nome }}</a></th>{% endfor %}</tr></thead><tbody>
+{% for sec in secoes %}<tr class="sec"><td colspan="{{ perfis|length + 1 }}">{{ sec }}</td></tr>
+  {% for k, (s2, rot, acs) in MODULOS.items() if s2 == sec %}<tr><td>{{ rot }}</td>{% for p in perfis %}{% set tot = 'admin' in p.lista %}
+    <td class="letras">{% set ns = namespace(n=0) %}{% for a in acs %}{% if tot or (k ~ '.' ~ a) in p.lista %}<span class="l-{{ a }}">{{ ACOES[a][0] }}</span>{% set ns.n = ns.n + 1 %}{% endif %}{% endfor %}{% if not ns.n %}<span class="mini">—</span>{% endif %}</td>{% endfor %}</tr>{% endfor %}
+{% endfor %}</tbody></table></div></div>
+<style>
+  .perfis-pilulas { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; }
+  .pilula-perfil { display: flex; flex-direction: column; padding: 9px 14px; border-radius: 12px; border: 1px solid var(--linha); background: var(--superficie); min-width: 130px; }
+  .pilula-perfil span { font-size: 12px; color: var(--tinta-fraca); }
+  .pilula-perfil.on { border-color: var(--acao); box-shadow: 0 0 0 1px var(--acao); }
+  .pilula-perfil.nova { border-style: dashed; }
+  .editor-perfil .perfil-secao { padding: 14px 18px 4px; border-top: 1px solid var(--linha); }
+  .editor-perfil h4 { font-size: 12px; text-transform: uppercase; letter-spacing: .07em; color: var(--tinta-fraca); margin-bottom: 10px; }
+  .tab-direitos th:not(:first-child), .tab-direitos td:not(:first-child) { text-align: center; width: 110px; }
+  .tab-direitos th label { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; font-weight: 600; }
+  .resumo-perfis tr.sec td { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--tinta-fraca); background: var(--superficie-2); font-weight: 700; }
+  .resumo-perfis td.letras { white-space: nowrap; text-align: center; }
+  .resumo-perfis td.letras span[class^=l-] { display: inline-grid; place-items: center; width: 20px; height: 20px; margin: 0 1px; border-radius: 5px; font-size: 11px; font-weight: 800; }
+  .l-ler { background: color-mix(in srgb, var(--serie-1) 16%, transparent); color: var(--serie-1); }
+  .l-criar { background: color-mix(in srgb, var(--ok) 16%, transparent); color: var(--ok); }
+  .l-atualizar { background: color-mix(in srgb, var(--atencao) 18%, transparent); color: var(--atencao); }
+  .l-excluir { background: color-mix(in srgb, var(--erro) 16%, transparent); color: var(--erro); }
+</style>
+
+{% elif aba=='sla' %}
+{% if request.query_params.get('ok') %}<div class="aviso ok">SLAs salvos. Os prazos dos {{ request.query_params.get('ok') }} chamados em aberto foram recalculados com o expediente atual.</div>{% endif %}
+<form method="post" action="/admin/sla" class="coluna">
+<div class="duas" style="grid-template-columns:1fr 1fr">
+<div class="cartao"><div class="cartao-topo"><h3>Prazo por prioridade</h3><span class="nota">horas úteis</span></div><table class="tab"><thead><tr><th>Prioridade</th><th>1ª resposta</th><th>Solução</th></tr></thead><tbody>
+{% for n in ['critica','alta','media','baixa'] %}<tr><td><span class="prio p-{{ n }}">{{ PRIORIDADE_LABEL[n] }}</span></td>
+{% for campo, v in [('resp', sla[n][0]), ('sol', sla[n][1])] %}<td><div class="dur"><input type="number" min="0" name="{{ n }}_{{ campo }}_h" value="{{ v // 60 }}"><span>h</span><input type="number" min="0" max="59" name="{{ n }}_{{ campo }}_m" value="{{ v % 60 }}"><span>min</span></div></td>{% endfor %}</tr>{% endfor %}</tbody></table></div>
+<div class="cartao"><div class="cartao-topo"><h3>Matriz de prioridade (ITIL)</h3><span class="nota">urgência × impacto</span></div><table class="tab"><thead><tr><th>Urgência × Impacto</th>{% for i in NIVEIS %}<th>{{ PRIORIDADE_LABEL[i] }}</th>{% endfor %}</tr></thead><tbody>
+{% for u2 in NIVEIS %}<tr><td><b>{{ PRIORIDADE_LABEL[u2] }}</b></td>{% for i in NIVEIS %}<td><select name="m_{{ u2 }}_{{ i }}" class="sel-mini">{% for n in NIVEIS %}<option value="{{ n }}" {{ 'selected' if matriz[u2][i]==n }}>{{ PRIORIDADE_LABEL[n] }}</option>{% endfor %}</select></td>{% endfor %}</tr>{% endfor %}</tbody></table></div></div>
+<div class="cartao expediente"><div class="cartao-topo"><h3>Expediente padrão dos clientes</h3><span class="nota">os prazos só correm dentro dele</span></div>
+  <div class="exp-linha">
+    <div class="campo"><label>Início</label><input type="time" name="exp_inicio" value="{{ expediente.inicio }}" required></div>
+    <div class="campo"><label>Fim</label><input type="time" name="exp_fim" value="{{ expediente.fim }}" required></div>
+    <div class="campo"><label>Dias</label><div class="exp-dias">{% for i, d in [(0,'Seg'),(1,'Ter'),(2,'Qua'),(3,'Qui'),(4,'Sex'),(5,'Sáb'),(6,'Dom')] %}<label class="opcao"><input type="checkbox" name="exp_dias" value="{{ i }}" {{ 'checked' if i in expediente.dias }}>{{ d }}</label>{% endfor %}</div></div>
+  </div>
+  <div class="mini" style="padding:0 18px 10px">Ex.: aberto às 17h com prazo de 4 h usa 1 h hoje e vence às 11h do próximo dia útil (início às 8h). Horário de Brasília. Ao salvar, os chamados em aberto são recalculados.</div>
+  <div class="exp-clientes"><b>Clientes com horário próprio</b>{% for e in exp_clientes %}<a href="/admin/empresas/{{ e.id }}" class="etiqueta info">{{ e.nome }} · {{ e.expediente_inicio or expediente.inicio }} às {{ e.expediente_fim or expediente.fim }}</a>{% else %}<span class="mini">nenhum: todos seguem o padrão</span>{% endfor %}
+    <span class="mini">Ajuste na ficha do cliente (Entidades › cliente › Atendimento).</span></div>
+</div>
+<div class="enviar"><span class="mini">Categorias também podem ter prazo próprio (veja abaixo como funciona).</span><button class="botao acao">Salvar SLAs</button></div>
+</form>
+<div class="cartao"><div class="cartao-topo"><h3>Categorias com prazo próprio</h3></div><table class="tab"><tbody>{% for c in cats_sla %}<tr><td>{{ c.caminho }}</td><td class="num">{{ (c.sla_resposta_min or 0)|horas }} / {{ c.sla_solucao_min|horas }}</td></tr>{% else %}<tr><td class="vazio">Nenhuma — todas usam o prazo da prioridade.</td></tr>{% endfor %}</tbody></table>
+<div class="como-funciona"><b>Como funciona o prazo de cada chamado</b>
+  <ol>
+    <li>A <b>prioridade</b> sai da matriz ao lado (urgência × impacto) e define o prazo padrão da tabela <i>Prazo por prioridade</i>.</li>
+    <li>Se a <b>categoria ITIL</b> do chamado tiver prazo próprio, ele vale no lugar do prazo da prioridade. A 1ª resposta e a solução são independentes: o que ficar em branco na categoria segue a prioridade.</li>
+    <li>Os prazos contam em <b>horas úteis</b> a partir da abertura, só dentro do <b>expediente do cliente</b>: o padrão acima ({{ expediente.inicio }} às {{ expediente.fim }}) ou o horário próprio dele. Noites e dias fora do expediente não contam.</li>
+  </ol>
+  <span class="mini">Para dar prazo próprio a uma categoria, edite-a em <a href="?aba=categorias">Configuração › Categorias ITIL</a> e preencha os campos de SLA. Ex.: "Servidor fora do ar" com solução em 2 h, mesmo que a prioridade dê 8 h.</span>
+</div></div>
+
+{% elif aba=='automaticas' %}
+{% set ok = request.query_params.get('ok', '') %}{% if ok %}<div class="aviso ok">{{ 'Ação executada agora.' if ok.startswith('exec') else 'Ações automáticas salvas e reprogramadas.' }}</div>{% endif %}
+<form method="post" action="/admin/automaticas" class="cartao">
+<table class="tab"><thead><tr><th>Ativa</th><th>Ação</th><th>Configuração</th><th>Próxima execução</th><th></th></tr></thead><tbody>
+{% for k, nome in ACOES.items() %}{% set a = auto[k] %}<tr>
+<td><input type="checkbox" name="{{ k }}_ativo" value="1" {{ 'checked' if a.ativo }}></td><td><b>{{ nome }}</b>{% if k=='ocs' and not ocs_on %}<div class="mini">OCS não configurado no .env</div>{% endif %}{% if k=='caixa' and not (entrada.ativo) %}<div class="mini">ligue a caixa do SAC em Notificações</div>{% endif %}</td>
+<td>{% if k=='fechar' %}<div class="dur"><span>fechar</span><input type="number" min="1" name="fechar_horas" value="{{ a.horas }}"><span>h após a solução, se o cliente não recusar</span></div>
+{% elif k=='pendentes' %}<div class="dur"><span>finalizar</span><input type="number" min="1" name="pendentes_dias" value="{{ a.dias }}"><span>dias após entrar no Pendente, sem retorno do cliente (a T.R.I.A. cobra o técnico no 2º e no 5º dia)</span></div>
+{% elif k=='recorrencias' %}<div class="dur"><span>todo dia às</span><input type="number" min="0" max="23" name="recorrencias_hora" value="{{ a.hora }}"><span>h, gerando o que vence no dia</span></div>
+{% elif k=='licencas' %}<div class="dur"><span>todo dia às</span><input type="number" min="0" max="23" name="licencas_hora" value="{{ a.hora }}"><span>h</span></div>
+{% else %}<div class="dur"><span>a cada</span><input type="number" min="1" name="{{ k }}_minutos" value="{{ a.minutos }}"><span>min</span></div>{% endif %}</td>
+<td class="num">{{ (jobs[k].replace(tzinfo=None))|fmt if jobs.get(k) else '—' }}</td>
+<td><button class="botao pequeno suave" formaction="/admin/automaticas/{{ k }}/executar" title="Executar agora">▶ Agora</button></td></tr>{% endfor %}
+</tbody></table>
+<div class="comp-rodape" style="padding:14px 18px"><span class="mini">Chamado fechado só pode ser reaberto por quem tem a permissão “Reabrir chamados fechados” (perfil Gestor).</span><button class="botao acao">Salvar</button></div>
+</form>
+
+{% elif aba=='fechamento' %}
+{% set ok = request.query_params.get('ok', '') %}
+{% if ok %}<div class="aviso ok">{{ {'config':'Limites do fechamento salvos.','teste-fim':'Teste encerrado: tudo voltou à data de hoje.'}.get(ok, 'Salvo.') }}</div>{% endif %}
+{% if teste %}<div class="aviso alerta"><b>Modo de teste ligado:</b> simulando “{{ CENARIOS[teste.cenario][0] }}” na sua conta. Veja em <a href="/fechamento">Fechamento de horas</a>.</div>{% endif %}
+<div class="fech-config">
+{% if u.coordena %}
+<form method="post" action="/fechamento/teste" class="cartao bloco" >
+  <h3>Testar os alertas na minha conta</h3>
+  <div class="mini">Simula a data do fechamento só para você, até o fim do dia: faixa no topo, pop-up ao entrar (no expediente) e os botões desta tela. Nada é gravado de verdade e ninguém mais vê.</div>
+  <div class="ferramentas" style="margin-top:10px"><select name="cenario">{% for k, (rot, d) in CENARIOS.items() %}<option value="{{ k }}" {{ 'selected' if teste and teste.cenario == k }}>{{ rot }}</option>{% endfor %}</select>
+    <button class="botao acao">{{ 'Trocar cenário' if teste else 'Iniciar teste' }}</button></div>
+</form>
+{% endif %}
+{% if u.gestor %}
+<form method="post" action="/fechamento/config" class="cartao bloco limites-fech" >
+  <h3>Limites do fechamento</h3>
+  <div class="lim-grupos">
+  <fieldset class="lim-grupo"><legend>Horas extras</legend><div class="lim-campos">
+    <div class="campo"><label>Dia do prazo</label><div class="lim-in"><input type="number" name="extras_dia" min="1" max="31" value="{{ conf.extras_dia }}"></div><span class="mini">todo mês</span></div>
+    <div class="campo"><label>Em fevereiro</label><div class="lim-in"><input type="number" name="extras_dia_fev" min="1" max="28" value="{{ conf.extras_dia_fev }}"></div><span class="mini">dia do prazo em fevereiro</span></div>
+    <div class="campo"><label>Hora do prazo</label><div class="lim-in"><input type="number" name="extras_hora" min="0" max="23" value="{{ conf.extras_hora }}"><span>h</span></div><span class="mini">até quando confirmar</span></div>
+    <div class="campo"><label>Corte</label><div class="lim-in"><input type="number" name="extras_corte" min="0" max="23" value="{{ conf.extras_corte }}"><span>h</span></div><span class="mini">depois disso, no dia do prazo, conta no mês seguinte</span></div>
+    <div class="campo"><label>Avisar antes</label><div class="lim-in"><input type="number" name="alerta_extras" min="0" max="10" value="{{ conf.alerta_extras }}"><span>dias</span></div><span class="mini">dias antes do prazo</span></div>
+  </div></fieldset>
+  <fieldset class="lim-grupo"><legend>Horas do mês</legend><div class="lim-campos">
+    <div class="campo"><label>Dia do prazo</label><div class="lim-in"><input type="number" name="mensal_dia" min="1" max="28" value="{{ conf.mensal_dia }}"></div><span class="mini">do mês seguinte</span></div>
+    <div class="campo"><label>Hora do prazo</label><div class="lim-in"><input type="number" name="hora" min="0" max="23" value="{{ conf.hora }}"><span>h</span></div><span class="mini">até quando confirmar</span></div>
+    <div class="campo"><label>Avisar antes</label><div class="lim-in"><input type="number" name="alerta_mensal" min="0" max="10" value="{{ conf.alerta_mensal }}"><span>dias</span></div><span class="mini">dias antes do prazo</span></div>
+  </div></fieldset>
+  <fieldset class="lim-grupo"><legend>Alertas na tela</legend><div class="lim-campos">
+    <div class="campo"><label>Repetir a cada</label><div class="lim-in"><input type="number" name="intervalo_h" min="1" max="24" value="{{ conf.intervalo_h }}"><span>h</span></div><span class="mini">durante o expediente</span></div>
+    <div class="campo"><label>Expediente</label><div class="faixa-horas"><input type="number" name="expediente_ini" min="0" max="23" value="{{ conf.expediente_ini }}"><span>às</span><input type="number" name="expediente_fim" min="1" max="24" value="{{ conf.expediente_fim }}"></div><span class="mini">o alerta só aparece nesse horário</span></div>
+  </div></fieldset>
+  </div>
+  <div class="campo"><label>Não fecham horas (gestores)</label><div class="lista-check fech-wa">{% for t in tecnicos %}<label class="opcao"><input type="checkbox" name="isentos" value="{{ t.id }}" {{ 'checked' if t.id in conf.isentos }}>{{ t.nome_pessoa }}</label>{% endfor %}</div><span class="mini">não recebem a faixa nem o pop-up de fechamento e não entram na lista da equipe nem no resumo do WhatsApp</span></div>
+  <div class="campo"><label>Resumo no WhatsApp ao fechar</label><div class="lista-check fech-wa">{% for t in tecnicos %}<label class="opcao"><input type="checkbox" name="whatsapp_ids" value="{{ t.id }}" {{ 'checked' if t.id in conf.whatsapp_ids }}>{{ t.nome_pessoa }}{% if not WA_numero(t.telefone) %} <span class="mini">· sem celular</span>{% endif %}</label>{% endfor %}</div><span class="mini">recebem no WhatsApp, logo depois de cada prazo, as horas de cada técnico e quem confirmou (liga e desliga em Notificações › WhatsApp)</span></div>
+  <div class="campo"><label>E-mails para reembolso</label><input name="reembolso_emails" value="{{ reembolso|join(', ') }}"><span class="mini">aparecem na mensagem do fechamento de horas extras</span></div>
+  <div class="mini">Nos dias de aviso (ex.: 26, 27 e 28 para as horas extras), quem ainda não confirmou vê a faixa no topo de todas as telas e o pop-up ao entrar, repetido a cada {{ conf.intervalo_h }} hora{{ 's' if conf.intervalo_h != 1 }} durante o expediente
+    ({% for h in range(conf.expediente_ini, conf.expediente_fim, conf.intervalo_h) %}{{ h }}h{{ ', ' if not loop.last }}{% endfor %}).</div>
+  <div class="ferramentas"><button class="botao acao">Salvar limites</button></div>
+</form>
+{% endif %}
+</div>
+{% elif aba=='whatsapp' %}
+{% set ok = request.query_params.get('ok', '') %}
+{% if ok %}<div class="aviso {{ 'erro' if 'erro' in ok or ok in ('whatsapp-admin', 'whatsapp-grupo-vazio') else 'ok' }}">{{ {'whatsapp':'WhatsApp salvo.','whatsapp-sync':'WhatsApp sincronizado: conexão e grupos atualizados.','whatsapp-grupo-criado':'Grupo criado no WhatsApp com a T.R.I.A. como dona.','whatsapp-grupo-apagado':'Grupo apagado: participantes removidos e a T.R.I.A. saiu.','whatsapp-grupo-erro':'Não foi possível concluir no WhatsApp. Tente de novo em instantes.','whatsapp-grupo-vazio':'Informe o nome e marque ao menos um participante com celular cadastrado.','whatsapp-admin':'Não enviado: esse grupo só deixa administradores enviarem. Torne o número da T.R.I.A. administrador do grupo e teste de novo.','whatsapp-sync-erro':'Sincronizado, mas o número não está conectado: leia o QR code.','whatsapp-teste':'Mensagem de teste enviada ao grupo.','whatsapp-erro':'Não foi possível enviar: confira a conexão e o nome do grupo.'}.get(ok, 'Salvo.') }}</div>{% endif %}
+<form method="post" action="/admin/whatsapp" class="cartao bloco" id="whatsapp">
+  <h3>Avisos da equipe · Evolution API</h3>
+  {% set est = wa_estado %}
+  <div class="wa-conexao">
+    <div class="wa-estado"><span class="ponto-wa {{ 'ok' if est=='open' else 'erro' }}"></span>
+      {% if est=='open' %}<b>Conectado</b>{% if wa_numero %}<span class="mini">· número {{ wa_numero }}</span>{% endif %}
+      {% elif est=='indisponivel' %}<b>Evolution fora do ar</b><span class="mini">· confira o docker em /opt/evolution</span>
+      {% else %}<b>Desconectado</b><span class="mini">· leia o QR code no WhatsApp do chip (Aparelhos conectados › Conectar aparelho)</span>{% endif %}
+      {% if wa_pendentes %}<span class="mini">· {{ wa_pendentes }} aviso{{ 's' if wa_pendentes > 1 }} na fila</span>{% endif %}
+      <div class="wa-sinc mini">{% if wa_sinc_em %}Última sincronização: <b>{{ wa_sinc_em|fmt }}</b>{% if wa.sinc_por %} por {{ wa.sinc_por }}{% endif %} · {{ wa.sinc_resumo }}{% else %}Ainda não sincronizado{% endif %}</div></div>
+    <button class="botao" formaction="/admin/whatsapp/sincronizar" formnovalidate title="Confere a conexão, relê os grupos do número e manda o que estiver na fila">{{ ic('atualizar') }}Sincronizar</button>
+    {% if est not in ('open', 'indisponivel') %}<div class="wa-qr"><button type="button" class="botao" onclick="waQr()">Mostrar QR code</button><img id="waQrImg" alt="" hidden><span class="mini" id="waQrMsg"></span></div>{% endif %}
+  </div>
+  <div class="wa-ligar"><label class="opcao"><input type="checkbox" name="ativo" value="1" {{ 'checked' if wa.ativo }}><b>Enviar os avisos</b></label>
+    <span class="dur"><span>a partir de</span><input type="date" name="inicio" value="{{ wa_inicio.strftime('%Y-%m-%d') if wa_inicio else '' }}"></span>
+    <span class="mini">{% if wa.ativo and wa_inicio and wa_inicio > agora_br %}programado: começa em <b>{{ wa_inicio.strftime('%d/%m/%Y às %Hh') }}</b>{% elif wa.ativo %}ligado desde {{ wa_inicio.strftime('%d/%m/%Y %H:%M') if wa_inicio else '' }}{% else %}desligado{% endif %} · só do que acontecer a partir daí, nada do histórico</span></div>
+  <div class="grade2">
+    <div class="campo"><label>Avisos</label>
+      {% for k, l in [('novo','Chamado novo → grupo da equipe'),('atribuicao','Equipe ou técnico atribuído → grupo da equipe com @ do técnico (não avisa quem assumiu para si)'),('resp50','Primeira resposta em 50% do prazo sem retorno ao cliente → grupo da equipe com @ do técnico, e cópia no grupo da operação'),('sla75','SLA perto de vencer → grupo da equipe com @ do técnico, e cópia no grupo da operação'),('estouro','SLA estourado → grupo da equipe com @ do técnico, e cópia no grupo da operação'),('resumo','Resumo diário dos estourados → grupo da operação'),('fechamento','Fechamento de horas (extras e do mês) → WhatsApp particular de quem está em Notificações › Fechamento de horas'),('lembrete_fechamento','Lembretes do fechamento a quem não confirmou (horas do mês no dia do prazo; horas extras de hora em hora) → WhatsApp particular do técnico'),('pendente','Chamado parado no Pendente → cobrança do técnico no grupo da equipe')] %}
+      <label class="opcao"><input type="checkbox" name="ev_{{ k }}" value="1" {{ 'checked' if wa.eventos[k] }}>{{ l }}</label>{% endfor %}
+      <label class="opcao"><input type="checkbox" name="segurar" value="1" {{ 'checked' if wa.segurar_fora_expediente }}>Chamado aberto fora do expediente: avisar quando o expediente do cliente começar</label></div>
+    <div class="campo"><label>Avisar quando o SLA chegar a</label><div class="dur"><input type="number" name="limite" min="50" max="95" value="{{ wa.limite }}"><span>% do prazo (em horas úteis; Pendente não conta)</span></div>
+      <label style="margin-top:12px">Grupo da operação</label>
+      <input name="resumo_grupo" list="waGrupos" value="{{ wa.resumo_grupo }}" placeholder="ex.: OneWay - Operação">
+      <span class="mini">recebe o resumo diário dos estourados e os avisos de SLA de todas as equipes (com @ do técnico). Vazio: os avisos de SLA vão para o grupo de cada equipe.</span>
+      <label style="margin-top:12px">Horário do resumo diário</label>
+      <div class="dur"><input type="time" name="resumo_hora" value="{{ wa.resumo_hora }}"><span>seg a sex; só sai se houver chamado estourado</span></div></div>
+  </div>
+  <datalist id="waGrupos">{% for g in wa_grupos %}<option value="{{ g.nome }}">{% endfor %}</datalist>
+  <table class="tabela compacta wa-grupos"><thead><tr><th>Equipe na Central</th><th>Grupo no WhatsApp</th><th></th></tr></thead><tbody>
+  {% for g in grupos_central %}{% set nome = wa.grupos.get(g.id|string, '') %}
+  <tr><td><b>{{ g.nome }}</b><div class="mini">{{ g.tecnicos|map(attribute='nome_pessoa')|join(', ') or 'sem técnicos' }}</div>
+    {% if pode_grupos %}<details class="wa-membros"><summary>Editar membros</summary><input type="hidden" name="mem_{{ g.id }}" value="1">
+      {% set ids = g.membros|map(attribute='usuario_id')|list %}<div class="lista-check">{% for t in tecnicos %}<label class="opcao"><input type="checkbox" name="mem_{{ g.id }}_{{ t.id }}" value="1" {{ 'checked' if t.id in ids }}>{{ t.nome_pessoa }}{% if not WA_numero(t.telefone) %} <span class="mini">· sem celular</span>{% endif %}</label>{% endfor %}</div></details>{% endif %}</td>
+    <td><input name="gr_{{ g.id }}" list="waGrupos" value="{{ nome }}" placeholder="{{ 'usa o padrão: ' ~ wa.padrao if wa.padrao else 'nenhum' }}">
+      {% if nome|lower == 'nenhum' %}<div class="mini">sem aviso no WhatsApp</div>{% elif nome and est=='open' and not WA_grupo_real(nome) %}<div class="mini txt-erro">o número não está nesse grupo (ou o nome mudou)</div>{% endif %}</td>
+    <td>{% if nome and nome|lower != 'nenhum' and est=='open' %}<button class="botao pequeno suave" formaction="/admin/whatsapp/teste" name="grupo" value="{{ nome }}">Testar</button>{% endif %}</td></tr>{% endfor %}
+  <tr><td><b>Padrão</b><div class="mini">equipes sem grupo e chamados sem equipe · escreva <b>nenhum</b> numa equipe para ela não ser avisada</div></td><td><input name="padrao" list="waGrupos" value="{{ wa.padrao }}"></td><td></td></tr>
+  </tbody></table>
+  {% if tec_sem_celular %}<div class="aviso">Sem celular no cadastro (o aviso cita o nome, sem marcar com @): {{ tec_sem_celular|join(', ') }}. Preencha em Usuários › Telefone / WhatsApp.</div>{% endif %}
+  <div class="ferramentas"><button class="botao acao">Salvar</button>{% if est=='open' %}<button class="botao suave" formaction="/admin/whatsapp/desconectar" onclick="return confirm('Desconectar o número da Central? Os avisos ficam na fila até conectar de novo.')">Desconectar número</button>{% endif %}</div>
+  {% if wa_fila %}<details class="wa-fila"><summary>Últimos avisos</summary><table class="tabela compacta"><tbody>{% for a in wa_fila %}
+    <tr><td class="num">{{ a.criado_em|fmt }}</td><td>{{ {'novo':'Novo','resp50':'Resposta perto','resp50-op':'Resposta perto (operação)','sla75':'SLA perto','sla75-op':'SLA perto (operação)','estouro':'SLA estourado','estouro-op':'SLA estourado (operação)'}.get(a.tipo, 'Fechamento' if a.tipo.startswith('fech') else 'Resumo') }}{% if a.chamado_id %} · <a href="/chamados/{{ a.chamado_id }}">#{{ a.chamado_id }}</a>{% endif %}</td>
+      <td>{% if a.enviado_em and not a.erro %}enviado {{ a.enviado_em|fmt }}{% elif a.enviado_em %}<span class="mini">{{ a.erro }}</span>{% elif a.enviar_apos %}aguarda o expediente ({{ a.enviar_apos|fmt }}){% else %}na fila{% if a.erro %} · <span class="txt-erro mini">{{ a.erro[:80] }}</span>{% endif %}{% endif %}</td></tr>{% endfor %}</tbody></table></details>{% endif %}
+</form>
+{% if est == 'open' %}
+<div class="cartao bloco" id="wa-grupos" style="margin-top:16px">
+  <h3>Grupos do WhatsApp</h3>
+  <div class="mini">Os grupos criados aqui têm a T.R.I.A. como dona: ela sempre pode enviar e pode apagá-los. Grupos criados por outra pessoa só podem ser apagados por quem os criou, no próprio WhatsApp.</div>
+  <table class="tabela compacta" style="margin:10px 0"><thead><tr><th>Grupo</th><th class="num">Participantes</th><th>T.R.I.A.</th><th></th></tr></thead><tbody>
+  {% for g in wa_info %}<tr><td><b>{{ g.nome }}</b>{% if g.so_admins %} <span class="mini">· só admins enviam</span>{% endif %}</td><td class="num">{{ g.participantes }}</td>
+    <td class="mini">{{ 'dona' if g.dona else 'administradora' if g.admin else 'participante' }}{% if g.so_admins and not g.admin %} <span class="txt-erro">· não consegue enviar</span>{% endif %}</td>
+    <td>{% if g.dona and u.pode('notificacoes.excluir') %}<form method="post" action="/admin/whatsapp/grupos/apagar" onsubmit="return confirm({{ ('Apagar o grupo ' ~ g.nome ~ '?\n\nO WhatsApp não apaga grupos: a T.R.I.A. remove todos os ' ~ (g.participantes - 1) ~ ' participantes e sai. As mensagens somem da lista de todos e não dá para desfazer.')|tojson }})"><input type="hidden" name="jid" value="{{ g.id }}"><button class="botao pequeno suave perigo">Apagar</button></form>{% else %}<span class="mini">só quem criou apaga</span>{% endif %}</td></tr>
+  {% else %}<tr><td colspan="4" class="vazio">O número ainda não está em nenhum grupo.</td></tr>{% endfor %}</tbody></table>
+  <details class="wa-membros" {{ 'open' if not wa_info }}><summary>Criar grupo</summary>
+  <form method="post" action="/admin/whatsapp/grupos/criar" class="wa-novo">
+    <div class="grade2">
+      <div class="campo"><label>Nome do grupo</label><input name="nome" required maxlength="100" placeholder="OneWay - Operação Cliente X"></div>
+      <div class="campo"><label>Ligar à equipe da Central</label><select name="equipe_id"><option value="0">— não ligar agora —</option>{% for g in grupos_central %}<option value="{{ g.id }}">{{ g.nome }}</option>{% endfor %}</select></div>
+    </div>
+    <div class="campo"><label>Descrição (opcional)</label><input name="descricao" maxlength="300" placeholder="Avisos da Central de Atendimento"></div>
+    <div class="campo"><label>Participantes <span class="mini">(marque também “admin” para quem vai administrar o grupo)</span></label>
+      <div class="lista-check">{% for t in tecnicos if WA_numero(t.telefone) %}<span class="opcao"><label><input type="checkbox" name="participantes" value="{{ t.id }}">{{ t.nome_pessoa }}</label><label class="mini wa-adm"><input type="checkbox" name="admins" value="{{ t.id }}" {{ 'checked' if t.id == u.id }}>admin</label></span>{% endfor %}</div></div>
+    <div class="ferramentas"><button class="botao acao">Criar grupo</button></div>
+  </form></details>
+</div>
+{% endif %}
+<script>
+async function waQr(){const m=document.getElementById('waQrMsg'),i=document.getElementById('waQrImg');m.textContent='gerando…';
+  const r=await (await fetch('/admin/whatsapp/qr')).json();
+  if(r.estado==='open'){location.reload();return}
+  if(r.qr){i.src=r.qr;i.hidden=false;m.textContent='leia em até 40 s; a página atualiza ao conectar';
+    clearInterval(window._waT);window._waT=setInterval(async()=>{const e=await (await fetch('/admin/whatsapp/qr')).json();if(e.estado==='open')location.reload();else if(e.qr)i.src=e.qr},20000)}
+  else m.textContent=r.erro||'não foi possível gerar o QR code';}
+</script>
+{% else %}
+{% set ok = request.query_params.get('ok', '') %}
+{% if ok %}<div class="aviso {{ 'erro' if 'erro' in ok else 'ok' }}">{{ {'envio':'Envio salvo.','layout':'Layout salvo.','entrada':'Caixa do SAC salva.','oauth':'Conta Microsoft conectada. A caixa passa a ser lida automaticamente.','oauth-erro':'Não foi possível conectar: veja o erro abaixo.','lida':'Leitura da caixa executada agora.','1':'E-mail de teste enviado (confira a caixa e o log).'}.get(ok, 'Salvo.') }}</div>{% endif %}
+<div class="duas">
+<div class="coluna">
+<form method="post" action="/admin/email/envio" class="cartao bloco">
+  <h3>Envio de alertas e atualizações · conta do SAC (Microsoft 365)</h3>
+  <div class="mini">Todos os e-mails da Central (avisos dos chamados, convites, senha, licenças, respostas automáticas) saem pela caixa conectada em <a href="#entrada">Caixa do SAC</a>{% if entrada.conta %}: <b>{{ entrada.conta }}</b>{% else %}. <b>Nenhuma conta conectada ainda:</b> até conectar, os envios ficam só registrados{% endif %}. Limite do Microsoft 365: 30 e-mails por minuto e 10.000 destinatários por dia.</div>
+  <div class="campo"><label>Modo de envio</label>
+    <div class="urgencias">{% for k, l, d in [('desligado','Desligado','só registra no log'),('lista','Só liberados','POC: só os e-mails abaixo'),('equipe','Só equipe OneWay IT','teste: clientes não recebem'),('todos','Todos','clientes e equipe')] %}<label class="{{ 'u-critica' if k=='todos' }}"><input type="radio" name="modo" value="{{ k }}" {{ 'checked' if envio.modo==k }}><b>{{ l }}</b><span class="mini">· {{ d }}</span></label>{% endfor %}</div></div>
+  <div class="campo"><label>E-mails liberados (modo "Só liberados")</label><textarea name="liberados" rows="2">{{ (envio.liberados or [])|join('\n') }}</textarea><span class="mini">um por linha; os demais destinatários ficam só no log</span></div>
+  <div class="grade2">
+    <div class="campo"><label>Nome do remetente</label><input name="nome" value="{{ envio.nome }}"></div>
+    <div class="campo"><label>Responder para</label><input name="responder_para" value="{{ envio.responder_para }}"><span class="mini">resposta do cliente cai na caixa do SAC e vira acompanhamento</span></div>
+  </div>
+  <div class="resp-secao">Quais avisos saem</div>
+  <div class="grade-perm">{% for k, rot in TIPOS_EVENTO.items() %}<label class="opcao"><input type="checkbox" name="ev_{{ k }}" value="1" {{ 'checked' if envio.eventos.get(k, True) }}>{{ rot }}</label>{% endfor %}</div>
+  <div class="ferramentas"><button class="botao acao">Salvar envio</button></div>
+</form>
+
+<form method="post" action="/admin/email/entrada" class="cartao bloco" id="entrada">
+  <h3>Caixa do SAC → chamados · Microsoft 365 (OAuth)</h3>
+  <div class="mini">Igual ao coletor de e-mail do GLPI com OAuth: um e-mail novo vira chamado; os avisos dos chamados são automáticos e não se respondem (veja as opções abaixo). Registre um aplicativo no Entra ID com o endereço de retorno abaixo, permissões delegadas <b>Mail.ReadWrite</b>, <b>Mail.Send</b>, <b>User.Read</b> e <b>offline_access</b>, e conecte com a conta da caixa. A mesma conexão lê a caixa e envia todos os e-mails da Central.</div>
+  <div class="campo"><label>Endereço de retorno (Redirect URI)</label><div class="copiavel"><code>{{ retorno }}</code><button type="button" class="botao pequeno" onclick="copiar('{{ retorno }}', this)">{{ ic('copiar') }}</button></div></div>
+  <div class="grade2">
+    <div class="campo"><label>ID do diretório (tenant)</label><input name="tenant" value="{{ entrada.tenant }}" placeholder="onewayit.com.br ou GUID"></div>
+    <div class="campo"><label>ID do aplicativo (client id)</label><input name="client_id" value="{{ entrada.client_id }}"></div>
+    <div class="campo"><label>Segredo do aplicativo</label><input name="client_secret" type="password" placeholder="{{ 'configurado · deixe vazio para manter' if entrada.client_secret else '' }}" autocomplete="off"></div>
+    <div class="campo"><label>Caixa</label><input name="caixa" value="{{ entrada.caixa }}"></div>
+    <div class="campo"><label>Autenticação</label><select name="modo"><option value="oauth" {{ 'selected' if entrada.modo=='oauth' }}>OAuth com a conta da caixa (como no GLPI)</option><option value="app" {{ 'selected' if entrada.modo=='app' }}>Aplicativo (client credentials + política de acesso)</option></select></div>
+    <label class="opcao"><input type="checkbox" name="ativo" value="1" {{ 'checked' if entrada.ativo }}>Ler a caixa automaticamente</label>
+  </div>
+  <label class="opcao"><input type="checkbox" name="bloquear_respostas" value="1" {{ 'checked' if entrada.bloquear_respostas }}>Não abrir chamado a partir de respostas ou encaminhamentos (RE:, RES:, ENC:, FW:…) nem de respostas aos avisos ([#número]) — quem enviou recebe a resposta automática abaixo</label>
+  <label class="opcao"><input type="checkbox" name="respostas_acompanhamento" value="1" {{ 'checked' if entrada.respostas_acompanhamento }}>Aceitar resposta por e-mail com <b>[#número]</b> como acompanhamento do chamado (desligado: o cliente interage só pela Central)</label>
+  <div class="campo"><label>Resposta automática para resposta/encaminhamento</label><textarea name="msg_resposta" rows="4">{{ entrada.msg_resposta }}</textarea></div>
+  <div class="campo"><label>Resposta automática para remetente sem cadastro</label><textarea name="msg_sem_cadastro" rows="4">{{ entrada.msg_sem_cadastro }}</textarea>
+    <div class="mini">As duas respostas saem com um botão “Falar no WhatsApp” (31 99581-6819) e respeitam o modo de envio (no modo “lista”, só os e-mails liberados recebem).</div></div>
+  <div class="kv"><span>Conta conectada</span><span>{{ entrada.conta or '—' }}</span></div>
+  <div class="kv"><span>Última leitura</span><span>{{ entrada.ultima_leitura or '—' }}</span></div>
+  {% if entrada.ultimo_erro %}<div class="aviso erro">{{ entrada.ultimo_erro }}</div>{% endif %}
+  <div class="ferramentas"><button class="botao acao">Salvar</button>
+    <a href="/admin/email/oauth/iniciar" class="botao">{{ ic('email') }}{{ 'Reconectar' if entrada.refresh_token else 'Conectar com a Microsoft' }}</a>
+    {% if entrada.refresh_token %}<button class="botao suave" formaction="/admin/email/oauth/desconectar">Desconectar</button>{% endif %}
+    <button class="botao suave" formaction="/admin/email/entrada/ler">Ler agora</button></div>
+</form>
+<div class="cartao previa-cartao" id="previaCartao"><div class="cartao-topo"><h3>Pré-visualização</h3><span class="nota">chamado de exemplo · e-mail de nova tarefa</span>
+    <button type="button" class="botao pequeno" id="btTelaCheia" onclick="previaTelaCheia()">{{ ic('olho') }}<span>Tela cheia</span></button></div>
+  <iframe src="/admin/email-modelo" class="previa-email" id="previa" title="Pré-visualização do e-mail"></iframe></div>
+</div>
+
+<div class="coluna">
+<form method="post" action="/admin/email/layout" class="cartao bloco" id="layout">
+  <h3>Layout do e-mail</h3>
+  <div class="grade2">
+    <div class="campo"><label>Cor da marca</label><input type="color" name="cor" value="{{ layout.cor }}" class="cor-in"></div>
+    <div class="campo"><label>Cor do texto</label><input type="color" name="cor_texto" value="{{ layout.cor_texto }}" class="cor-in"></div>
+    <div class="campo"><label>Fundo</label><input type="color" name="fundo" value="{{ layout.fundo }}" class="cor-in"></div>
+    <div class="campo"><label>Texto no topo (direita)</label><input name="titulo_topo" value="{{ layout.titulo_topo }}"></div>
+    <div class="campo"><label>Texto do botão</label><input name="texto_botao" value="{{ layout.texto_botao }}"></div>
+    <div class="campo"><label>Prefixo do assunto</label><input name="prefixo_assunto" value="{{ layout.prefixo_assunto }}" placeholder="ex.: [OneWay IT]"></div>
+  </div>
+  <div class="campo"><label>Assinatura (HTML simples, opcional)</label><textarea name="assinatura" rows="2">{{ layout.assinatura }}</textarea></div>
+  <div class="campo"><label>Rodapé (HTML simples)</label><textarea name="rodape" rows="2">{{ layout.rodape }}</textarea></div>
+  <label class="opcao"><input type="checkbox" name="mostrar_resumo" value="1" {{ 'checked' if layout.mostrar_resumo }}>Mostrar o resumo do chamado (situação, prioridade, categoria, técnico)</label>
+  <div class="ferramentas"><button class="botao acao">Salvar layout</button><button type="button" class="botao suave" id="btPrevia">Pré-visualizar</button><button class="botao suave" formaction="/admin/email/layout/padrao" onclick="return confirm('Voltar ao layout padrão da OneWay IT?')">Restaurar padrão</button></div>
+</form>
+<form method="post" action="/admin/email-teste" class="cartao bloco"><h3>Teste de envio</h3><div class="mini">Envia um e-mail de teste para {{ u.email }}, mesmo com o modo desligado.</div><button class="botao">Enviar teste</button></form>
+</div></div>
+{% if aba=='email' %}<div class="aviso" style="margin-top:18px">A auditoria dos envios agora fica em <a href="/auditoria/emails"><b>Auditoria › Envios de e-mail</b></a>.</div>{% endif %}
+{% endif %}
+{% endblock %}

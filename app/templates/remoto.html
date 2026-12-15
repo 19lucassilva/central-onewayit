@@ -1,0 +1,68 @@
+{% extends "base.html" %}{% set pagina='remoto' %}
+{% block titulo %}Acesso remoto{% endblock %}
+{% block cabeca %}<h2>Acesso remoto</h2><div class="sub-cab"><span class="ponto"></span>RustDesk · {{ k.com_id }} de {{ k.total }} máquinas com ID</div>{% endblock %}
+{% block conteudo %}{% from "_icones.html" import ic %}
+<div class="duas">
+<div class="coluna">
+  <form method="get" class="filtros">
+    <select name="empresa_id" onchange="this.form.submit()" style="width:260px"><option value="0">Todos os clientes</option>{% for e in empresas %}<option value="{{ e.id }}" {{ 'selected' if empresa_id==e.id }}>{{ e.nome }}</option>{% endfor %}</select>
+    <input name="q" value="{{ q }}" placeholder="Computador, usuário, ID ou IP" style="width:260px">
+    <label class="opcao"><input type="checkbox" name="todos" value="1" {{ 'checked' if todos }} onchange="this.form.submit()">Mostrar também sem ID</label>
+    <button class="botao pequeno">Buscar</button>
+  </form>
+  {% for emp, ms in grupos %}
+  <div class="cartao">
+    <div class="cartao-topo"><h3>{{ emp }}</h3><span class="nota">{{ ms|length }} máquina{{ 's' if ms|length != 1 }}</span></div>
+    <div class="grade-remoto">
+      {% for m in ms %}{% set d = m.dias_sem_reportar %}
+      <div class="maq-remota {{ 'sem-id' if not m.rustdesk_id }}">
+        <div class="maq-topo"><span class="estado {{ 'on' if d is not none and d < 2 else ('velho' if d is not none and d >= 30 else '') }}" title="{{ 'último inventário ' ~ (m.ultimo_inventario|fmt) if m.ultimo_inventario else 'nunca inventariada' }}"></span><a href="/inventario/{{ m.id }}"><b>{{ m.nome }}</b></a></div>
+        <div class="mini">{{ m.usuario or 'usuário desconhecido' }} · {{ {'estacao':'Estação','notebook':'Notebook','servidor':'Servidor'}[m.tipo] }}</div>
+        {% if m.rustdesk_id %}
+        <div class="maq-acoes"><a class="botao acao pequeno conectar" href="rustdesk://connection/new/{{ m.rustdesk_id }}">{{ ic('remoto') }}Conectar</a><button type="button" class="botao pequeno" title="Copiar ID" onclick="copiar('{{ m.rustdesk_id }}', this)"><span class="num">{{ m.rustdesk_id }}</span></button></div>
+        {% elif m.anydesk_id %}<div class="maq-acoes"><a class="botao pequeno" href="anydesk:{{ m.anydesk_id }}">AnyDesk {{ m.anydesk_id }}</a></div>
+        {% else %}<div class="maq-acoes"><a class="botao pequeno suave" href="/inventario/{{ m.id }}">Informar ID</a></div>{% endif %}
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% else %}
+  <div class="cartao bloco vazio">Nenhuma máquina com ID remoto ainda. Os IDs do RustDesk chegam sozinhos pelo GLPI Agent; também dá para informar na ficha da máquina.</div>
+  {% endfor %}
+</div>
+<aside class="lado">
+  <div class="cartao destaque-remoto"><h3>Instalar nas máquinas</h3>
+    {% if rd.host and rd.chave %}
+    <div class="mini">Instalador de um clique para Windows, com a identidade da OneWay IT: pede permissão de administrador, baixa o RustDesk{{ ' (MSI próprio da OneWay IT)' if rd.msi_proprio else '' }}, aponta para o servidor da OneWay IT e define a senha padrão. No fim mostra o ID da máquina.</div>
+    <a href="/remoto/instalador.cmd" class="botao acao largo">{{ ic('remoto') }}Baixar instalador OneWay IT (.cmd)</a>
+    {% if rd.msi_proprio %}<a href="/remoto/msi" class="botao pequeno largo">Baixar MSI da OneWay IT ({{ (rd.msi_tamanho/1048576)|round(1) }} MB)</a>{% endif %}
+    {% else %}<div class="mini">Configure o servidor abaixo para liberar o instalador.</div>{% endif %}
+  </div>
+  <details class="cartao dobra" data-dobra="rd-servidor" {{ 'open' if not rd.host }}><summary><h3>Servidor RustDesk</h3><span class="seta">{{ ic('voltar') }}</span></summary><div class="dobra-corpo">
+    {% if ok=='config' %}<div class="aviso ok">Configuração salva.</div>{% endif %}
+    <div class="kv"><span>ID / Relay</span><span class="num">{{ rd.host or '—' }}</span></div>
+    <div class="kv"><span>API</span><span class="num">{{ rd.api or '—' }}</span></div>
+    {% if rd.chave %}<div class="campo"><label>Chave pública</label><div class="copiavel"><code>{{ rd.chave }}</code><button type="button" class="botao pequeno" onclick="copiar('{{ rd.chave }}', this)">{{ ic('copiar') }}</button></div></div>{% endif %}
+    {% if u.gestor %}
+    <form method="post" action="/remoto/config" enctype="multipart/form-data" class="col-form">
+      <div class="campo"><label>Servidor de ID</label><input name="host" value="{{ rd.host }}" placeholder="ex.: rustdesk.onewayit.com.br"></div>
+      <div class="campo"><label>Servidor de relay (vazio = o mesmo)</label><input name="relay" value="{{ rd.relay }}"></div>
+      <div class="campo"><label>API</label><input name="api" value="{{ rd.api }}" placeholder="ex.: https://rustdesk.onewayit.com.br:8000"></div>
+      <div class="campo"><label>Chave pública</label><input name="chave" value="{{ rd.chave }}"></div>
+      <div class="campo"><label>Senha padrão das máquinas</label><input name="senha" type="password" value="{{ rd.senha }}" autocomplete="off"><span class="mini">aplicada pelo instalador como senha permanente</span></div>
+      <div class="campo"><label>MSI oficial usado pelo instalador</label><input name="msi_url" value="{{ rd.msi_url }}"></div>
+      <div class="campo"><label>MSI próprio com a marca OneWay IT (opcional)</label><input type="file" name="msi" accept=".msi">
+        <span class="mini">Gerado no RustDesk Server Pro (Custom client) ou num build próprio. Se enviado, o instalador usa este no lugar do oficial.</span>
+        {% if rd.msi_proprio %}<label class="opcao"><input type="checkbox" name="remover_msi" value="1">Remover {{ rd.msi_proprio }}</label>{% endif %}</div>
+      <button class="botao pequeno">Salvar servidor</button>
+    </form>
+    {% endif %}
+  </div></details>
+  <div class="cartao"><h3>Como funciona</h3>
+    <div class="mini">1. Rode o instalador da OneWay IT na máquina do cliente (ou instale o RustDesk e importe o servidor acima).</div>
+    <div class="mini">2. O GLPI Agent lê o ID do RustDesk e envia com o inventário — a lista se preenche sozinha.</div>
+    <div class="mini">3. No seu computador, use o RustDesk com o mesmo servidor. O botão <b>Conectar</b> abre a sessão direto.</div>
+  </div>
+</aside>
+</div>
+{% endblock %}

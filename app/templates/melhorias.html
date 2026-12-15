@@ -1,0 +1,78 @@
+{% extends "base.html" %}{% set pagina='melhorias' %}
+{% block titulo %}Falhas e melhorias{% endblock %}
+{% block cabeca %}<h2>Falhas e melhorias</h2><div class="sub-cab"><span class="ponto"></span>Encontrou um erro na Central ou tem uma ideia para melhorar? Conte aqui e acompanhe o andamento.</div>{% endblock %}
+{% block acoes %}{% from "_icones.html" import ic %}<a href="#nova-sugestao" class="botao acao">{{ ic('mais') }}Enviar falha ou sugestão</a>{% endblock %}
+{% block conteudo %}{% from "_icones.html" import ic %}
+{% if ok=='enviada' %}<div class="aviso ok">Recebido! Obrigado: sua mensagem já está na lista abaixo e você acompanha o andamento por aqui.</div>
+{% elif ok=='atualizada' %}<div class="aviso ok">Atualizado.</div>{% elif ok=='apagada' %}<div class="aviso ok">Apagado.</div>{% endif %}
+
+<div class="sug-grade">
+<section class="cartao sug-form" id="nova-sugestao">
+  <h3>Enviar falha ou sugestão</h3>
+  <form method="post" action="/melhorias" enctype="multipart/form-data">
+    <div class="campo"><label>O que é?</label>
+      <div class="sug-tipos">
+        <label class="sug-tipo"><input type="radio" name="tipo" value="falha" checked><span>{{ ic('alerta') }}<b>Falha</b><small>algo não funciona como deveria</small></span></label>
+        <label class="sug-tipo"><input type="radio" name="tipo" value="melhoria"><span>{{ ic('raio') }}<b>Melhoria</b><small>uma ideia ou ajuste</small></span></label>
+      </div></div>
+    <div class="campo"><label for="sgTitulo">Resumo</label><input id="sgTitulo" name="titulo" required maxlength="200" placeholder="Ex.: a lista de categorias fecha ao usar a barra de rolagem"></div>
+    <div class="campo"><label for="sgDesc">Detalhes</label><textarea id="sgDesc" name="descricao" rows="6" placeholder="O que você fez, o que aconteceu e o que esperava. Pode colar o print aqui com Ctrl+V."></textarea></div>
+    <div class="campo"><label for="sgPagina">Em qual tela? <span class="mini">(opcional)</span></label><input id="sgPagina" name="pagina" maxlength="300" placeholder="Ex.: chamado › aba Solução"></div>
+    <div class="comp-barra">
+      <label class="botao pequeno" title="Anexar print ou arquivo">{{ ic('documento') }}Anexar<input id="sgArq" name="arquivos" type="file" multiple hidden onchange="listarArquivos(this,'sgInfo')"></label>
+      <span id="sgInfo" class="mini"></span>
+    </div>
+    <div class="comp-rodape"><span class="mini">Toda a equipe da OneWay IT vê o que foi enviado.</span><button class="botao acao">Enviar</button></div>
+  </form>
+</section>
+
+<section class="sug-lista">
+  <div class="sug-filtros">
+    <div class="abas">
+      {% set abertas = (contagem.get('nova',0) + contagem.get('analise',0) + contagem.get('andamento',0)) %}
+      <a href="?status=abertas&tipo={{ filtro_tipo }}" class="{{ 'on' if filtro_status=='abertas' }}">Em aberto <span class="cont">{{ abertas }}</span></a>
+      <a href="?status=feita&tipo={{ filtro_tipo }}" class="{{ 'on' if filtro_status=='feita' }}">Feitas <span class="cont">{{ contagem.get('feita',0) }}</span></a>
+      <a href="?status=recusada&tipo={{ filtro_tipo }}" class="{{ 'on' if filtro_status=='recusada' }}">Não serão feitas <span class="cont">{{ contagem.get('recusada',0) }}</span></a>
+      <a href="?status=todas&tipo={{ filtro_tipo }}" class="{{ 'on' if filtro_status=='todas' }}">Todas</a>
+    </div>
+    <div class="abas">
+      <a href="?status={{ filtro_status }}" class="{{ 'on' if not filtro_tipo }}">Tudo</a>
+      <a href="?status={{ filtro_status }}&tipo=falha" class="{{ 'on' if filtro_tipo=='falha' }}">Falhas</a>
+      <a href="?status={{ filtro_status }}&tipo=melhoria" class="{{ 'on' if filtro_tipo=='melhoria' }}">Melhorias</a>
+    </div>
+  </div>
+  {% for s in lista %}
+  <article class="cartao sug-item st-{{ s.status }}" id="s{{ s.id }}">
+    <div class="sug-topo">
+      <span class="etiqueta sug-t-{{ s.tipo }}">{{ SUGESTAO_TIPO.get(s.tipo, s.tipo) }}</span>
+      <span class="etiqueta sug-st sug-st-{{ s.status }}">{{ SUGESTAO_STATUS.get(s.status, s.status) }}</span>
+      <span class="mini">#{{ s.id }} · {{ s.autor.nome if s.autor else '' }} · {{ s.criado_em|fmt }}</span>
+    </div>
+    <h4>{{ s.titulo }}</h4>
+    {% if s.descricao %}<div class="sug-texto">{{ s.descricao }}</div>{% endif %}
+    {% if s.pagina %}<div class="mini">Tela: {{ s.pagina }}</div>{% endif %}
+    {% if s.lista_anexos %}<div class="sug-anexos">{% for a in s.lista_anexos %}{% set img = (a.mime or '').startswith('image/') and not (a.mime or '').endswith('svg+xml') %}
+      {% if img %}<a href="/melhorias/{{ s.id }}/anexo/{{ loop.index0 }}" target="_blank" rel="noopener" class="sug-mini" title="{{ a.nome }}"><img src="/melhorias/{{ s.id }}/anexo/{{ loop.index0 }}" alt="{{ a.nome }}" loading="lazy"></a>
+      {% else %}<a href="/melhorias/{{ s.id }}/anexo/{{ loop.index0 }}" class="anexo" target="_blank" rel="noopener"><span class="nm">{{ a.nome }}</span></a>{% endif %}{% endfor %}</div>{% endif %}
+    {% if s.resposta %}<div class="sug-resposta"><b>Retorno{% if s.respondido_por %} de {{ s.respondido_por.nome }}{% endif %}:</b> {{ s.resposta }}</div>{% endif %}
+    {% if pode_gerir %}
+    <details class="sug-gerir"><summary>Atualizar status / responder</summary>
+      <form method="post" action="/melhorias/{{ s.id }}">
+        <div class="sug-gerir-linha">
+          <select name="status" aria-label="Status">{% for k, l in SUGESTAO_STATUS.items() %}<option value="{{ k }}" {{ 'selected' if s.status==k }}>{{ l }}</option>{% endfor %}</select>
+          <button class="botao pequeno acao">Salvar</button>
+        </div>
+        <textarea name="resposta" rows="2" placeholder="Retorno para a equipe (opcional)">{{ s.resposta or '' }}</textarea>
+      </form>
+    </details>
+    {% endif %}
+    {% if pode_gerir or (s.autor_id == u.id and s.status == 'nova') %}
+    <form method="post" action="/melhorias/{{ s.id }}/apagar" class="sug-apagar" onsubmit="return confirm('Apagar #{{ s.id }}?')"><button class="fantasma mini" title="Apagar">Apagar</button></form>
+    {% endif %}
+  </article>
+  {% else %}
+  <div class="cartao vazio">Nada por aqui{% if filtro_status=='abertas' %}: nenhuma falha ou sugestão em aberto{% endif %}.</div>
+  {% endfor %}
+</section>
+</div>
+{% endblock %}

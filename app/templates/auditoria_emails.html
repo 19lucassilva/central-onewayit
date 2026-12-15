@@ -1,0 +1,28 @@
+{% extends "base.html" %}{% set pagina='aud-emails' %}
+{% block titulo %}Envios de e-mail{% endblock %}
+{% block cabeca %}<div class="rotulo">Auditoria</div><h2>Envios de e-mail</h2><div class="sub-cab"><span class="ponto"></span>Cada e-mail que a Central tentou mandar: o que saiu, o que ficou retido pelo modo de envio e o que falhou. Guarda 1 ano.</div>{% endblock %}
+{% block acoes %}<a href="/admin?aba=email" class="botao suave">Notificações</a>{% endblock %}
+{% block conteudo %}{% from "_icones.html" import ic %}
+{% set f = aud_filtro %}{% set st_rot = {'enviado':('Enviados','ok'),'retido':('Retidos pelo modo de envio','alerta'),'falha':('Falhas','erro'),'simulado':('Só registrados','')} %}
+<div class="cartao bloco" id="auditoria" >
+  <div class="barra-topo"><h3>Envios de e-mail</h3>
+    {% if cfg_envio_resend %}<form method="post" action="/admin/email/auditoria/conferir"><button class="botao pequeno" title="Pergunta ao Resend se os e-mails enviados foram entregues">{{ ic('atualizar') }}Conferir entregas no Resend</button></form>{% endif %}</div>
+  {% if ok == 'conferidos--1' %}<div class="aviso alerta">A chave do Resend em uso só tem permissão para <b>enviar</b>: ela não consulta se o e-mail foi entregue. Para conferir entregas, crie no Resend (API Keys) uma chave com acesso <b>Full access</b> e cole em <a href="/admin?aba=email">Notificações</a> › “Chave da API do Resend”.</div>
+  {% elif ok.startswith('conferidos-') %}<div class="aviso ok">{{ ok[11:] }} envio(s) conferido(s) no Resend.</div>{% endif %}
+  <div class="kpis">
+    {% for k, (rot, cls) in st_rot.items() %}<a href="?dias={{ f.dias }}&st={{ k if f.st != k }}" class="kpi kpi-aba {{ 'on' if f.st == k }}"><div class="val">{{ aud_contagem.get(k, 0) }}</div><div class="rot">{{ rot }}</div><div class="sub">últimos {{ f.dias }} dia(s)</div></a>{% endfor %}
+  </div>
+  {% if aud_entrega %}<div class="mini" style="margin:6px 0 10px">Entrega confirmada pelo Resend: {% for k, n in aud_entrega.items() %}<span class="etiqueta {{ 'ok' if k == 'delivered' else 'erro' if k in ('bounced','complained','failed') else '' }}">{{ {'delivered':'entregue','bounced':'devolvido','complained':'marcado como spam','opened':'aberto','clicked':'clicado','sent':'enviado','delivery_delayed':'atrasado','failed':'falhou'}.get(k, k) }} · {{ n }}</span> {% endfor %}</div>{% endif %}
+  <form method="get" class="ferramentas" style="margin-bottom:10px">
+    <select name="dias">{% for d in [1, 7, 30, 90] %}<option value="{{ d }}" {{ 'selected' if f.dias == d }}>Últimos {{ d }} dia{{ 's' if d > 1 }}</option>{% endfor %}</select>
+    <select name="st"><option value="">Todos os status</option>{% for k, (rot, cls) in st_rot.items() %}<option value="{{ k }}" {{ 'selected' if f.st == k }}>{{ rot }}</option>{% endfor %}</select>
+    <input name="q" value="{{ f.q }}" placeholder="Destinatário ou assunto"><button class="botao pequeno">Filtrar</button></form>
+  <div class="rolagem"><table class="tab"><thead><tr><th>Data e hora</th><th>Destinatário</th><th>Assunto</th><th>Status</th><th>Entrega</th><th>Detalhe</th></tr></thead><tbody>
+  {% for e in aud %}<tr><td class="num" style="white-space:nowrap">{{ e.em|fmt }}</td><td>{{ e.para }}</td><td class="mini">{{ e.assunto }}</td>
+    <td><span class="etiqueta {{ st_rot.get(e.status, ('', ''))[1] }}">{{ e.status }}</span>{% if e.provedor %}<div class="mini">{{ e.provedor }}</div>{% endif %}</td>
+    <td class="mini">{{ {'delivered':'entregue','bounced':'devolvido','complained':'spam','opened':'aberto','clicked':'clicado','sent':'enviado','delivery_delayed':'atrasado'}.get(e.entrega, e.entrega or '—') }}</td>
+    <td class="mini">{{ e.detalhe }}</td></tr>
+  {% else %}<tr><td colspan="6" class="vazio">Nenhum envio no período. A auditoria começou em 13/10/2026; envios anteriores ficaram só no log.</td></tr>{% endfor %}
+  </tbody></table></div>
+</div>
+{% endblock %}

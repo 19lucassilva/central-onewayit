@@ -1,0 +1,38 @@
+{% extends "base.html" %}{% set pagina='painel' %}
+{% block titulo %}Fila{% endblock %}
+{% block cabeca %}<div class="rotulo">{{ agora|fmt(False) }}</div><h2>Fila de atendimento</h2>{% endblock %}
+{% block acoes %}{% from "_icones.html" import ic %}<a href="/tv{{ '?empresa_id=%d' % empresa_id if empresa_id }}" target="_blank" class="botao">{{ ic('tv') }}Painel da TV</a><a href="/chamados/novo" class="botao acao">{{ ic('novo') }}Novo chamado</a>{% endblock %}
+{% block conteudo %}{% from "_icones.html" import ic %}{% from "_tabela.html" import tabela %}<span data-auto-atualizar="60" hidden></span>
+<div class="barra-topo">
+  <div class="abas"><a href="?visao=lista&filtro={{ filtro }}&empresa_id={{ empresa_id }}" class="{{ 'on' if visao=='lista' }}">Lista</a><a href="?visao=kanban&filtro={{ filtro }}&empresa_id={{ empresa_id }}" class="{{ 'on' if visao=='kanban' }}">Kanban</a></div>
+  <div class="abas"><a href="?visao={{ visao }}&empresa_id={{ empresa_id }}" class="{{ 'on' if not filtro }}">Todos</a><a href="?visao={{ visao }}&filtro=sem_dono&empresa_id={{ empresa_id }}" class="{{ 'on' if filtro=='sem_dono' }}">Sem técnico</a><a href="?visao={{ visao }}&filtro=meus_grupos&empresa_id={{ empresa_id }}" class="{{ 'on' if filtro=='meus_grupos' }}">Meus grupos</a></div>
+  <form method="get"><input type="hidden" name="visao" value="{{ visao }}"><input type="hidden" name="filtro" value="{{ filtro }}">
+    <select name="empresa_id" onchange="this.form.submit()" style="width:230px"><option value="0">Todos os clientes</option>{% for e in empresas %}<option value="{{ e.id }}" {{ 'selected' if empresa_id==e.id }}>{{ e.nome }}</option>{% endfor %}</select></form>
+</div>
+<div class="kpis">
+  <div class="kpi"><div class="icone t-laranja">{{ ic('fila') }}</div><div class="val">{{ res.sem_dono }}</div><div class="rot">Sem técnico</div></div>
+  <div class="kpi{{ ' destaque-erro' if res.sla_1h }}"><div class="icone t-erro">{{ ic('alerta') }}</div><div class="val">{{ res.sla_1h }}</div><div class="rot">SLA estourando em 1h</div></div>
+  <div class="kpi"><div class="icone t-verde">{{ ic('ok') }}</div><div class="val">{{ res.resolvidos_hoje }}</div><div class="rot">Solucionados hoje</div></div>
+  <div class="kpi"><div class="icone t-azul">{{ ic('relogio') }}</div><div class="val">{{ res.horas_hoje|horas }}</div><div class="rot">Horas lançadas hoje</div></div>
+</div>
+{% if visao=='kanban' %}
+<div class="kanban">
+  {% for chave, titulo in [('novo','Novo'),('em_atendimento','Em atendimento'),('planejado','Planejado'),('aguardando_cliente','Pendente'),('resolvido','Solucionado hoje')] %}
+  <div class="col"><div class="h">{{ titulo }} <span>{{ cols[chave]|length }}</span></div>
+    {% for c in cols[chave] %}
+    <a class="cartao tk {{ 'sla' if c.sla_estourado }} {{ 'rec' if c.origem=='recorrencia' }}" href="/chamados/{{ c.id }}">
+      <div class="topo-tk"><span>#{{ c.id }} · {{ TIPO_LABEL.get(c.tipo,'') }}</span><span class="prio p-{{ c.prioridade }}">{{ PRIORIDADE_LABEL[c.prioridade] }}</span></div>
+      <div class="t">{{ c.titulo }}</div>
+      <div class="sub">{{ c.empresa.nome }}{% if c.categoria %} · {{ c.categoria.nome }}{% endif %}</div>
+      <div class="sub rodape-tk"><span>{% if c.tecnico %}<span class="avatar mini-av interno">{{ c.tecnico.iniciais }}</span>{% else %}<span class="sem-tec">sem técnico</span>{% endif %}</span><span>{{ c.atualizado_em|relativo }}</span></div>
+      {% if chave == 'planejado' %}{% set futura = proxima.get(c.id) and proxima[c.id] >= agora_utc %}{% set selo = c.fixo_planejado and u.perfil == 'gestor' %}{% if futura or selo %}<div class="sub planejado-tk">{% if futura %}{{ ic('relogio') }}Próxima tarefa: {{ proxima[c.id]|fmt }}{% endif %}{% if selo %}<span class="selo-fixo">Sempre planejado · sem SLA</span>{% endif %}</div>{% endif %}
+      {% elif c.sla_estourado %}<div class="sub txt-erro">SLA estourado em {{ c.sla_solucao_em|fmt }}</div>{% endif %}
+    </a>
+    {% endfor %}
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="cartao">{{ tabela(lista, u, ordem=ordem) }}</div>
+{% endif %}
+{% endblock %}

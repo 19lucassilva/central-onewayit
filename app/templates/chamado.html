@@ -1,0 +1,385 @@
+{% extends "base.html" %}{% set pagina='meus' if u.interno and ch.tecnico_id==u.id else 'chamados' %}
+{% block titulo %}#{{ ch.id }} {{ ch.titulo }}{% endblock %}
+{% block cabeca %}<div class="rotulo">Chamado</div><h2>#{{ ch.id }}</h2>{% endblock %}
+{% block conteudo %}{% from "_icones.html" import ic, lista_anexos, sel_duracao %}
+{% set c = ch %}
+{% if ok=='requerente' %}<div class="aviso ok">Requerente alterado para <b>{{ ch.solicitante.nome }}</b>.</div>{% endif %}
+{% if ok=='requerente-nao-achado' %}<div class="aviso erro">Não encontramos essa pessoa (ou a conta está desativada). Escolha na lista ou confira o e-mail.</div>{% endif %}
+{% if ok=='aberto' %}<div class="aviso ok">Chamado <b>#{{ ch.id }}</b> registrado. A confirmação foi enviada para {{ ch.solicitante.email }}.{% if fora_expediente and not u.interno %}{{ fora_expediente|safe }}{% endif %}</div>{% endif %}
+{% if na_lixeira %}<div class="aviso alerta faixa-lixeira"><span>Este chamado está na <b>lixeira</b> desde {{ ch.excluido_em|fmt }}{% if excluido_por %} (por {{ excluido_por.nome }}){% endif %}. Ele não aparece nas listas nem nos relatórios e será apagado de vez em 30 dias.</span>
+  <form method="post" action="/lixeira/restaurar"><input type="hidden" name="ids" value="{{ ch.id }}"><button class="botao pequeno acao">Restaurar</button></form></div>{% endif %}
+{% if ok=='acomp-editado' %}<div class="aviso ok">Lançamento atualizado. A alteração ficou registrada no histórico do chamado.</div>{% elif ok=='acomp-excluido' %}<div class="aviso ok">Lançamento excluído. O registro ficou no histórico do chamado.</div>{% elif ok=='acomp-vazio' %}<div class="aviso erro">O lançamento não pode ficar vazio. Para remover, use Excluir.</div>{% endif %}
+{% if ok=='tarefa-editada' %}<div class="aviso ok">Tarefa atualizada. A alteração ficou registrada no histórico do chamado.</div>{% elif ok=='tarefa-excluida' %}<div class="aviso ok">Tarefa excluída. O registro ficou no histórico do chamado.</div>{% endif %}
+{% if ok=='falta-justificativa' %}<div class="aviso erro">Para reabrir o chamado, informe a <b>justificativa</b>.</div>{% endif %}
+{% if ok=='falta-categoria' %}<div class="aviso erro">Classifique a <b>categoria</b> do chamado (quadro Classificação, na lateral) antes de solucionar ou fechar.</div>{% endif %}
+{% if ok=='falta-verificacao' %}<div class="aviso erro">Preencha o <b>formulário da verificação de ambiente</b> (abaixo) antes de solucionar ou fechar o chamado.</div>{% endif %}
+{% if ok=='verificacao' %}<div class="aviso ok">Verificação de ambiente registrada. As respostas estão no quadro “Respostas do formulário” e as evidências na linha do tempo.</div>{% endif %}
+{% if ok=='aprovado' %}<div class="aviso ok">Obrigado! A solução foi aprovada e o chamado está fechado.</div>{% endif %}
+
+<div class="cab-chamado">
+  <a href="/chamados" class="voltar" onclick="try{var r=new URL(document.referrer);if(r.origin===location.origin&&r.pathname==='/chamados'){location.href=r.href;return false}}catch(e){}">← {{ 'Fila de chamados' if u.interno else ('Chamados da empresa' if u.ve_empresa_toda else 'Meus chamados') }}</a>
+  <div class="selos"><span class="num">#{{ ch.id }}</span>{% if ch.empresa %}<span class="selo-cliente" title="Cliente">{{ ic('predio') }}{{ ch.empresa.nome }}</span>{% endif %}{% include "_status.html" %}<span class="etiqueta">{{ TIPO_LABEL.get(ch.tipo,'') }}</span><span class="prio p-{{ ch.prioridade }}">Prioridade {{ PRIORIDADE_LABEL[ch.prioridade]|lower }}</span>{% if ch.sla_estourado %}<span class="etiqueta erro">SLA estourado</span>{% endif %}</div>
+  <h1>{{ ch.titulo }}</h1>
+  <div class="mini">{{ ch.categoria.caminho if ch.categoria else 'Categoria a classificar' }}</div>
+</div>
+
+<div class="duas chamado-grade">
+<div class="coluna">
+  {% if checklist %}
+  <form method="post" action="/chamados/{{ ch.id }}/checklist" class="cartao bloco">
+    <h3>Checklist da rotina</h3>
+    {% for it in checklist %}<label class="linha-check"><input type="checkbox" name="itens" value="{{ loop.index0 }}" {{ 'checked' if it.ok }} {{ 'disabled' if not u.interno }}>{{ it.item }}</label>{% endfor %}
+    {% if u.interno %}<div><button class="botao pequeno">Salvar checklist</button></div>{% endif %}
+  </form>
+  {% endif %}
+
+  {% if verif and verif_pode %}{% include "_verificacao.html" %}
+  {% elif verif %}<div class="cartao bloco aviso alerta" id="verificacao">{{ ic('escudo') }} <b>Verificação de ambiente pendente.</b> Só quem é do grupo <b>{{ ch.grupo.nome if ch.grupo else '—' }}</b>, o técnico do chamado ou a gestão preenche este formulário.</div>{% endif %}
+  {% if respostas and not verif %}
+  <details class="cartao dobra" data-dobra="respostas" open><summary><h3>Respostas do formulário{{ ' · ' ~ ch.formulario.nome if ch.formulario }}</h3>{% if verif_feita and verif_pode and ch.status.value not in ('resolvido','fechado') %}<a href="/chamados/{{ ch.id }}?refazer=1#verificacao" class="botao pequeno suave" onclick="event.stopPropagation()">Refazer verificação</a>{% endif %}<span class="seta">{{ ic('voltar') }}</span></summary>
+    <div class="dobra-corpo respostas">{% set ns = namespace(s=none) %}{% for sec, rot, val in respostas %}{% if sec != ns.s %}{% set ns.s = sec %}{% if sec %}<div class="resp-secao">{{ sec }}</div>{% endif %}{% endif %}<div class="kv{{ ' kv-ruim' if verif_feita and val and (val.startswith('Não') or val.startswith('Sim, temos') or val.startswith('Sim, identifiquei')) }}"><span>{{ rot }}</span><span>{{ val or '—' }}</span></div>{% endfor %}</div>
+  </details>
+  {% endif %}
+
+
+  <div class="timeline timeline-abertura">{# a solicitação em cima; depois o compositor e a linha do tempo (mais recente primeiro) #}
+    {% if descricao %}
+    <div class="tl tl-abertura">
+      <div class="tl-marca">{{ ic('acomp') }}</div>
+      <div class="tl-caixa">
+        <div class="tl-meta"><span><span class="avatar mini-av">{{ ch.solicitante.iniciais }}</span><b>{{ ch.solicitante.nome }}</b> abriu o chamado</span><span>{{ ch.aberto_em|fmt }} · {{ ORIGENS.get(ch.origem, ch.origem) }}</span></div>
+        {% if descricao.corpo %}<div class="texto">{{ corpo_com_imagens(descricao) }}</div>{% else %}<div class="texto mini">Sem descrição.</div>{% endif %}
+        {{ lista_anexos(descricao.anexos|rejectattr("no_texto")|list) }}
+      </div>
+    </div>
+    {% endif %}
+  </div>
+
+  {% if ch.status.value=='resolvido' and not u.interno %}
+  <div class="cartao bloco aprovacao">
+    <h3>A solução resolveu o seu problema?</h3>
+    <div class="grade2">
+      <form method="post" action="/chamados/{{ ch.id }}/aprovar" class="sub-bloco">
+        <b>Sim, aprovar e fechar</b>
+        <div class="estrelas">{% for n in [5,4,3,2,1] %}<label title="{{ n }}"><input type="radio" name="nota" value="{{ n }}">★</label>{% endfor %}</div>
+        <input name="comentario" placeholder="Comentário sobre o atendimento (opcional)">
+        <button class="botao acao">Aprovar solução</button>
+      </form>
+      <form method="post" action="/chamados/{{ ch.id }}/recusar" class="sub-bloco">
+        <b>Não, o problema continua</b>
+        <textarea name="motivo" rows="3" required placeholder="Conte o que ainda está acontecendo"></textarea>
+        <button class="botao">Recusar solução</button>
+      </form>
+    </div>
+    <div class="mini">Sem resposta em {{ horas_fechar }} horas, a solução é aprovada e o chamado é fechado automaticamente.</div>
+  </div>
+  {% endif %}
+
+  {% if ch.status.value!='fechado' %}
+  <div class="cartao compositor" id="compositor">
+    <div class="comp-abas" role="tablist">
+      {% if u.interno %}<button type="button" class="on" data-aba="tarefa">{{ ic('tarefa') }}Tarefa</button>{% endif %}
+      <button type="button" {{ '' if u.interno else 'class="on"' }} data-aba="acomp">{{ ic('acomp') }}Acompanhamento</button>
+      {% if u.interno %}
+      <button type="button" data-aba="solucao">{{ ic('solucao') }}Solução</button>{% endif %}
+      <button type="button" data-aba="doc">{{ ic('documento') }}Documento</button>
+    </div>
+    <form method="post" action="/chamados/{{ ch.id }}/acompanhamento" enctype="multipart/form-data" class="comp-painel" data-painel="acomp" {{ 'hidden' if u.interno }}>
+      <div class="comp-barra">
+        <label class="botao pequeno" title="Anexar arquivo">{{ ic('documento') }}Anexar<input id="arq" name="arquivos" type="file" multiple hidden onchange="listarArquivos(this,'info')"></label>
+        <button type="button" class="botao pequeno" data-ditar hidden title="Fale e o texto aparece no campo (Chrome ou Edge)">🎤 Ditar a informação a ser registrada</button>
+        <span id="info" class="mini"></span>
+      </div>
+      <textarea name="corpo" rows="4" placeholder="{{ 'Escreva para o cliente ou registre uma nota privada…' if u.interno else 'Escreva sua resposta…' }}"></textarea>
+      <div class="comp-rodape">
+        <div class="ferramentas">
+          {% if u.interno %}<label class="opcao"><input type="checkbox" name="privado" value="1">Privado (cliente não vê)</label>
+          <label class="opcao"><input type="checkbox" name="pendente" value="1">Aguardar retorno do cliente (Pendente)</label>{% endif %}
+        </div>
+        <button class="botao acao">Adicionar acompanhamento</button>
+      </div>
+    </form>
+    {% if u.interno %}
+    <form method="post" action="/chamados/{{ ch.id }}/tarefa" enctype="multipart/form-data" class="comp-painel" data-painel="tarefa" id="fTarefa">
+      <div class="comp-barra">
+        <select id="modeloTarefa" aria-label="Modelo de tarefa"><option value="">Usar modelo de tarefa…</option>{% for m in modelos %}<option value="{{ m.id }}" data-desc="{{ m.descricao }}" data-tipo="{{ m.tipo_id or '' }}" data-min="{{ m.minutos }}" data-priv="{{ 1 if m.privada else 0 }}">{{ m.nome }}</option>{% endfor %}</select>
+        <label class="botao pequeno" title="Anexar arquivo à tarefa">{{ ic('documento') }}Anexar<input id="arqTarefa" name="arquivos" type="file" multiple hidden onchange="listarArquivos(this,'infoTarefa')"></label>
+        <button type="button" class="botao pequeno" data-ditar hidden title="Fale e o texto aparece no campo (Chrome ou Edge)">🎤 Ditar a informação a ser registrada</button>
+        <span id="infoTarefa" class="mini"></span>
+      </div>
+      <div class="campo"><label>Tipo de atendimento</label>
+        <div class="chips">{% for t in tipos %}<label><input type="radio" name="tipo_id" value="{{ t.id }}" {{ 'checked' if loop.first }}><span>{{ t.nome }}</span></label>{% endfor %}</div></div>
+      <textarea name="descricao" rows="3" placeholder="O que foi feito (ou o que será feito)"></textarea>
+      <div class="grade-tarefa">
+        <div class="campo"><label>Início</label><input type="date" name="data" value="{{ (agora|fmt(False)).split('/')|reverse|join('-') }}"></div>
+        <div class="campo"><label>Hora</label><div class="hora-agora"><input type="time" name="hora" id="horaTarefa"><button type="button" class="botao pequeno" id="horaAgora" title="Preencher com a hora atual">Agora</button></div></div>
+        <div class="campo"><label>Duração</label>{{ sel_duracao(5) }}</div>
+        <div class="campo"><label>Situação</label><select name="estado"><option value="feita">Feita</option><option value="a_fazer">Planejada (a fazer)</option></select></div>
+        {% if u.coordena %}<div class="campo"><label>Técnico</label><select name="tecnico_id">{% for t in tecnicos %}<option value="{{ t.id }}" {{ 'selected' if t.id==u.id }}>{{ t.nome }}</option>{% endfor %}</select></div>{% endif %}
+      </div>
+      <div class="comp-rodape"><label class="opcao"><input type="checkbox" name="privada" value="1">Tarefa privada (cliente não vê)</label><button class="botao acao">Adicionar tarefa</button></div>
+    </form>
+    <form method="post" action="/chamados/{{ ch.id }}/solucao" class="comp-painel" data-painel="solucao" hidden {{ 'data-pede-categoria' if not ch.categoria_id }}><input type="hidden" name="categoria_id" value="0">
+      {% if modelos_solucao %}<div class="campo"><label>Modelo de solução</label><select data-modelo-solucao aria-label="Modelo de solução"><option value="">Usar modelo de solução…</option>{% for m in modelos_solucao %}<option value="{{ m.id }}" data-texto="{{ m.texto }}" data-tipo="{{ m.tipo }}">{{ m.nome }}</option>{% endfor %}</select></div>{% endif %}
+      <div class="campo"><label>Tipo de solução</label><select name="solucao_tipo" data-texto-solucao>{% for k, v, txt in SOLUCAO_ATIVOS %}<option value="{{ k }}" data-texto="{{ txt }}">{{ v }}</option>{% endfor %}</select></div>
+      <div class="comp-barra"><button type="button" class="botao pequeno" data-ditar hidden title="Fale e o texto aparece no campo (Chrome ou Edge)">🎤 Ditar a informação a ser registrada</button></div>
+      <textarea name="texto" rows="4" required placeholder="Descreva a solução aplicada — o cliente recebe este texto e aprova ou recusa."></textarea>
+      <div class="comp-rodape"><span class="mini">O chamado vai para <b>Solucionado</b> e fecha sozinho em {{ horas_fechar }} h se o cliente não recusar.</span><button class="botao acao">Registrar solução</button></div>
+    </form>
+    {% endif %}
+    <form method="post" action="/chamados/{{ ch.id }}/documento" enctype="multipart/form-data" class="comp-painel" data-painel="doc" hidden>
+      <input name="arquivos" type="file" multiple required>
+      <input name="corpo" placeholder="Descrição do documento (opcional)">
+      <div class="comp-rodape"><span class="mini">Até 25 MB por arquivo.</span><button class="botao acao">Anexar documento</button></div>
+    </form>
+  </div>
+  {% endif %}
+
+  <div class="timeline">{# mais recente primeiro (03/11/2026): o compositor fica em cima #}
+    <div id="fim"></div>
+
+    {% for tipo, dt, item in linha %}
+      {% if tipo=='acomp' or tipo=='doc' %}
+      {% set ow = item.autor and item.autor.interno %}
+      <div class="tl tl-{{ tipo }} {{ 'ow' if ow else 'cli' }} {{ 'privado' if not item.publica }}" id="msg-{{ item.id }}">
+        <div class="tl-marca">{{ ic('documento' if tipo=='doc' else 'acomp') }}</div>
+        <div class="tl-caixa">
+          <div class="tl-meta"><span><span class="avatar mini-av {{ 'interno' if ow }}">{{ item.autor.iniciais if item.autor else 'SYS' }}</span><b>{{ item.autor.nome if item.autor else 'Sistema' }}</b>{% if ow %} <i class="ow-tag">OneWay IT</i>{% endif %}{% if not item.publica %} <span class="etiqueta alerta">privado</span>{% endif %}{% if tipo=='doc' %} <span class="mini">anexou documento</span>{% endif %}</span><span>{{ item.criado_em|fmt }}{% if item.canal not in ('portal','documento') %} · {{ item.canal }}{% endif %}</span></div>
+          {% if item.corpo %}<div class="texto">{{ corpo_com_imagens(item) }}</div>{% endif %}
+          {{ lista_anexos(item.anexos|rejectattr("no_texto")|list) }}
+          {% if u.interno %}<div class="tarefa-acoes">
+            <button type="button" class="botao pequeno suave" onclick="this.closest('.tl-caixa').querySelector('.tarefa-editar').toggleAttribute('hidden')">{{ ic('acomp') }}Editar</button>
+            <form method="post" action="/chamados/{{ ch.id }}/mensagem/{{ item.id }}/excluir" onsubmit="return confirm('Excluir este lançamento de {{ item.autor.nome if item.autor else 'Sistema' }}{{ ' e os anexos dele' if item.anexos }}? A exclusão fica registrada no histórico do chamado.')"><button class="botao pequeno suave perigo">Excluir</button></form>
+          </div>
+          <form method="post" action="/chamados/{{ ch.id }}/mensagem/{{ item.id }}/editar" class="tarefa-editar" hidden>
+            <div class="campo"><label>Texto</label><textarea name="corpo" rows="4">{{ item.corpo or '' }}</textarea></div>
+            <label class="opcao"><input type="checkbox" name="privado" value="1" {{ 'checked' if not item.publica }}>Privado (o cliente não vê)</label>
+            <div class="ferramentas"><button class="botao acao pequeno">Salvar</button><button type="button" class="botao suave pequeno" onclick="this.closest('form').hidden=true">Cancelar</button></div>
+          </form>
+          {% endif %}
+        </div>
+      </div>
+      {% elif tipo=='tarefa' %}
+      <div class="tl tl-tarefa {{ 'privado' if item.privada }} {{ 'afazer' if item.estado=='a_fazer' }}" id="tarefa-{{ item.id }}">
+        <div class="tl-marca">{{ ic('tarefa') }}</div>
+        <div class="tl-caixa">
+          <div class="tl-meta"><span><span class="avatar mini-av interno">{{ item.tecnico.iniciais }}</span><b>{{ item.tecnico.nome }}</b> <span class="pill-tipo">{{ item.tipo.nome if item.tipo else 'Tarefa' }}</span>{% if item.minutos %} <span class="pill-dur">{{ ic('relogio') }}{{ item.minutos|horas }}</span>{% endif %}{% if item.privada %} <span class="etiqueta alerta">privada</span>{% endif %}{% if item.estado=='a_fazer' %} <span class="etiqueta info">planejada</span>{% endif %}</span><span>{{ item.inicio|fmt }}</span></div>
+          {% if item.descricao %}<div class="texto">{{ item.descricao }}</div>{% endif %}
+          {{ lista_anexos(item.anexos) }}
+          {% if u.interno %}<div class="tarefa-acoes">
+            {% if item.estado=='a_fazer' %}<form method="post" action="/chamados/{{ ch.id }}/tarefa/{{ item.id }}/concluir"><button class="botao pequeno">Marcar como feita</button></form>{% endif %}
+            <button type="button" class="botao pequeno suave" onclick="this.closest('.tl-caixa').querySelector('.tarefa-editar').toggleAttribute('hidden')">{{ ic('tarefa') }}Editar</button>
+            <form method="post" action="/chamados/{{ ch.id }}/tarefa/{{ item.id }}/excluir" onsubmit="return confirm('Excluir esta tarefa de {{ item.tecnico.nome if item.tecnico else '' }} ({{ item.minutos|horas }})? A exclusão fica registrada no histórico do chamado.')"><button class="botao pequeno suave perigo">Excluir</button></form>
+          </div>
+          <form method="post" action="/chamados/{{ ch.id }}/tarefa/{{ item.id }}/editar" class="tarefa-editar" hidden>
+            <div class="campo"><label>Descrição</label><textarea name="descricao" rows="4">{{ item.descricao or '' }}</textarea></div>
+            <div class="grade2" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
+              <div class="campo"><label>Tipo de atividade</label><select name="tipo_id"><option value="0">—</option>{% for tp in tipos %}<option value="{{ tp.id }}" {{ 'selected' if item.tipo_id == tp.id }}>{{ tp.nome }}</option>{% endfor %}</select></div>
+              <div class="campo"><label>Técnico</label><select name="tecnico_id">{% if item.tecnico and item.tecnico not in tecnicos %}<option value="{{ item.tecnico_id }}" selected>{{ item.tecnico.nome }}</option>{% endif %}{% for p in tecnicos %}<option value="{{ p.id }}" {{ 'selected' if item.tecnico_id == p.id }}>{{ p.nome }}</option>{% endfor %}</select></div>
+              <div class="campo"><label>Data</label><input type="date" name="data" value="{{ (item.inicio|fmt)[6:10] ~ '-' ~ (item.inicio|fmt)[3:5] ~ '-' ~ (item.inicio|fmt)[0:2] }}"></div>
+              <div class="campo"><label>Hora</label><input type="time" name="hora" value="{{ (item.inicio|fmt)[11:16] }}"></div>
+              <div class="campo"><label>Duração</label>{{ sel_duracao(item.minutos if item.minutos is not none else 5) }}</div>
+              <div class="campo"><label>Situação</label><select name="estado"><option value="feita" {{ 'selected' if item.estado=='feita' }}>Feita</option><option value="a_fazer" {{ 'selected' if item.estado=='a_fazer' }}>Planejada</option></select></div>
+            </div>
+            <label class="opcao"><input type="checkbox" name="privada" value="1" {{ 'checked' if item.privada }}>Tarefa privada (o cliente não vê)</label>
+            <div class="ferramentas"><button class="botao acao pequeno">Salvar tarefa</button><button type="button" class="botao suave pequeno" onclick="this.closest('form').hidden=true">Cancelar</button></div>
+          </form>
+          {% endif %}
+        </div>
+      </div>
+      {% elif tipo=='solucao' %}
+      <div class="tl tl-solucao">
+        <div class="tl-marca">{{ ic('solucao') }}</div>
+        <div class="tl-caixa">
+          <div class="tl-meta"><span><span class="avatar mini-av interno">{{ item.solucao_autor.iniciais if item.solucao_autor else '' }}</span><b>Solução</b> · {{ SOLUCAO_TIPOS.get(item.solucao_tipo, '') }}</span><span>{{ (item.resolvido_em or item.atualizado_em)|fmt }}{% if item.solucao_autor %} · {{ item.solucao_autor.nome }}{% endif %}</span></div>
+          <div class="texto">{{ item.solucao_texto }}</div>
+          {% if item.status.value=='fechado' %}<div class="mini">{{ 'Aprovada' }} · chamado fechado {{ item.fechado_em|fmt }}{% if item.avaliacao %} · avaliação {{ '★' * item.avaliacao }}{% endif %}</div>{% endif %}
+        </div>
+      </div>
+      {% else %}
+      <div class="tl tl-ev"><div class="tl-ponto"></div><div>{{ item.descricao }}{% if item.autor %} — {{ item.autor.nome }}{% endif %} · {{ item.criado_em|fmt }}</div></div>
+      {% endif %}
+    {% endfor %}
+  </div>
+</div>
+
+<aside class="lado">
+  {% macro dobra(id, titulo) %}<details class="cartao dobra" data-dobra="{{ id }}" open><summary><h3>{{ titulo }}</h3><span class="seta">{{ ic('voltar') }}</span></summary><div class="dobra-corpo">{{ caller() }}</div></details>{% endmacro %}
+
+  {% if u.interno %}
+  {% call dobra('classificacao', 'Classificação (ITIL)') %}
+  <form method="post" action="/chamados/{{ ch.id }}/classificar" class="col-form">
+    <div class="campo"><label>Título</label><input name="titulo" value="{{ ch.titulo }}"></div>
+    <div class="campo"><label>Categoria</label><select data-busca="Digite para buscar a categoria: senha, impressora, VPN…" name="categoria_id"><option value="0">— a classificar —</option>{% for s in servicos %}<optgroup label="{{ s.nome }}">{% for it in s.itens %}<option value="{{ it.id }}" {{ 'selected' if it.id==ch.categoria_id }}>{{ it.nome }} ({{ {'incidente':'I','requisicao':'R','projeto':'P'}.get(it.tipo,'R') }})</option>{% endfor %}</optgroup>{% endfor %}</select>{% if tria_sug %}<div class="tria-sug mini" style="margin-top:6px">T.R.I.A. sugere: {% for c in tria_sug %}<button type="button" class="etiqueta" style="cursor:pointer;border:0;margin:2px" data-tria-cat="{{ c.id }}" data-rotulo="{{ c.caminho }}" title="{{ c.caminho }} · {{ '%.0f'|format(c.prob*100) }}% de chance">{{ c.nome }}</button>{% endfor %}</div>{% endif %}</div>
+    <div class="campo"><label>Tipo</label><select name="tipo">{% for k, v in TIPO_LABEL.items() %}<option value="{{ k }}" {{ 'selected' if k==ch.tipo }}>{{ v }}{{ ' (sem SLA)' if k=='projeto' }}</option>{% endfor %}</select></div>
+    <div class="grade2">
+      <div class="campo"><label>Urgência</label><select name="urgencia">{% for n in NIVEIS %}<option value="{{ n }}" {{ 'selected' if n==ch.urgencia }}>{{ PRIORIDADE_LABEL[n] }}</option>{% endfor %}</select></div>
+      <div class="campo"><label>Impacto</label><select name="impacto">{% for n in NIVEIS %}<option value="{{ n }}" {{ 'selected' if n==ch.impacto }}>{{ PRIORIDADE_LABEL[n] }}</option>{% endfor %}</select></div>
+    </div>
+    <div class="campo"><label>Prioridade</label><select name="prioridade"><option value="">Calcular pela matriz</option>{% for n in NIVEIS %}<option value="{{ n }}" {{ 'selected' if n==ch.prioridade }}>{{ PRIORIDADE_LABEL[n] }}</option>{% endfor %}</select></div>
+    {% if STATUS_ON.planejado %}<input type="hidden" name="tem_fixo" value="1"><label class="opcao"><input type="checkbox" name="fixo_planejado" value="1" {{ 'checked' if ch.fixo_planejado }}>Sempre planejado (rotina do cliente: não volta sozinho para Em atendimento)</label>{% endif %}
+    <button class="botao pequeno">Salvar classificação</button>
+  </form>
+  {% endcall %}
+  {% call dobra('situacao', 'Situação') %}
+    <div class="kv situacao-atual"><span>Situação atual</span><span>{% include "_status.html" %}</span></div>
+    {% if ch.status.value == 'resolvido' %}<div class="mini">Solucionado em {{ ch.resolvido_em|fmt }}: fecha sozinho após o prazo sem retorno do cliente. Para fechar agora, use <b>Fechar</b>.</div>{% endif %}
+    <form method="post" action="/chamados/{{ ch.id }}/status" class="botoes-status" {{ 'data-pede-categoria' if not ch.categoria_id }}><input type="hidden" name="categoria_id" value="0"><input type="hidden" name="justificativa" value="">
+      {% if ch.status.value == 'fechado' %}{# fechado: só mostra a situação; reabrir é dos gestores #}
+      <button type="button" class="botao pequeno" disabled>Fechado</button>
+      {% else %}
+      {% for s in ['em_atendimento','planejado','aguardando_cliente','fechado'] if s != 'planejado' or STATUS_ON.planejado %}<button name="status" value="{{ s }}" class="botao pequeno" {{ 'disabled' if ch.status.value==s }}>{{ 'Fechar' if s=='fechado' else STATUS_LABEL[s] }}</button>{% endfor %}
+      {% endif %}
+      {% if ch.status.value in ('resolvido', 'fechado') and u.pode('reabrir') %}<button name="status" value="em_atendimento" class="botao pequeno">Reabrir</button>{% endif %}
+    </form>
+    {% if ch.status.value not in ('resolvido','fechado') %}<div class="mini">Para solucionar, use a aba <b>Solução</b>.</div>{% endif %}
+  {% endcall %}
+  {% endif %}
+
+  {% call dobra('local', 'Origem') %}
+    {% if u.interno %}
+    <form method="post" action="/chamados/{{ ch.id }}/local" class="col-form">
+      <div class="campo"><label>Origem da solicitação</label><select name="origem">{% if ch.origem not in ORIGENS_CANAIS %}<option value="">{{ ORIGENS.get(ch.origem, ch.origem) }}</option>{% endif %}{% for k, v in ORIGENS_CANAIS.items() %}<option value="{{ k }}" {{ 'selected' if k==ch.origem }}>{{ v }}</option>{% endfor %}</select></div>
+      <button class="botao pequeno">Salvar origem</button>
+    </form>
+    {% else %}
+    {% if ch.local %}<div class="kv"><span>Local</span><span>{{ ch.local.nome }}</span></div>{% endif %}
+    {% if ch.local_texto %}<div class="kv"><span>Informado</span><span>{{ ch.local_texto }}</span></div>{% endif %}
+    <div class="kv"><span>Origem</span><span>{{ ORIGENS.get(ch.origem, ch.origem) }}</span></div>
+    {% endif %}
+    {% if ch.origem_dispositivo %}<div class="kv"><span>Dispositivo</span><span>{{ ch.origem_dispositivo }}</span></div>{% endif %}
+    {% if u.interno and ch.origem_ip %}<div class="kv"><span>IP de origem</span><span class="num">{{ ch.origem_ip }}</span></div>{% endif %}
+    {% if ch.origem_lat %}<a class="botao pequeno largo" target="_blank" rel="noopener" href="https://www.openstreetmap.org/?mlat={{ ch.origem_lat }}&mlon={{ ch.origem_lon }}#map=18/{{ ch.origem_lat }}/{{ ch.origem_lon }}">{{ ic('local') }}Ver no mapa{% if ch.origem_precisao %} (±{{ ch.origem_precisao }} m){% endif %}</a>{% endif %}
+  {% endcall %}
+
+  {% call dobra('participantes', 'Participantes') %}
+    <div class="ator"><span class="papel">Requerente</span><span class="pessoa"><span class="avatar mini-av">{{ ch.solicitante.iniciais }}</span><span><b>{{ ch.solicitante.nome }}</b><small>{{ ch.solicitante.email }}{% if ch.solicitante.telefone %} · {{ ch.solicitante.telefone }}{% endif %}</small></span></span>
+      {% if u.interno and ch.status.value!='fechado' %}
+      <details class="mais"><summary>{{ ic('equipe') }}Trocar requerente</summary>
+        <form method="post" action="/chamados/{{ ch.id }}/requerente" class="col-form">
+          <select name="usuario_id"><option value="0">Escolha a pessoa…</option>{% for p in pessoas if p.id != ch.solicitante_id %}<option value="{{ p.id }}">{{ p.nome }}{{ ' · OneWay IT' if p.interno else '' }}</option>{% endfor %}</select>
+          <input name="email" type="email" placeholder="ou o e-mail (outra empresa)">
+          <small class="mini">O requerente atual passa a observador. Se a pessoa for de outra empresa, o chamado muda de cliente.</small>
+          <button class="botao pequeno">Trocar</button></form>
+      </details>
+      {% endif %}</div>
+    <div class="ator"><span class="papel">Grupo de atendimento</span>
+      {% if u.interno %}<form method="post" action="/chamados/{{ ch.id }}/grupo" class="linha-form"><select name="grupo_id" onchange="this.form.submit()"><option value="0">— sem grupo —</option>{% for g in grupos %}<option value="{{ g.id }}" {{ 'selected' if g.id==ch.grupo_id }}>{{ g.nome }}</option>{% endfor %}</select></form>
+      {% else %}<span>{{ ch.grupo.nome if ch.grupo else 'Triagem' }}</span>{% endif %}</div>
+    <div class="ator"><span class="papel">Técnico responsável</span>
+      {% if ch.tecnico %}<span class="pessoa"><span class="avatar mini-av interno">{{ ch.tecnico.iniciais }}</span><span><b>{{ ch.tecnico.nome }}</b><small>{{ ch.tecnico.email }}</small></span></span>{% else %}<span class="mini">Aguardando atribuição</span>{% endif %}
+      {% if u.interno %}
+        {% if ch.tecnico_id!=u.id %}<form method="post" action="/chamados/{{ ch.id }}/assumir"><button class="botao acao pequeno largo">Assumir este chamado</button></form>{% endif %}
+        {% if u.coordena %}<form method="post" action="/chamados/{{ ch.id }}/atribuir" class="linha-form"><select name="tecnico_id"><option value="0">Atribuir a…</option>{% for t in (ch.grupo.tecnicos if ch.grupo else []) %}<option value="{{ t.id }}">{{ t.nome }} · {{ ch.grupo.nome }}</option>{% endfor %}{% for t in tecnicos %}<option value="{{ t.id }}">{{ t.nome }}</option>{% endfor %}</select><button class="botao pequeno">OK</button></form>{% endif %}
+      {% endif %}
+    </div>
+    {% for p in ch.participantes %}
+    <div class="ator"><span class="papel">{{ 'Técnico adicional' if p.papel=='tecnico' else 'Observador' }}</span><span class="pessoa"><span class="avatar mini-av {{ 'interno' if p.usuario.interno }}">{{ p.usuario.iniciais }}</span><span><b>{{ p.usuario.nome }}</b><small>{{ p.usuario.email }}</small></span>
+      {% if u.interno %}<form method="post" action="/chamados/{{ ch.id }}/participante/{{ p.id }}/remover" class="x"><button class="fantasma" title="Remover">×</button></form>{% endif %}</span></div>
+    {% endfor %}
+    {% if ch.status.value!='fechado' %}
+    <details class="mais"><summary>{{ ic('mais') }}Incluir observador{{ ' ou técnico' if u.interno }}</summary>
+      <form method="post" action="/chamados/{{ ch.id }}/participante" class="col-form">
+        {% if u.interno %}<select name="usuario_id"><option value="0">Escolha a pessoa…</option>{% for p in pessoas %}<option value="{{ p.id }}">{{ p.nome }}{{ ' · OneWay IT' if p.interno else '' }}</option>{% endfor %}</select>
+        <select name="papel"><option value="observador">Observador</option><option value="tecnico">Técnico adicional</option></select>
+        {% else %}<input name="email" type="email" placeholder="e-mail do colega" required><input type="hidden" name="papel" value="observador">{% endif %}
+        <button class="botao pequeno">Incluir</button></form>
+    </details>
+    {% endif %}
+  {% endcall %}
+
+  {% if ch.maquina %}{% set m = ch.maquina %}
+  {% call dobra('computador', 'Computador') %}
+    <div class="kv"><span>Nome</span><span>{% if u.interno %}<a href="/inventario/{{ m.id }}">{{ m.nome }}</a>{% else %}{{ m.nome }}{% endif %}</span></div>
+    {% if m.usuario %}<div class="kv"><span>Usuário</span><span>{{ m.usuario }}</span></div>{% endif %}
+    {% if u.interno and m.ip %}<div class="kv"><span>IP</span><span class="num">{{ m.ip }}</span></div>{% endif %}
+    {% if u.interno and m.rustdesk_id %}<a class="botao acao largo conectar" href="rustdesk://connection/new/{{ m.rustdesk_id }}">{{ ic('remoto') }}Conectar · {{ m.rustdesk_id }}</a>{% elif u.interno %}<div class="mini">Sem ID do RustDesk.</div>{% endif %}
+  {% endcall %}
+  {% endif %}
+
+  {% call dobra('sla', 'Prazos (SLA)') %}
+    <div class="kv"><span>Aberto em</span><span>{{ ch.aberto_em|fmt }}</span></div>
+    {% if ch.tipo == 'projeto' %}<div class="kv"><span>SLA</span><span class="mini">Projeto: sem SLA</span></div>{% else %}
+    <div class="kv"><span>1ª resposta até</span><span class="{{ 'txt-erro' if (not ch.primeira_resposta_em and ch.sla_resposta_em and agora > ch.sla_resposta_em) or (ch.primeira_resposta_em and ch.sla_resposta_em and ch.primeira_resposta_em > ch.sla_resposta_em) }}">{{ ch.sla_resposta_em|fmt }}</span></div>
+    {% if ch.primeira_resposta_em %}<div class="kv"><span>Respondido em</span><span>{{ ch.primeira_resposta_em|fmt }}</span></div>{% endif %}
+    <div class="kv"><span>Solução até</span><span class="{{ 'txt-erro' if ch.sla_estourado or (ch.resolvido_em and ch.sla_solucao_em and ch.resolvido_em > ch.sla_solucao_em) }}">{{ ch.sla_solucao_em|fmt }}</span></div>
+    {% if ch.sla_pausado_em %}<div class="kv"><span>SLA</span><span style="color:#b07d10;font-weight:600">Pausado ({{ STATUS_LABEL[ch.status.value] }}) desde {{ ch.sla_pausado_em|fmt }}{% if ch.sla_resta_solucao is not none %} · restavam {{ ch.sla_resta_solucao // 60 }}h{{ '%02d'|format(ch.sla_resta_solucao % 60) }} úteis{% endif %}</span></div>{% endif %}
+    {% endif %}
+    {% if ch.resolvido_em %}<div class="kv"><span>Solucionado em</span><span>{{ ch.resolvido_em|fmt }}</span></div>{% endif %}
+    {% if ch.fechado_em %}<div class="kv"><span>Fechado em</span><span>{{ ch.fechado_em|fmt }}</span></div>{% endif %}
+  {% endcall %}
+
+  {% if u.interno %}
+  {% call dobra('tempo', 'Tempo lançado') %}
+    <div class="tempo-total">{{ ch.minutos_apontados|horas }}</div>
+    {% for k, v in por_tipo.items() %}<div class="kv"><span>{{ k }}</span><span>{{ v|horas }}</span></div>{% else %}<div class="mini">Nenhuma tarefa ainda.</div>{% endfor %}
+  {% endcall %}
+  {% endif %}
+
+  {% if ch.avaliacao %}{% call dobra('avaliacao', 'Avaliação') %}<div class="estrelas-lidas">{{ '★' * ch.avaliacao }}<span>{{ '★' * (5 - ch.avaliacao) }}</span></div>{% if ch.avaliacao_comentario %}<div class="mini">“{{ ch.avaliacao_comentario }}”</div>{% endif %}{% endcall %}{% endif %}
+</aside>
+</div>
+{% if tria_sug %}<script>
+document.querySelectorAll('[data-tria-cat]').forEach(b=>b.onclick=()=>{
+  const sel=b.closest('.campo').querySelector('select'); sel.value=b.dataset.triaCat;
+  const inp=sel.parentNode.querySelector('.sel-busca-in'); if(inp)inp.value=b.dataset.rotulo;
+  sel.dispatchEvent(new Event('change',{bubbles:true}));
+});
+</script>{% endif %}
+{% if u.interno and not ch.categoria_id and servicos is defined %}
+<dialog class="massa" id="dlgCategoria" aria-labelledby="dlgCategoriaTit">{# 12/11/2026: sem categoria não soluciona nem fecha #}
+  <div class="massa-topo"><h3 id="dlgCategoriaTit">Classifique antes de encerrar</h3><button type="button" class="fantasma" data-cat-cancelar aria-label="Fechar">✕</button></div>
+  <div class="massa-corpo">
+    <div class="mini">Este chamado ainda não tem categoria. Escolha a categoria para solucionar ou fechar. O que você escreveu na solução não se perde.</div>
+    <div class="campo"><label>Categoria</label><select data-busca="Digite para buscar a categoria: senha, impressora, VPN…" id="dlgCategoriaSel"><option value="0">— escolha a categoria —</option>{% for s in servicos %}<optgroup label="{{ s.nome }}">{% for it in s.itens %}<option value="{{ it.id }}">{{ it.nome }} ({{ {'incidente':'I','requisicao':'R','projeto':'P'}.get(it.tipo,'R') }})</option>{% endfor %}</optgroup>{% endfor %}</select>{% if tria_sug %}<div class="tria-sug mini" style="margin-top:6px">T.R.I.A. sugere: {% for c in tria_sug %}<button type="button" class="etiqueta" style="cursor:pointer;border:0;margin:2px" data-tria-cat="{{ c.id }}" data-rotulo="{{ c.caminho }}" title="{{ c.caminho }} · {{ '%.0f'|format(c.prob*100) }}% de chance">{{ c.nome }}</button>{% endfor %}</div>{% endif %}</div>
+    <div class="aviso erro" id="dlgCategoriaErro" hidden>Escolha uma categoria para continuar.</div>
+  </div>
+  <div class="comp-rodape" style="padding:12px 18px;border-top:1px solid var(--linha)"><button type="button" class="botao suave" data-cat-cancelar>Cancelar</button><button type="button" class="botao acao" id="dlgCategoriaOk">Classificar e encerrar</button></div>
+</dialog>
+<script>
+(function(){
+  const dlg=document.getElementById('dlgCategoria'), sel=document.getElementById('dlgCategoriaSel'), erro=document.getElementById('dlgCategoriaErro');
+  let alvo=null, botao=null;
+  document.querySelectorAll('form[data-pede-categoria]').forEach(f=>f.addEventListener('submit',e=>{
+    const sub=e.submitter;
+    if(f.classList.contains('botoes-status')&&!(sub&&sub.value==='fechado'))return;   // só o Fechar pede categoria
+    if(f.categoria_id.value!=='0')return;
+    e.preventDefault(); alvo=f; botao=sub; erro.hidden=true; dlg.showModal();
+  }));
+  dlg.querySelectorAll('[data-cat-cancelar]').forEach(b=>b.onclick=()=>dlg.close());
+  document.getElementById('dlgCategoriaOk').onclick=()=>{
+    if(!sel.value||sel.value==='0'){erro.hidden=false;return}
+    alvo.categoria_id.value=sel.value; dlg.close();
+    botao&&botao.name?alvo.requestSubmit(botao):alvo.requestSubmit();
+  };
+})();
+</script>
+{% endif %}
+{% if u.interno and ch.status.value in ('resolvido', 'fechado') %}
+<dialog class="massa" id="dlgReabrir" aria-labelledby="dlgReabrirTit">{# 12/11/2026: reabrir exige justificativa #}
+  <div class="massa-topo"><h3 id="dlgReabrirTit">Reabrir o chamado #{{ ch.id }}</h3><button type="button" class="fantasma" data-reab-cancelar aria-label="Fechar">✕</button></div>
+  <div class="massa-corpo">
+    <div class="mini">Explique por que o chamado está sendo reaberto. A justificativa fica gravada no histórico, com o seu nome, e numa nota privada (o cliente não vê).</div>
+    <div class="campo"><label for="dlgReabrirTxt">Justificativa</label><textarea id="dlgReabrirTxt" rows="4" maxlength="2000" placeholder="Ex.: o cliente informou que o problema voltou depois da solução."></textarea></div>
+    <div class="aviso erro" id="dlgReabrirErro" hidden>Escreva a justificativa para reabrir.</div>
+  </div>
+  <div class="comp-rodape" style="padding:12px 18px;border-top:1px solid var(--linha)"><button type="button" class="botao suave" data-reab-cancelar>Cancelar</button><button type="button" class="botao acao" id="dlgReabrirOk">Reabrir</button></div>
+</dialog>
+<script>
+(function(){
+  const dlg=document.getElementById('dlgReabrir'), txt=document.getElementById('dlgReabrirTxt'), erro=document.getElementById('dlgReabrirErro');
+  const f=document.querySelector('form.botoes-status'); if(!f)return;
+  const abertos=['novo','em_atendimento','planejado','aguardando_cliente']; let botao=null;
+  f.addEventListener('submit',e=>{
+    const sub=e.submitter; if(!sub||!abertos.includes(sub.value)||f.justificativa.value.trim())return;
+    e.preventDefault(); botao=sub; erro.hidden=true; dlg.showModal(); txt.focus();
+  });
+  dlg.querySelectorAll('[data-reab-cancelar]').forEach(b=>b.onclick=()=>dlg.close());
+  document.getElementById('dlgReabrirOk').onclick=()=>{
+    if(!txt.value.trim()){erro.hidden=false;txt.focus();return}
+    f.justificativa.value=txt.value.trim(); dlg.close(); f.requestSubmit(botao);
+  };
+})();
+</script>
+{% endif %}
+{% endblock %}

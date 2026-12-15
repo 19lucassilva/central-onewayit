@@ -1,0 +1,63 @@
+{% extends "base.html" %}{% set pagina='recorrencias' %}{% block titulo %}{{ empresa.nome ~ ' · ' if empresa }}Recorrências{% endblock %}
+{% block cabeca %}{% if empresa %}<h2><a href="/recorrencias?empresa_id=0" style="color:var(--tinta-fraca)">Recorrências</a> › {{ empresa.nome }}</h2><div class="sub-cab"><span class="ponto"></span>{{ lista|selectattr('ativo')|list|length }} ativas de {{ lista|length }}{{ ' (com filtro)' if f.q or f.situacao or f.periodicidade }}</div>
+{% else %}<h2>Chamados recorrentes</h2><div class="sub-cab"><span class="ponto"></span>{{ ativas }} ativas de {{ total }}</div>{% endif %}{% endblock %}
+{% block acoes %}{% from "_icones.html" import ic %}{% if empresa %}<a class="botao suave" href="/recorrencias?empresa_id=0">{{ ic('voltar') }}Clientes</a>{% endif %}<a class="botao acao" href="/recorrencias/nova{{ '?empresa_id=' ~ empresa.id if empresa }}">{{ ic('mais') }}Nova rotina</a>{% endblock %}
+{% block conteudo %}{% from "_icones.html" import ic %}
+<div class="cartao">
+  <form method="get" class="barra-ferr">
+    <input type="hidden" name="empresa_id" value="{{ empresa.id if empresa else 0 }}">
+    <div class="ferramentas">
+      <select name="situacao" style="width:160px" onchange="this.form.submit()"><option value="">Todas</option><option value="ativas" {{ 'selected' if f.situacao=='ativas' }}>Ativas</option><option value="pausadas" {{ 'selected' if f.situacao=='pausadas' }}>Pausadas</option></select>
+      <select name="periodicidade" style="width:180px" onchange="this.form.submit()"><option value="">Qualquer periodicidade</option>{% for k, p in periodos.items() %}<option value="{{ k }}" {{ 'selected' if f.periodicidade==k }}>{{ p[2] }}</option>{% endfor %}</select>
+    </div>
+    <div class="ferramentas"><input name="q" value="{{ f.q }}" placeholder="{{ 'Rotina ou título' if empresa else 'Rotina, título ou cliente' }}" style="width:240px"><button class="botao pequeno">Buscar</button>{% if f.q or f.situacao or f.periodicidade %} <a class="botao pequeno suave" href="/recorrencias?empresa_id={{ empresa.id if empresa else 0 }}">Limpar</a>{% endif %}</div>
+  </form>
+
+{% if clientes is not none %}
+  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;padding:14px">
+  {% for e, n, a, prox in clientes %}
+    <a href="/recorrencias?empresa_id={{ e.id }}" class="kpi" style="{{ 'opacity:.6' if not n }}">
+      <div class="icone {{ 't-verde' if a else ('t-ambar' if n else 't-azul') }}">{{ ic('predio') }}</div>
+      <div style="font-weight:600;font-size:15px;line-height:1.25">{{ e.nome }}</div>
+      <div class="mini" style="margin-top:6px">{% if n %}{{ n }} rotina{{ 's' if n != 1 }} · {{ a }} ativa{{ 's' if a != 1 }}{% else %}Nenhuma rotina — criar{% endif %}</div>
+      {% if prox %}<div class="mini">Próxima: {{ prox|fmt }}</div>{% elif n %}<div class="mini">Todas pausadas</div>{% endif %}
+    </a>
+  {% endfor %}
+  </div>
+{% else %}
+  <form method="post" id="fMassa">
+  <div class="ferramentas" style="padding:8px 14px;gap:8px"><span class="mini">Selecionadas:</span>
+    <button class="botao pequeno" formaction="/recorrencias/massa/ativar">Ativar</button>
+    <button class="botao pequeno suave" formaction="/recorrencias/massa/pausar">Pausar</button>
+    <details style="position:relative"><summary class="botao pequeno suave" style="list-style:none;cursor:pointer">Atribuir…</summary>
+      <div class="cartao" style="position:absolute;z-index:20;top:110%;left:0;width:320px;padding:14px;display:flex;flex-direction:column;gap:8px;box-shadow:var(--sombra)">
+        <div class="campo"><label>Grupo</label><select name="grupo_id"><option value="0">— nenhum (regras)</option>{% for g in grupos %}<option value="{{ g.id }}">{{ g.nome }}</option>{% endfor %}</select></div>
+        <div class="campo"><label>Técnicos <span class="mini">(Ctrl+clique; o 1º é o responsável)</span></label><select name="tecnicos_sel" multiple size="6">{% for t in tecnicos %}<option value="{{ t.id }}">{{ t.nome }}</option>{% endfor %}</select></div>
+        <button class="botao pequeno acao" formaction="/recorrencias/massa/atribuir" onclick="if(!document.querySelector('#fMassa input[name=ids]:checked')){alert('Marque as rotinas primeiro.');return false}return confirm('Trocar grupo e técnicos das rotinas marcadas?')">Aplicar nas marcadas</button>
+      </div></details></div>
+  <div class="rolagem">
+  <table class="tab">
+    <thead><tr><th style="width:28px"><input type="checkbox" title="Marcar todas" onclick="document.querySelectorAll('#fMassa input[name=ids]').forEach(c=>c.checked=this.checked)"></th><th>Rotina</th>{% if not empresa %}<th>Cliente</th>{% endif %}<th>Periodicidade</th><th>Atribuição</th><th>Próxima</th><th></th></tr></thead>
+    <tbody>
+    {% for r in lista %}
+    {% if not empresa and (loop.first or r.empresa_id != loop.previtem.empresa_id) %}<tr><td colspan="7" style="background:var(--fundo);font-weight:600"><a href="/recorrencias?empresa_id={{ r.empresa_id }}">{{ ic('predio') }} {{ r.empresa.nome }}</a></td></tr>{% endif %}
+    <tr style="{{ 'opacity:.55' if not r.ativo }}">
+      <td><input type="checkbox" name="ids" value="{{ r.id }}"></td>
+      <td><a href="/recorrencias/{{ r.id }}"><b>{{ r.nome or r.titulo }}</b></a>
+        <div class="mini">{% if r.nome and r.nome != r.titulo %}Chamado: {{ r.titulo }} · {% endif %}{{ r.categoria.caminho if r.categoria else 'sem categoria' }}{% if r.checklist %} · {{ r.checklist.splitlines()|length }} itens no checklist{% endif %}{% if r.glpi_id %} · GLPI #{{ r.glpi_id }}{% endif %}</div></td>
+      {% if not empresa %}<td>{{ r.empresa.nome }}</td>{% endif %}
+      <td>{{ periodos[r.periodicidade][2] if r.periodicidade in periodos else r.periodicidade }}{% if r.dias_uteis %}<div class="mini">dias úteis</div>{% endif %}</td>
+      <td>{% if r.grupo %}<div>{{ ic('equipe') }} {{ r.grupo.nome }}</div>{% endif %}{% for t in r.tecnicos_ids %}<div class="{{ 'mini' if not loop.first }}">{{ nomes.get(t, '#' ~ t) }}</div>{% endfor %}{% if not r.grupo and not r.tecnicos_ids %}<span class="mini">— regras</span>{% endif %}</td>
+      <td class="num" style="{{ 'color:var(--alerta)' if r.ativo and r.proxima_execucao < agora }}">{% if r.ativo %}{{ r.proxima_execucao|fmt }}{% else %}<span class="etiqueta">pausada</span>{% endif %}</td>
+      <td style="white-space:nowrap"><button class="botao pequeno" formaction="/recorrencias/{{ r.id }}/executar" title="Gerar o chamado agora (não muda a próxima data)" onclick="return confirm('Abrir agora um chamado desta rotina?')">▶</button>
+        <button class="botao pequeno suave" formaction="/recorrencias/{{ r.id }}/alternar">{{ 'Pausar' if r.ativo else 'Ativar' }}</button></td>
+    </tr>
+    {% else %}<tr><td colspan="7" style="color:var(--tinta-suave)">Nenhuma rotina{{ ' para este cliente' if empresa }}.{% if empresa %} <a href="/recorrencias/nova?empresa_id={{ empresa.id }}">Criar a primeira</a>.{% endif %}</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  </div>
+  </form>
+{% endif %}
+</div>
+<div class="aviso" style="margin-top:12px">Cada rotina abre um chamado na data prevista (descrição, checklist, técnico, grupo e observadores já preenchidos) e passa pelas regras de negócio. Com <b>dias úteis</b>, o que cair no sábado ou domingo sai na segunda — como o calendário do GLPI.</div>
+{% endblock %}

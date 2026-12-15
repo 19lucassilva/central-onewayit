@@ -1,0 +1,132 @@
+{% extends "base.html" %}{% set pagina='adm-empresas' %}
+{% block titulo %}{{ e.nome }}{% endblock %}
+{% block cabeca %}<div class="rotulo">Entidades</div><h2>{{ e.nome }} {% if e.ativo %}<span class="etiqueta ok">ativa</span>{% else %}<span class="etiqueta">inativa</span>{% endif %}</h2>{% endblock %}
+{% block acoes %}{% if e.nome != 'OneWay IT' and u.pode('entidades.excluir') %}<form method="post" action="/admin/empresas/{{ e.id }}/alternar" style="display:inline"{% if e.ativo %} onsubmit="return confirm('Desativar {{ e.nome }}? Os usuários da empresa perdem o acesso; os chamados ficam como histórico.')"{% endif %}><input type="hidden" name="volta" value="/admin/empresas/{{ e.id }}?aba={{ aba }}"><button class="botao suave">{{ 'Desativar cliente' if e.ativo else 'Reativar cliente' }}</button></form>{% endif %}{% endblock %}
+{% block conteudo %}{% from "_icones.html" import ic %}
+<a href="/admin?aba=empresas&situacao={{ 'ativos' if e.ativo else 'inativos' }}" class="voltar">← Entidades {{ 'ativas' if e.ativo else 'inativas' }}</a>
+{% if ok %}<div class="aviso">Dados de {{ e.nome }} salvos.</div>{% endif %}
+
+<div class="duas">
+<div class="coluna-ficha">
+<div class="abas" style="margin-bottom:12px">
+  {% for k, rot in [('dados', 'Dados'), ('usuarios', 'Usuários (' ~ contagem.todos ~ ')'), ('chamados', 'Chamados (' ~ resumo.total ~ ')'), ('locais', 'Locais (' ~ e.locais|length ~ ')')] %}
+  <a href="?aba={{ k }}" class="{{ 'on' if aba == k }}">{{ rot }}</a>{% endfor %}
+</div>
+
+{% if aba == 'dados' %}
+<form method="post" action="/admin/empresas" class="cartao ficha-empresa">
+  <input type="hidden" name="id" value="{{ e.id }}"><input type="hidden" name="ficha" value="1">
+  <h3>Identificação</h3>
+  <div class="ficha-grade">
+    <div class="campo largo"><label>Nome</label><input name="nome" required value="{{ e.nome }}"></div>
+    <div class="campo"><label>CNPJ</label><input name="cnpj" value="{{ e.cnpj or '' }}" placeholder="00.000.000/0000-00" inputmode="numeric"></div>
+    <div class="campo"><label>Telefone</label><input name="telefone" value="{{ e.telefone or '' }}" placeholder="(31) 0000-0000" inputmode="tel"></div>
+    <div class="campo"><label>Site</label><input name="site" value="{{ e.site or '' }}" placeholder="cliente.com.br"></div>
+    <div class="campo"><label>E-mail de contato</label><input name="email_contato" type="email" value="{{ e.email_contato or '' }}" placeholder="contato@cliente.com.br"></div>
+    <div class="campo largo"><label>Domínios de e-mail (vírgula)</label><input name="dominios" value="{{ e.dominios or '' }}" placeholder="cliente.com.br, cliente.com"><span class="mini">Remetentes desses domínios viram chamados e cadastros desta empresa automaticamente.</span></div>
+  </div>
+
+  <h3>Endereço</h3>
+  <div class="ficha-grade">
+    <div class="campo"><label>CEP</label><input name="cep" id="cep" value="{{ e.cep or '' }}" placeholder="00000-000" inputmode="numeric" maxlength="9" autocomplete="postal-code"><span class="mini" id="cepMsg">Digite o CEP para preencher o endereço.</span></div>
+    <div class="campo largo"><label>Logradouro</label><input name="logradouro" id="logradouro" value="{{ e.logradouro or '' }}" placeholder="Rua, avenida..."></div>
+    <div class="campo"><label>Número</label><input name="numero" id="numero" value="{{ e.numero or '' }}"></div>
+    <div class="campo"><label>Complemento</label><input name="complemento" id="complemento" value="{{ e.complemento or '' }}" placeholder="Sala, andar, bloco"></div>
+    <div class="campo"><label>Bairro</label><input name="bairro" id="bairro" value="{{ e.bairro or '' }}"></div>
+    <div class="campo"><label>Cidade</label><input name="cidade" id="cidade" value="{{ e.cidade or '' }}"></div>
+    <div class="campo"><label>UF</label><input name="uf" id="uf" value="{{ e.uf or '' }}" maxlength="2" style="text-transform:uppercase"></div>
+  </div>
+
+  <h3>Atendimento</h3>
+  <div class="ficha-grade">
+    <div class="campo"><label>Atendimento a partir de</label><input type="time" name="expediente_inicio" value="{{ e.expediente_inicio or '' }}"><span class="mini">vazio = padrão ({{ expediente.inicio }})</span></div>
+    <div class="campo"><label>Até</label><input type="time" name="expediente_fim" value="{{ e.expediente_fim or '' }}"><span class="mini">vazio = padrão ({{ expediente.fim }})</span></div>
+    <div class="campo largo"><span class="mini">Vale para o prazo do SLA e para o aviso de chamado aberto fora do horário. Os dias seguem o padrão em Configuração › SLAs.</span></div>
+  </div>
+
+  <h3>Observações</h3>
+  <div class="campo"><textarea name="observacoes" rows="3" placeholder="Horário de atendimento, contrato, particularidades do cliente...">{{ e.observacoes or '' }}</textarea></div>
+  <div class="ferramentas"><button class="botao acao">Salvar</button>{% if e.site %}<a href="{{ e.site }}" target="_blank" rel="noopener" class="botao suave">Abrir site</a>{% endif %}</div>
+</form>
+<script>
+(function () {
+  const cep = document.getElementById('cep'), msg = document.getElementById('cepMsg');
+  let ultimo = '';
+  cep.addEventListener('input', async () => {
+    let d = cep.value.replace(/\D/g, '').slice(0, 8);
+    cep.value = d.length > 5 ? d.slice(0, 5) + '-' + d.slice(5) : d;
+    if (d.length !== 8 || d === ultimo) return;
+    ultimo = d; msg.textContent = 'Buscando endereço...';
+    try {
+      const r = await fetch('/api/cep/' + d), j = await r.json();
+      if (!r.ok) { msg.textContent = j.detail || 'CEP não encontrado.'; return; }
+      for (const k of ['logradouro', 'bairro', 'cidade', 'uf']) if (j[k]) document.getElementById(k).value = j[k];
+      if (j.complemento && !document.getElementById('complemento').value) document.getElementById('complemento').value = j.complemento;
+      msg.textContent = 'Endereço preenchido. Confira e informe o número.';
+      document.getElementById('numero').focus();
+    } catch (err) { msg.textContent = 'Não foi possível consultar o CEP agora. Preencha à mão.'; }
+  });
+})();
+</script>
+
+{% elif aba == 'usuarios' %}
+<div class="cartao">
+  <div class="cartao-topo">
+    <div class="abas">{% for k, rot in [('ativos', 'Ativos'), ('inativos', 'Inativos'), ('todos', 'Todos')] %}<a href="?aba=usuarios&situacao={{ k }}" class="{{ 'on' if situacao == k }}">{{ rot }} ({{ contagem[k] }})</a>{% endfor %}</div>
+    <a href="/admin?aba={{ 'tecnicos' if e.nome == 'OneWay IT' else 'usuarios' }}" class="botao pequeno">{{ ic('mais') }}Novo usuário</a>
+  </div>
+  <div style="padding:12px 18px 0"><input placeholder="Filtrar por nome ou e-mail" oninput="filtrarTabela(this,'tabUsuEmp')"></div>
+  <div class="rolagem"><table class="tab" id="tabUsuEmp"><thead><tr><th>Nome</th><th>Login</th><th>E-mail</th><th>Telefone</th><th>Perfis</th><th></th></tr></thead><tbody>
+  {% for x in usuarios %}<tr style="{{ 'opacity:.5' if not x.ativo }}"><td><b>{{ x.nome_pessoa }}</b>{% if not x.ativo %} <span class="etiqueta">inativo</span>{% endif %}</td><td class="num">{{ x.login or '—' }}</td><td class="mini">{{ x.email }}</td><td class="mini">{{ x.telefone or '—' }}</td>
+    <td>{% for p in x.perfis %}<span class="etiqueta {{ 'acao' if 'admin' in p.lista else ('info' if 'chamado_todos' in p.lista or 'chamado_empresa' in p.lista else '') }}">{{ p.nome }}</span> {% endfor %}</td>
+    <td style="white-space:nowrap"><a href="/admin?aba={{ 'usuarios' if x.perfil.value == 'cliente' else 'tecnicos' }}&situacao=todos&editar={{ x.id }}" class="botao pequeno suave">Editar</a>{% if x.id != u.id and u.pode(('usuarios' if x.perfil.value == 'cliente' else 'tecnicos') ~ '.excluir') %}<form method="post" action="/admin/usuarios/{{ x.id }}/alternar" style="display:inline"><input type="hidden" name="volta" value="/admin/empresas/{{ e.id }}?aba=usuarios&situacao={{ situacao }}"><button class="botao pequeno suave">{{ 'Desativar' if x.ativo else 'Ativar' }}</button></form>{% endif %}</td></tr>
+  {% else %}<tr><td colspan="6" class="vazio">Nenhum usuário {{ 'ativo' if situacao == 'ativos' else 'inativo' if situacao == 'inativos' else '' }} nesta empresa.</td></tr>{% endfor %}
+  </tbody></table></div>
+</div>
+
+{% elif aba == 'chamados' %}
+<div class="cartao">
+  <div class="cartao-topo"><h3>Chamados de {{ e.nome }}</h3><span class="nota">{{ 'Os 100 mais recentes de ' ~ resumo.total if resumo.total > 100 else resumo.total ~ ' chamado' ~ ('s' if resumo.total != 1) }}</span></div>
+  <div class="rolagem"><table class="tab"><thead><tr><th>Nº</th><th>Título</th><th>Situação</th><th>Requerente</th><th>Técnico</th><th>Aberto em</th></tr></thead><tbody>
+  {% for c in chamados %}<tr class="clicavel" onclick="location.href='/chamados/{{ c.id }}'"><td class="num">#{{ c.id }}</td><td>{{ c.titulo }}</td><td>{% include "_status.html" %}</td><td class="mini">{{ c.solicitante.nome_pessoa if c.solicitante else '—' }}</td><td class="mini">{{ c.tecnico.nome_pessoa if c.tecnico else '—' }}</td><td class="mini">{{ c.aberto_em|fmt(False) }}</td></tr>
+  {% else %}<tr><td colspan="6" class="vazio">Nenhum chamado desta empresa.</td></tr>{% endfor %}
+  </tbody></table></div>
+</div>
+
+{% elif aba == 'locais' %}
+<div class="cartao" style="padding:18px 20px">
+  <h3>Locais de {{ e.nome }}</h3>
+  {% for l in e.locais %}<div class="kv" style="{{ 'opacity:.5' if not l.ativo }}"><span>{{ l.nome }}{% if l.endereco %}<br><small class="mini">{{ l.endereco }}</small>{% endif %}</span><span><form method="post" action="/admin/locais/{{ l.id }}/remover"><button class="fantasma mini">{{ 'desativar' if l.ativo else 'ativar' }}</button></form></span></div>{% else %}<div class="mini">Nenhum local. Ex.: Sede, Filial Contagem, 3º andar.</div>{% endfor %}
+  <form method="post" action="/admin/empresas/{{ e.id }}/local" class="col-form"><input name="nome" placeholder="Nome do local" required><input name="endereco" placeholder="Endereço (opcional)" value="{{ '' }}"><button class="botao pequeno">Adicionar local</button></form>
+</div>
+{% endif %}
+</div>
+
+<div class="lado">
+  <div class="cartao"><h3>Resumo</h3>
+    <div class="kv"><span>Usuários ativos</span><b>{{ contagem.ativos }}</b></div>
+    <div class="kv"><span>Usuários inativos</span><span>{{ contagem.inativos }}</span></div>
+    <div class="kv"><span>Chamados em aberto</span><b>{{ resumo.abertos }}</b></div>
+    <div class="kv"><span>Chamados no histórico</span><span>{{ resumo.total }}</span></div>
+    <div class="kv"><span>Último chamado</span><span>{{ resumo.ultimo|fmt(False) if resumo.ultimo else '—' }}</span></div>
+    <div class="kv"><span>Cliente desde</span><span>{{ resumo.primeiro|fmt(False) if resumo.primeiro else '—' }}</span></div>
+  </div>
+  <div class="cartao"><h3>Contato e atendimento</h3>
+    <div class="kv"><span>Telefone</span><span>{{ e.telefone or '—' }}</span></div>
+    <div class="kv"><span>Site</span><span>{% if e.site %}<a href="{{ e.site }}" target="_blank" rel="noopener">{{ e.site|replace('https://', '')|replace('http://', '') }}</a>{% else %}—{% endif %}</span></div>
+    <div class="kv"><span>E-mail</span><span>{{ e.email_contato or '—' }}</span></div>
+    <div class="kv"><span>Atendimento</span><span>{{ e.expediente_inicio or expediente.inicio }} às {{ e.expediente_fim or expediente.fim }}</span></div>
+    {% if e.endereco %}<div class="mini">{{ e.endereco }}</div>{% endif %}
+  </div>
+</div>
+</div>
+<style>
+  .ficha-empresa { padding: 20px 22px; display: flex; flex-direction: column; gap: 14px; }
+  .ficha-empresa h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--tinta-fraca); margin-top: 6px; }
+  .coluna-ficha { min-width: 0; }
+  .ficha-grade { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 14px; }
+  .ficha-grade .largo { grid-column: span 2; }
+  .lado .kv span:last-child, .lado .kv b { text-align: right; overflow-wrap: anywhere; }
+  @media (max-width: 560px) { .ficha-grade { grid-template-columns: 1fr; } .ficha-grade .largo { grid-column: auto; } }
+</style>
+{% endblock %}

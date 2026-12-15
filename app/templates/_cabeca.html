@@ -1,0 +1,9 @@
+<link rel="icon" href="/static/favicon.png" type="image/png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Epilogue:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/ow-ui.css?v=20261202">
+<link rel="stylesheet" href="/static/app.css?v=20261202a">
+<link rel="stylesheet" href="/static/vidro.css?v=18">
+<script>/* tema: o escolhido pela pessoa (gravado na conta); logado sem escolha = claro (padrão); sem login = o deste navegador ou claro */
+try{var t={{ (prefs.tema if prefs and prefs.tema else '')|tojson }}||{{ ('claro' if u else '')|tojson }}||localStorage.getItem('ow-tema')||'claro';localStorage.setItem('ow-tema',t);document.documentElement.dataset.theme=t}catch(e){}</script>

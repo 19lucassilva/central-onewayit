@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="claro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chamados · OneWay IT</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap">
+<style>
+/* tokens do padrão ow-ui.css */
+:root{--fundo:#0e1a24;--superficie:#1a2c3b;--borda:#2a4256;--acao:#0076ce;--tinta:#e9eef2;--tinta-suave:#a7b4c0;--ok:#2ecc71}
+:root[data-theme="claro"]{--fundo:#f4f6f8;--superficie:#ffffff;--borda:#d8dee5;--tinta:#0e1a24;--tinta-suave:#5b6a78}
+*{box-sizing:border-box}body{margin:0;background:var(--fundo);color:var(--tinta);font-family:Poppins,'Century Gothic',sans-serif}
+.wrap{max-width:720px;margin:32px auto;padding:0 16px;display:flex;flex-direction:column;gap:16px}
+.card{background:var(--superficie);border:1px solid var(--borda);border-radius:12px;padding:20px}
+.topo{display:flex;justify-content:space-between;align-items:center}
+.marca{font-weight:700;font-size:22px;letter-spacing:.04em}.marca b{color:var(--acao)}
+h1{font-size:20px;margin:12px 0 4px;font-weight:600}small{color:var(--tinta-suave)}
+input,button{font:inherit;height:42px;border-radius:8px;border:1px solid var(--borda);padding:0 12px;background:var(--fundo);color:var(--tinta)}
+button{background:var(--acao);color:#fff;border-color:var(--acao);cursor:pointer;font-weight:600}
+.tema{background:transparent;color:var(--tinta-suave);border:1px solid var(--borda);width:42px;padding:0}
+.row{display:flex;gap:8px}.row input{flex:1}
+#msgs{display:flex;flex-direction:column;gap:8px;height:380px;overflow:auto;padding:4px}
+.b{max-width:80%;padding:8px 12px;border-radius:12px;background:var(--fundo);border:1px solid var(--borda);font-size:14px;line-height:1.4}
+.b.me{align-self:flex-end;background:var(--acao);color:#fff;border-color:var(--acao)}.b small{display:block;font-size:11px;opacity:.75;margin-top:2px}
+.b.me small{color:#e8f2fb}
+.aviso.ok{background:rgba(46,204,113,.12);border:1px solid var(--ok);border-radius:8px;padding:10px 12px;font-size:13px}
+.hidden{display:none}#status,#status2{font-size:13px;color:var(--tinta-suave);margin-top:6px}
+a{color:var(--acao)}
+.rodape{text-align:center;font-size:12px;color:var(--tinta-suave);border-top:2px solid var(--acao);padding-top:12px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card">
+    <div class="topo"><div class="marca"><img src="/static/ow-logo.png" alt="OneWay IT" style="height:32px;width:auto;display:block"></div><button class="tema" onclick="tema()" aria-label="Alternar tema" title="Tema claro / escuro">☀</button></div>
+    <h1>Chamado #{{ numero }}</h1>
+    <small>Sala Matrix <code>{{ alias }}</code> · servidor {{ server_name }}</small>
+    {% if element_url %}<div style="margin-top:8px"><a href="{{ element_url }}/#/room/{{ alias }}" target="_blank" rel="noopener">Abrir esta sala no Element (lado do técnico)</a></div>{% endif %}
+  </div>
+
+  <div class="card" id="login">
+    <p style="margin:0 0 10px">Entre com um usuário criado pela API (<code>POST /api/usuarios</code>).</p>
+    <div class="row"><input id="u" placeholder="usuário (ex.: mariana.costa)"><input id="p" type="password" placeholder="senha"><button onclick="login()">Entrar</button></div>
+    <div id="status"></div>
+  </div>
+
+  <div class="card hidden" id="chat">
+    <div class="aviso ok" style="margin-bottom:12px">Conectado — tudo que for escrito aqui fica registrado no chamado.</div>
+    <div id="msgs"></div>
+    <div class="row" style="margin-top:12px"><input id="txt" placeholder="Escreva uma mensagem" onkeydown="if(event.key==='Enter')send()"><button onclick="send()">Enviar</button></div>
+    <div id="status2"></div>
+  </div>
+
+  <div class="rodape">OneWay IT · Tecnologia que impulsiona seu negócio</div>
+</div>
+<script>
+function tema(){const h=document.documentElement;const n=h.dataset.theme==='escuro'?'claro':'escuro';h.dataset.theme=n;try{localStorage.setItem('ow-tema',n)}catch(e){}}
+try{const t=localStorage.getItem('ow-tema');if(t)document.documentElement.dataset.theme=t}catch(e){}
+const MX = "{{ matrix_url }}", ALIAS = "{{ alias }}";
+let token = null, me = null, roomId = null, since = null, txn = Date.now();
+const $ = id => document.getElementById(id);
+const api = (path, opt={}) => fetch(MX + path, {...opt, headers: {"Authorization": "Bearer " + token, "Content-Type": "application/json", ...(opt.headers||{})}}).then(r => r.json());
+async function login(){
+  $("status").textContent = "Entrando…";
+  const r = await fetch("/api/login", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({usuario: $("u").value, senha: $("p").value})});
+  const j = await r.json();
+  if(!r.ok){ $("status").textContent = j.detail || "Falha no login"; return; }
+  token = j.access_token; me = j.user_id;
+  const d = await api("/_matrix/client/v3/directory/room/" + encodeURIComponent(ALIAS));
+  if(!d.room_id){ $("status").textContent = "A sala deste chamado ainda não foi criada (POST /api/chamados/{{ numero }}/sala)."; return; }
+  roomId = d.room_id;
+  await api("/_matrix/client/v3/join/" + encodeURIComponent(roomId), {method:"POST", body:"{}"});
+  $("login").classList.add("hidden"); $("chat").classList.remove("hidden");
+  const h = await api("/_matrix/client/v3/rooms/" + encodeURIComponent(roomId) + "/messages?dir=b&limit=50");
+  (h.chunk||[]).reverse().forEach(show);
+  poll();
+}
+function show(e){
+  if(e.type !== "m.room.message") return;
+  const d = document.createElement("div"); d.className = "b" + (e.sender === me ? " me" : "");
+  d.textContent = e.content.body || "";
+  const s = document.createElement("small"); s.textContent = e.sender.split(":")[0] + " · " + new Date(e.origin_server_ts).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});
+  d.appendChild(s); $("msgs").appendChild(d); $("msgs").scrollTop = $("msgs").scrollHeight;
+}
+async function poll(){
+  const filter = encodeURIComponent(JSON.stringify({room:{rooms:[roomId], timeline:{limit:20}}}));
+  while(token){
+    try{
+      const s = await api("/_matrix/client/v3/sync?timeout=30000&filter=" + filter + (since ? "&since=" + since : ""));
+      if(!since){ since = s.next_batch; continue; }
+      since = s.next_batch;
+      const ev = ((s.rooms||{}).join||{})[roomId];
+      if(ev) (ev.timeline.events||[]).forEach(show);
+      $("status2").textContent = "conectado como " + me;
+    }catch(e){ $("status2").textContent = "reconectando…"; await new Promise(r=>setTimeout(r,3000)); }
+  }
+}
+async function send(){
+  const t = $("txt").value.trim(); if(!t) return;
+  $("txt").value = "";
+  await api("/_matrix/client/v3/rooms/" + encodeURIComponent(roomId) + "/send/m.room.message/" + (txn++), {method:"PUT", body: JSON.stringify({msgtype:"m.text", body:t})});
+}
+</script>
+</body>
+</html>

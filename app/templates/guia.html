@@ -1,0 +1,85 @@
+{% extends "base.html" %}{% set pagina='guia' %}
+{% block titulo %}Guia da plataforma{% endblock %}
+{# Primeiros passos por perfil: cada passo fica concluído quando a pessoa abre a tela indicada #}
+{% set passos = [
+  ("/pessoal", "Monte sua Visão pessoal", "Seus chamados, SLAs vencendo, tarefas e horas numa tela só. Os quadros são escolhidos em Minhas configurações."),
+  ("/meus", "Abra Meus chamados", "O que você atende, onde está envolvido e a fila dos seus grupos."),
+  ("/painel", "Conheça a Fila", "Chamados sem técnico e o quadro por status. Pegue um chamado para você."),
+  ("/chamados", "Use a busca de Chamados", "Critérios como no GLPI; clique num valor da tabela para filtrar por ele e salve a busca em Regras de busca."),
+  ("/chamados/novo", "Abra um chamado pelo cliente", "Escolha a empresa, o requerente e a categoria ITIL; o SLA é calculado sozinho."),
+  ("/inventario", "Veja os Computadores", "Inventário do GLPI Agent e do OCS por empresa, com acesso remoto pelo RustDesk."),
+  ("/conta?aba=personalizacao", "Ajuste Minhas configurações", "Tema, menu recolhido, página inicial, empresa e perfil padrão."),
+] %}
+{% if u.coordena %}{% set passos = passos + [
+  ("/visao", "Acompanhe a Visão geral", "Horas lançadas por técnico, cliente e tipo de atividade no período."),
+  ("/licencas", "Confira as Licenças", "Chaves por cliente com alerta diário às 08h."),
+] %}{% endif %}
+{% if u.gestor %}{% set passos = passos + [
+  ("/relatorios", "Gere o Relatório técnico", "Data inicial, final, técnico e cliente; o CSV sai no mesmo formato do GLPI."),
+  ("/admin?aba=tecnicos", "Revise Técnicos e Usuários", "Logins, perfis de acesso e senha de cada pessoa."),
+] %}{% endif %}
+{% block acoes %}<button type="button" class="botao suave" data-guia-recomecar>Recomeçar guia</button>{% endblock %}
+{% block cabeca %}<h2>Guia da plataforma</h2><div class="sub-cab"><span class="ponto"></span>Primeiros passos, a rotina do dia e como fazer cada coisa na {{ APP_NOME }}</div>{% endblock %}
+{% block conteudo %}
+<div class="duas">
+  <div class="cartao bloco">
+    <h3>Primeiros passos</h3>
+    <div class="mini" style="margin-bottom:8px">Cada passo fica concluído quando você abre a tela</div>
+    <div class="guia-progresso" aria-hidden="true"><span data-guia-barra></span></div>
+    <div class="mini" data-guia-texto style="margin:6px 0 12px">0 de {{ passos|length }} concluídos</div>
+    <ol class="guia-passos" data-guia-passos>
+      {% for rota, titulo, texto in passos %}
+      <li data-rota="{{ rota }}"><a href="{{ rota }}"><span class="guia-marca" aria-hidden="true">{{ loop.index }}</span><span><b>{{ titulo }}</b><span class="mini">{{ texto }}</span></span></a></li>
+      {% endfor %}
+    </ol>
+  </div>
+  <div class="cartao bloco">
+    <h3>Rotina do dia</h3>
+    <div class="mini" style="margin-bottom:10px">O que vale olhar toda manhã · {{ agora|fmt(False) }}</div>
+    <ul class="guia-rotina">
+      <li><a href="/meus"><span class="guia-num">{{ rotina.atendendo }}</span><span><b>Chamados abertos com você</b><span class="mini">dê retorno ao cliente e lance as tarefas com o tempo gasto</span></span></a></li>
+      <li><a href="/pessoal"><span class="guia-num {{ 'atencao' if rotina.sla }}">{{ rotina.sla }}</span><span><b>SLA vencido ou vencendo em 24 h</b><span class="mini">priorize estes antes dos demais</span></span></a></li>
+      <li><a href="/painel?filtro=sem_dono"><span class="guia-num {{ 'atencao' if rotina.sem_dono }}">{{ rotina.sem_dono }}</span><span><b>Chamados na fila sem técnico</b><span class="mini">atribua ou pegue para você</span></span></a></li>
+      <li><a href="/meus"><span class="guia-num">{{ rotina.pendentes }}</span><span><b>Aguardando o cliente</b><span class="mini">cobre o retorno; sem resposta, solucione com o combinado</span></span></a></li>
+      {% if u.coordena %}<li><a href="/licencas?situacao=30"><span class="guia-num {{ 'atencao' if rotina.licencas }}">{{ rotina.licencas }}</span><span><b>Licenças vencidas ou vencendo em 30 dias</b><span class="mini">renove com antecedência</span></span></a></li>{% endif %}
+    </ul>
+  </div>
+</div>
+
+<div class="cartao bloco" style="margin-top:18px">
+  <h3>Como fazer, tela por tela</h3>
+  <div class="mini">Clique para abrir o passo a passo</div>
+  <div class="guia-como">
+    <details><summary>Topo — empresa ativa, perfil e minhas configurações</summary><ol>
+      <li>O botão com o prédio escolhe a <b>empresa ativa</b>, como a entidade do GLPI: chamados, fila, visão geral, inventário e licenças passam a mostrar só aquela empresa. Volte para <b>Todas as empresas</b> no mesmo botão.</li>
+      <li>No seu nome ficam o <b>perfil</b> (quando você tem mais de um), a Visão pessoal, Minhas configurações e Sair.</li>
+      <li>O <b>?</b> abre este guia e o <b>Sobre</b>, com a versão atual do sistema.</li></ol></details>
+    <details><summary>Menu lateral recolhido</summary><ol>
+      <li>Use o botão ao lado da marca para recolher o menu: cada seção vira um ícone.</li>
+      <li>Passe o mouse sobre o ícone para abrir os itens em cascata, como no GLPI.</li>
+      <li>Para deixar sempre recolhido, escolha em Minhas configurações › Personalização.</li></ol></details>
+    <details><summary>Atender um chamado</summary><ol>
+      <li>Abra o chamado e use <b>Acompanhamento</b> para falar com o cliente (ele recebe por e-mail).</li>
+      <li>Registre o trabalho em <b>Tarefa</b>, com o tipo de atividade (remoto, presencial...) e o tempo: é daí que saem as horas e o relatório técnico.</li>
+      <li>Ao terminar, lance a <b>Solução</b>. O cliente aprova ou recusa; sem resposta, o chamado fecha sozinho.</li></ol></details>
+    <details><summary>Abrir chamado em nome do cliente</summary><ol>
+      <li>Em <a href="/chamados/novo">Criar chamado</a>, escolha a empresa, o requerente (e-mail cadastrado) e a categoria ITIL.</li>
+      <li>Incidente é algo que parou ou piorou; requisição é um pedido padrão. A categoria já define qual é.</li>
+      <li>Escolha você como técnico para o chamado já nascer em atendimento.</li></ol></details>
+    <details><summary>Buscar chamados como no GLPI</summary><ol>
+      <li>Em <a href="/chamados">Chamados</a>, monte critérios (campo, operador, valor) e combine com E/OU.</li>
+      <li>Clique em qualquer valor da tabela (empresa, status, técnico) para filtrar por ele.</li>
+      <li>Salve a busca para reutilizar; buscas públicas aparecem para toda a equipe.</li></ol></details>
+    {% if u.gestor %}
+    <details><summary>Relatório técnico (CSV do GLPI)</summary><ol>
+      <li>Em Administração › <a href="/relatorios">Relatórios</a>, informe data inicial, data final e, se quiser, técnico e cliente.</li>
+      <li>Clique em <b>Pesquisar</b> para ver o resultado e em <b>Exportar CSV</b> para baixar.</li>
+      <li>O CSV tem as mesmas colunas e o mesmo formato do relatório do GLPI (Demanda, Data, Cliente, Tipo de Atendimento, Requerente, Atividade, Analista, Categoria, Tempo).</li></ol></details>
+    <details><summary>Definir a senha de alguém</summary><ol>
+      <li>Em Administração › Técnicos ou Usuários, clique em <b>Editar</b> na pessoa.</li>
+      <li>Preencha <b>Definir nova senha</b> (mínimo 8 caracteres) e salve. Vazio mantém a senha atual.</li>
+      <li>Passe a senha por um canal seguro; a pessoa pode trocá-la em Minhas configurações.</li></ol></details>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

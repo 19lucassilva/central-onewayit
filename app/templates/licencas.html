@@ -1,0 +1,71 @@
+{% extends "base.html" %}{% set pagina='licencas' %}
+{% block titulo %}Licenças{% endblock %}
+{% block cabeca %}<h2>Licenças</h2><div class="sub-cab"><span class="ponto"></span>Chaves do Bitdefender e outros produtos por cliente · alerta diário às 08h</div>{% endblock %}
+{% block acoes %}{% from "_icones.html" import ic %}{% if u.pode('licencas.atualizar') %}<form method="post" action="/licencas/alertar"><button class="botao" title="Envia agora o e-mail com as licenças na janela de alerta">{{ ic('email') }}Enviar alerta agora</button></form><a href="#form-licenca" class="botao acao">{{ ic('mais') }}Nova licença</a>{% endif %}{% endblock %}
+{% block conteudo %}{% from "_icones.html" import ic %}
+{% if ok=='salva' %}<div class="aviso ok">Licença salva.</div>{% elif ok=='removida' %}<div class="aviso ok">Licença removida.</div>{% elif ok.startswith('alerta-') %}<div class="aviso ok">{{ ok[7:] }} licença(s) na janela de alerta — e-mail enviado à gestão e aos responsáveis.</div>{% endif %}
+<div class="kpis seis">
+  <a href="?" class="kpi"><div class="icone t-laranja">{{ ic('chave') }}</div><div class="val">{{ k.total }}</div><div class="rot">Licenças ativas</div><div class="sub">{{ k.empresas }} clientes · {{ k.estacoes }} estações</div></a>
+  <a href="?situacao=vencidas" class="kpi{{ ' destaque-erro' if k.vencidas }}"><div class="icone t-erro">{{ ic('alerta') }}</div><div class="val">{{ k.vencidas }}</div><div class="rot">Vencidas</div></a>
+  <a href="?situacao=30" class="kpi{{ ' destaque-alerta' if k.d30 }}"><div class="icone t-ambar">{{ ic('espera') }}</div><div class="val">{{ k.d30 }}</div><div class="rot">Vencem em 30 dias</div></a>
+  <a href="?situacao=90" class="kpi"><div class="icone t-azul">{{ ic('relogio') }}</div><div class="val">{{ k.d90 }}</div><div class="rot">Vencem em 31–90 dias</div></a>
+</div>
+<div class="cartao">
+  <form method="get" class="barra-ferr">
+    <div class="ferramentas">
+      <select name="empresa_id" style="width:240px" onchange="this.form.submit()"><option value="0">Todos os clientes</option>{% for e in empresas %}<option value="{{ e.id }}" {{ 'selected' if empresa_id==e.id }}>{{ e.nome }}</option>{% endfor %}</select>
+      <select name="produto" style="width:220px" onchange="this.form.submit()"><option value="">Todos os produtos</option>{% for p in produtos %}<option {{ 'selected' if produto==p }}>{{ p }}</option>{% endfor %}</select>
+      <select name="situacao" style="width:180px" onchange="this.form.submit()"><option value="">Qualquer vencimento</option><option value="vencidas" {{ 'selected' if situacao=='vencidas' }}>Vencidas</option><option value="30" {{ 'selected' if situacao=='30' }}>Próximos 30 dias</option><option value="90" {{ 'selected' if situacao=='90' }}>Próximos 90 dias</option></select>
+    </div>
+  </form>
+  <div class="rolagem">
+  <table class="tab">
+    <thead><tr><th>Cliente</th><th>Produto</th><th>Chave</th><th>Estações</th><th>Vencimento</th><th>Situação</th><th></th></tr></thead>
+    <tbody>
+    {% for l in lista %}{% set s = l.situacao %}
+    <tr>
+      <td><b>{{ l.empresa.nome }}</b>{% if l.fornecedor %}<div class="mini">{{ l.fornecedor }}</div>{% endif %}</td>
+      <td>{{ l.produto }}{% if l.edicao %}<div class="mini">{{ l.edicao }}</div>{% endif %}</td>
+      <td><span class="chave"><code class="oculta" data-chave="{{ l.chave }}">{{ l.chave[:4] }}••••••{{ l.chave[-4:] if l.chave|length > 8 else '' }}</code><button type="button" class="fantasma" title="Mostrar" onclick="mostrarChave(this)">{{ ic('olho') }}</button><button type="button" class="fantasma" title="Copiar" onclick="copiar(this.parentNode.querySelector('code').dataset.chave, this)">{{ ic('copiar') }}</button></span></td>
+      <td class="num">{{ l.em_uso if l.em_uso is not none else '—' }} / {{ l.quantidade or '—' }}</td>
+      <td class="num">{{ l.vencimento.strftime('%d/%m/%Y') }}</td>
+      <td><span class="etiqueta {{ s[0] }}">{{ s[1] }}</span></td>
+      <td style="white-space:nowrap">{% if u.pode('licencas.atualizar') %}<a class="botao pequeno suave" href="?editar={{ l.id }}#form-licenca">Editar</a>{% endif %}</td>
+    </tr>
+    {% else %}<tr><td colspan="7" class="vazio">Nenhuma licença cadastrada{{ ' com esses filtros' if empresa_id or produto or situacao }}.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
+{% if u.pode('licencas.criar') or (edit and u.pode('licencas.atualizar')) %}
+<div class="duas">
+<form method="post" action="/licencas/salvar" class="cartao bloco" id="form-licenca">
+  <h3>{{ 'Editar licença' if edit else 'Nova licença' }}</h3>
+  <input type="hidden" name="id" value="{{ edit.id if edit else 0 }}">
+  <div class="grade2">
+    <div class="campo"><label>Cliente</label><select name="empresa_id" required>{% for e in empresas %}<option value="{{ e.id }}" {{ 'selected' if edit and edit.empresa_id==e.id }}>{{ e.nome }}</option>{% endfor %}</select></div>
+    <div class="campo"><label>Produto</label><input name="produto" list="produtos" value="{{ edit.produto if edit else 'Bitdefender GravityZone' }}" required><datalist id="produtos">{% for p in produtos %}<option value="{{ p }}">{% endfor %}<option value="Bitdefender GravityZone"><option value="Microsoft 365"><option value="Acronis Cyber Protect"><option value="Certificado digital"></datalist></div>
+    <div class="campo"><label>Edição / plano</label><input name="edicao" value="{{ edit.edicao or '' if edit else '' }}" placeholder="Business Security, Premium…"></div>
+    <div class="campo"><label>Chave de licença</label><input name="chave" value="{{ edit.chave if edit else '' }}" required autocomplete="off"></div>
+    <div class="campo"><label>Estações licenciadas</label><input name="quantidade" inputmode="numeric" value="{{ edit.quantidade or '' if edit else '' }}"></div>
+    <div class="campo"><label>Em uso</label><input name="em_uso" inputmode="numeric" value="{{ edit.em_uso if edit and edit.em_uso is not none else '' }}"></div>
+    <div class="campo"><label>Início</label><input type="date" name="inicio" value="{{ edit.inicio.isoformat() if edit and edit.inicio else '' }}"></div>
+    <div class="campo"><label>Vencimento</label><input type="date" name="vencimento" required value="{{ edit.vencimento.isoformat() if edit else '' }}"></div>
+    <div class="campo"><label>Fornecedor / distribuidor</label><input name="fornecedor" value="{{ edit.fornecedor or '' if edit else '' }}"></div>
+    <div class="campo"><label>Primeiro aviso com antecedência de</label><select name="alerta_dias" title="Os avisos de 30, 15, 7, 3 dias e no dia do vencimento saem sempre; 45, 60 ou 90 acrescentam um aviso antes">{% for d in [30,45,60,90] %}<option value="{{ d }}" {{ 'selected' if (edit.alerta_dias if edit else 30)==d }}>{{ d }} dias</option>{% endfor %}</select></div>
+    <div class="campo"><label>E-mail extra para o alerta</label><input name="responsavel_email" type="email" value="{{ edit.responsavel_email or '' if edit else '' }}" placeholder="opcional"></div>
+    <div class="campo"><label>Observação</label><input name="observacao" value="{{ edit.observacao or '' if edit else '' }}"></div>
+  </div>
+  <div class="comp-rodape"><span class="mini">A gestão e os coordenadores recebem o alerta ao entrar na janela e nos marcos de 60, 30, 15, 7, 3 e 1 dia; vencidas, toda segunda.</span>
+    <div class="ferramentas">{% if edit %}<a href="/licencas" class="botao suave">Cancelar</a>{% endif %}<button class="botao acao">{{ 'Salvar' if edit else 'Cadastrar licença' }}</button></div></div>
+  {% if edit and u.pode('licencas.excluir') %}</form><form method="post" action="/licencas/{{ edit.id }}/excluir" onsubmit="return confirm('Remover esta licença?')" style="margin-top:-6px"><button class="botao pequeno perigo">Remover licença</button>{% endif %}
+</form>
+<aside class="lado">
+  <div class="cartao"><h3>Clientes sem Bitdefender cadastrado</h3>
+    {% for e in sem_licenca[:20] %}<div class="kv"><span>{{ e.nome }}</span><span></span></div>{% else %}<div class="mini">Todos os clientes têm licença cadastrada.</div>{% endfor %}
+    {% if sem_licenca|length > 20 %}<div class="mini">e mais {{ sem_licenca|length - 20 }}.</div>{% endif %}
+  </div>
+</aside>
+</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,14 @@
+{% extends "base.html" %}{% set pagina='dashboard' %}
+{% block cabeca %}<h2>Dashboard · {{ inicio_mes|fmt(False) }} até hoje</h2>{% endblock %}
+{% block conteudo %}
+<div class="grade4">
+  <div class="cartao estat"><span class="rotulo">Chamados no mês</span><span class="n">{{ res.total }}</span></div>
+  <div class="cartao estat"><span class="rotulo">Resolvidos</span><span class="n">{{ res.resolvidos }}</span></div>
+  <div class="cartao estat"><span class="rotulo">SLA cumprido</span><span class="n">{{ res.sla }}%</span></div>
+  <div class="cartao estat"><span class="rotulo">Satisfação média</span><span class="n">{{ res.nota }}</span></div>
+</div>
+<div class="duas" style="grid-template-columns:1fr 1fr">
+  <div class="cartao"><table class="tab"><thead><tr><th>Empresa</th><th>Chamados</th><th>Horas</th></tr></thead><tbody>{% for n,q,m in por_empresa %}<tr><td>{{ n }}</td><td>{{ q }}</td><td>{{ m|horas }}</td></tr>{% else %}<tr><td colspan="3" style="color:var(--tinta-suave)">Sem dados no mês.</td></tr>{% endfor %}</tbody></table></div>
+  <div class="cartao"><table class="tab"><thead><tr><th>Técnico</th><th>Chamados</th><th>Horas</th></tr></thead><tbody>{% for n,q,m in por_tecnico %}<tr><td>{{ n }}</td><td>{{ q }}</td><td>{{ m|horas }}</td></tr>{% else %}<tr><td colspan="3" style="color:var(--tinta-suave)">Nenhum apontamento no mês.</td></tr>{% endfor %}</tbody></table></div>
+</div>
+{% endblock %}

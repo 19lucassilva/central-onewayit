@@ -1,0 +1,26 @@
+{% extends "base.html" %}{% set pagina='chamados' %}
+{% block titulo %}Chamados{% endblock %}
+{% block conteudo %}{% from "_icones.html" import ic %}
+<div class="cli-titulo" style="display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap">
+  <div class="saudacao-celular" data-nome="{{ u.nome.split()[0] }}"><span class="sc-data"></span><h1>{{ t('Olá') }}, {{ u.nome.split()[0] }}</h1><p>{{ 'Chamados da ' ~ u.empresa.nome if u.ve_empresa_toda else 'Meus chamados' }}</p></div>
+  <div class="so-desktop"><div class="rotulo">Olá, {{ u.nome.split()[0] }}</div><h1>{{ 'Chamados da ' ~ u.empresa.nome if u.ve_empresa_toda else 'Meus chamados' }}</h1></div>
+  <a href="/chamados/novo" class="botao acao">{{ ic('novo') }}Abrir chamado</a>
+</div>
+<div class="kpis">
+  <div class="kpi"><div class="icone t-laranja">{{ ic('fila') }}</div><div class="val">{{ res.abertos }}</div><div class="rot">Em aberto</div></div>
+  <div class="kpi{{ ' destaque-alerta' if res.aguardando }}"><div class="icone t-ambar">{{ ic('espera') }}</div><div class="val">{{ res.aguardando }}</div><div class="rot">Aguardando você</div><div class="sub">resposta ou aprovação da solução</div></div>
+  <div class="kpi"><div class="icone t-verde">{{ ic('ok') }}</div><div class="val">{{ res.resolvidos_mes }}</div><div class="rot">Solucionados no mês</div></div>
+  <div class="kpi"><div class="icone t-azul">{{ ic('canal') }}</div><div class="rot" style="margin-top:0">Outros canais</div><div class="sub">E-mail para suporte@onewayit.com.br: cai no mesmo chamado.</div></div>
+</div>
+<div class="cartao">
+  <div class="barra-ferr">
+    <div class="abas"><a href="?filtro=abertos" class="{{ 'on' if filtro=='abertos' }}">Em aberto</a><a href="?filtro=resolvidos" class="{{ 'on' if filtro=='resolvidos' }}">Solucionados</a><a href="?filtro=todos" class="{{ 'on' if filtro=='todos' }}">Todos</a></div>
+    <form method="get" class="ferramentas"><input type="hidden" name="filtro" value="{{ filtro }}"><input name="q" value="{{ q }}" placeholder="Número ou assunto" style="width:220px"><button class="botao pequeno">Buscar</button></form>
+  </div>
+  <div class="rolagem"><table class="tab chamados-tab">
+    <thead><tr><th>Nº</th><th>Assunto</th><th>Status</th><th>Abertura</th><th>Técnico</th><th>Atualizado</th></tr></thead><tbody>
+    {% for c in lista %}<tr class="clicavel" onclick="location.href='/chamados/{{ c.id }}'"><td class="num">#{{ c.id }}</td><td><b>{{ c.titulo }}</b><div class="mini">{{ c.categoria.caminho if c.categoria else '' }}</div></td><td>{% include "_status.html" %}</td><td class="num">{{ c.aberto_em|fmt }}</td><td>{{ c.tecnico.nome if c.tecnico else 'Aguardando' }}</td><td class="mini">{{ c.atualizado_em|relativo }}</td></tr>
+    {% else %}<tr><td colspan="6" class="vazio">Nenhum chamado por aqui.</td></tr>{% endfor %}
+  </tbody></table></div>
+</div>
+{% endblock %}

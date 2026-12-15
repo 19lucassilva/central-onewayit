@@ -1,0 +1,31 @@
+{% extends "base.html" %}{% set pagina='aud-acessos' %}
+{% block titulo %}Acessos e alterações{% endblock %}
+{% block cabeca %}<div class="rotulo">Auditoria</div><h2>Acessos e alterações</h2><div class="sub-cab"><span class="ponto"></span>Logins, saídas, exportações e toda gravação feita no sistema, com quem, onde, quando e de qual IP. Guarda 1 ano.</div>{% endblock %}
+{% block conteudo %}{% from "_icones.html" import ic %}
+{% set cards = [('login', 'Logins', 'ok'), ('falhou', 'Logins que falharam', 'erro'), ('alteracao', 'Alterações gravadas', ''), ('negado', 'Tentativas negadas ou com erro', 'alerta')] %}
+<div class="kpis">
+  {% for k, rot, cls in cards %}<a href="?dias={{ f.dias }}&acao={{ k if f.acao != k }}&usuario={{ f.usuario }}&q={{ f.q|urlencode }}" class="kpi kpi-aba {{ 'on' if f.acao == k }}"><div class="val">{{ cont[k] }}</div><div class="rot">{{ rot }}</div><div class="sub">últimos {{ f.dias }} dia(s)</div></a>{% endfor %}
+</div>
+<div class="cartao bloco" style="margin-top:14px">
+  <form method="get" class="ferramentas" style="margin-bottom:10px">
+    <select name="dias">{% for d in [1, 7, 30, 90, 365] %}<option value="{{ d }}" {{ 'selected' if f.dias == d }}>Últimos {{ d }} dia{{ 's' if d > 1 }}</option>{% endfor %}</select>
+    <select name="tipo"><option value="">Acessos e alterações</option><option value="acesso" {{ 'selected' if f.tipo == 'acesso' }}>Só acessos</option><option value="alteracao" {{ 'selected' if f.tipo == 'alteracao' }}>Só alterações</option></select>
+    <select name="usuario" data-busca="Usuário"><option value="">Todos os usuários</option>{% for uid, nome in quem %}<option value="{{ uid }}" {{ 'selected' if f.usuario == uid|string }}>{{ nome }}</option>{% endfor %}</select>
+    <input type="hidden" name="acao" value="{{ f.acao }}">
+    <input name="q" value="{{ f.q }}" placeholder="Onde, usuário, IP ou conteúdo (ex.: 46373)"><button class="botao pequeno">Filtrar</button>
+    {% if f.tipo or f.acao or f.usuario or f.q %}<a href="?dias={{ f.dias }}" class="botao pequeno suave">Limpar</a>{% endif %}</form>
+  <div class="mini" style="margin-bottom:8px">{{ total }} registro{{ 's' if total != 1 }}{% if total > 500 %} · mostrando os 500 mais recentes, use os filtros para achar o resto{% endif %}</div>
+  <div class="rolagem"><table class="tab"><thead><tr><th>Data e hora</th><th>Usuário</th><th>Ação</th><th>Onde</th><th>Resultado</th><th>IP</th></tr></thead><tbody>
+  {% for a in lista %}<tr>
+    <td class="num" style="white-space:nowrap">{{ a.em|fmt }}</td>
+    <td>{% if a.usuario_nome %}<b>{{ a.usuario_nome.split(' - ')[0] }}</b>{% else %}<span class="mini">sem sessão</span>{% endif %}{% if a.usuario_email %}<div class="mini">{{ a.usuario_email }}</div>{% endif %}</td>
+    <td><span class="etiqueta {{ 'ok' if a.acao == 'login' else 'erro' if a.acao == 'login falhou' else 'alerta' if (a.resultado or 0) >= 400 else '' }}">{{ a.acao }}</span><div class="mini">{{ 'acesso' if a.tipo == 'acesso' else 'alteração' }}</div></td>
+    <td>{% set m = a.caminho|default('', true) %}{% set n = m.split('/')[2] if m.startswith('/chamados/') and m.split('/')|length > 2 else '' %}
+      {% if n and n.isdigit() %}<a href="/chamados/{{ n }}">{{ a.descricao }}</a>{% else %}{{ a.descricao }}{% endif %}
+      {% if a.campos %}<details class="mini" style="margin-top:4px"><summary>campos enviados</summary><div style="margin-top:4px">{% for k, v in a.campos.items() %}<div><b>{{ k }}</b>: {{ v|join(', ') if v is not string else (v or '—') }}</div>{% endfor %}</div></details>{% endif %}</td>
+    <td class="num">{{ a.resultado or '' }}</td>
+    <td class="mini" style="white-space:nowrap">{{ a.ip }}</td></tr>
+  {% else %}<tr><td colspan="6" class="vazio">Nenhum registro no período. A auditoria de acessos e alterações começou em 14/10/2026.</td></tr>{% endfor %}
+  </tbody></table></div>
+</div>
+{% endblock %}

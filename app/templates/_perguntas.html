@@ -1,0 +1,23 @@
+{# Campos de um formulário (portal e verificação de ambiente). mostrar_se: o campo só aparece quando a pergunta indicada tem aquela resposta. #}
+{% macro campos(perguntas, valores=none) -%}
+{% for q in perguntas %}{% set nome = 'q' ~ q.id %}{% set val = valores.getlist(nome) if valores else q.lista_padrao %}
+<div class="campo{{ ' campo-cond' if q.condicoes }}"{% if q.condicoes %} data-cond='{{ q.condicoes|tojson }}' hidden{% endif %}>
+  <label>{{ q.rotulo }}{% if q.obrigatoria %} <span class="txt-erro">*</span>{% endif %}</label>
+  {% if q.ajuda %}<span class="mini ajuda-perg">{{ q.ajuda }}</span>{% endif %}
+  {% if q.tipo == 'unica' %}<div class="opcoes-form">{% for o in q.lista_opcoes %}<label class="opcao{{ ' opcao-ruim' if not loop.first }}"><input type="radio" name="{{ nome }}" value="{{ o }}" {{ 'checked' if o in val }} {{ 'required' if q.obrigatoria }}>{{ o }}</label>{% endfor %}</div>
+  {% elif q.tipo == 'multipla' %}<div class="opcoes-form">{% for o in q.lista_opcoes %}<label class="opcao"><input type="checkbox" name="{{ nome }}" value="{{ o }}" {{ 'checked' if o in val }}>{{ o }}</label>{% endfor %}</div>
+  {% elif q.tipo == 'lista' %}<select name="{{ nome }}" {{ 'required' if q.obrigatoria }}><option value="">Escolha…</option>{% for o in q.lista_opcoes %}<option {{ 'selected' if o in val }}>{{ o }}</option>{% endfor %}</select>
+  {% elif q.tipo == 'textarea' %}<textarea name="{{ nome }}" rows="3" {{ 'required' if q.obrigatoria }}>{{ val[0] if val else '' }}</textarea>
+  {% elif q.tipo == 'arquivo' %}<input type="file" name="{{ nome }}" multiple {{ 'required' if q.obrigatoria }} accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.log,.mp4,.mp3"><span class="mini">Prints ou arquivos de evidência (até 25 MB cada). Dá para escolher vários de uma vez.</span>
+  {% else %}<input name="{{ nome }}" type="{{ {'data':'date','email':'email','numero':'number'}.get(q.tipo, 'text') }}" value="{{ val[0] if val else '' }}" {{ 'required' if q.obrigatoria }}>{% endif %}
+</div>
+{% endfor %}
+{%- endmacro %}
+{% macro script_condicoes() -%}
+<script>(function(){
+  function valor(form, id){var els=form.querySelectorAll('[name="q'+id+'"]'),v=[];els.forEach(function(e){if((e.type==='radio'||e.type==='checkbox')?e.checked:e.value)v.push(e.value)});return v}
+  function aplicar(form){form.querySelectorAll('[data-cond]').forEach(function(c){var conds=JSON.parse(c.dataset.cond),ok=conds.some(function(x){return valor(form,x[0]).indexOf(x[1])>=0});
+    c.hidden=!ok;c.querySelectorAll('input,textarea,select').forEach(function(e){e.disabled=!ok})})}
+  document.querySelectorAll('form[data-condicoes]').forEach(function(f){aplicar(f);f.addEventListener('change',function(){aplicar(f)})});
+})();</script>
+{%- endmacro %}

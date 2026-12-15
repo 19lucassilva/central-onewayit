@@ -1,0 +1,189 @@
+{% extends "base.html" %}{% set pagina='adm-whatsapp-uso' %}
+{% block titulo %}Uso do WhatsApp{% endblock %}
+{% block cabeca %}<div class="rotulo">Notificações</div><h2>Uso do WhatsApp</h2><div class="sub-cab"><span class="ponto"></span>Volume de mensagens, horários de pico, avisos da T.R.I.A. e projeção para a API Oficial · {{ d.de_br }} a {{ d.ate_br }}</div>{% endblock %}
+{% block acoes %}{% from "_icones.html" import ic %}<a href="/admin?aba=whatsapp" class="botao">{{ ic('whatsapp') }}Configuração do WhatsApp</a>{% endblock %}
+{% block conteudo %}{% from "_icones.html" import ic %}
+<style>
+  .wu-filtro { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 14px; }
+  .wu-filtro form { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .wu-filtro input[type=date] { width: auto; padding: 5px 8px; font-size: 12.5px; }
+  .wu-filtro .personal { display: none; gap: 6px; align-items: center; }
+  .wu-filtro .personal.on { display: inline-flex; }
+  .wu-grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 14px; margin-top: 14px; }
+  .wu-corpo { padding: 16px 18px; }
+  .wu-tres { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px; }
+  .wu-tres small, .wu-rot { font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--tinta-fraca); font-weight: 600; display: block; }
+  .wu-tres b { font-size: 19px; font-family: var(--fonte-titulo); display: block; margin-top: 3px; }
+  .wu-barra-l { display: grid; grid-template-columns: 150px 1fr 44px 52px; gap: 10px; align-items: center; font-size: 12.5px; padding: 4px 0; }
+  .wu-barra-l .trilho { height: 6px; border-radius: 6px; background: var(--superficie-2); overflow: hidden; }
+  .wu-barra-l .trilho i { display: block; height: 100%; background: var(--serie-1); border-radius: 6px; }
+  .wu-barra-l .n { text-align: right; color: var(--tinta-fraca); font-variant-numeric: tabular-nums; }
+  .wu-barra-l .p { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .wu-leg { display: flex; gap: 12px; font-size: 12px; color: var(--tinta-2); }
+  .wu-leg i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+  .wu-graf { width: 100%; height: 190px; display: block; }
+  .wu-graf text { fill: var(--tinta-fraca); font-size: 10px; }
+  .wu-mapa { display: grid; grid-template-columns: 34px repeat(24, 1fr); gap: 3px; font-size: 10.5px; color: var(--tinta-fraca); }
+  .wu-mapa div { height: 22px; border-radius: 3px; }
+  .wu-mapa .h { height: auto; text-align: left; }
+  .wu-mapa .d { height: auto; align-self: center; }
+  .wu-proj { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 12px 0; }
+  .wu-proj .bloco { border: 1px solid var(--linha); border-radius: var(--raio-sm); padding: 12px 14px; }
+  .wu-proj .bloco b { font-size: 22px; font-family: var(--fonte-titulo); display: block; }
+  .wu-custo { display: grid; grid-template-columns: 220px 1fr; gap: 10px 18px; align-items: center; border-top: 1px solid var(--linha); padding-top: 14px; }
+  .wu-custo input { max-width: 160px; }
+  .wu-custo .v { font-size: 22px; font-family: var(--fonte-titulo); font-weight: 700; }
+  .wu-total { margin-top: 14px; border-top: 1px dashed var(--linha); padding-top: 12px; }
+  .wu-total .v { font-size: 28px; font-family: var(--fonte-titulo); font-weight: 700; color: var(--serie-1); }
+  .wu-dest td { padding: 7px 10px; font-size: 13px; }
+  @media (max-width: 760px) { .wu-tres, .wu-proj { grid-template-columns: 1fr; } .wu-custo { grid-template-columns: 1fr; } .wu-barra-l { grid-template-columns: 110px 1fr 36px 44px; } }
+</style>
+
+<div class="wu-filtro">
+  <div class="abas">
+    {% for n in [7, 30, 90] %}<a href="?dias={{ n }}" class="{{ 'on' if escolha == n|string }}">{{ n }} dias</a>{% endfor %}
+    <a href="#" id="wuPers" class="{{ 'on' if escolha == 'personalizado' }}">Personalizado</a>
+  </div>
+  <form method="get" class="personal{{ ' on' if escolha == 'personalizado' }}" id="wuForm">
+    <label class="mini">de</label><input type="date" name="de" value="{{ d.de }}" required>
+    <label class="mini">até</label><input type="date" name="ate" value="{{ d.ate }}" required>
+    <button class="botao pequeno acao">Aplicar</button>
+  </form>
+  <a href="/admin/whatsapp/uso.csv?{{ 'de=' ~ d.de ~ '&ate=' ~ d.ate if escolha == 'personalizado' else 'dias=' ~ escolha }}" class="botao pequeno">{{ ic('documento') }}Baixar CSV</a>
+  <span class="mini">WhatsApp {{ 'conectado' if estado == 'open' else 'desconectado (' ~ estado ~ ')' }}</span>
+</div>
+
+{% if d.erro %}<div class="aviso alerta" style="margin-bottom:14px">{{ d.erro }}</div>{% endif %}
+
+<div class="kpis">
+  <div class="kpi"><div class="icone t-azul">{{ ic('canal') }}</div><div class="val">{{ '{:,}'.format(d.recebidas).replace(',', '.') }}</div><div class="rot">Mensagens recebidas</div></div>
+  <div class="kpi"><div class="icone t-laranja">{{ ic('whatsapp') }}</div><div class="val">{{ '{:,}'.format(d.enviadas).replace(',', '.') }}</div><div class="rot">Enviadas</div><div class="sub mini">{{ '{:,}'.format(d.avisos.enviados).replace(',', '.') }} avisos da T.R.I.A. na fila da Central</div></div>
+  <div class="kpi"><div class="icone t-azul">{{ ic('equipe') }}</div><div class="val">{{ d.conversas }}</div><div class="rot">Conversas</div><div class="sub mini">{{ d.grupos }} grupo{{ 's' if d.grupos != 1 }} · {{ d.contatos }} contato{{ 's' if d.contatos != 1 }}</div></div>
+  <div class="kpi"><div class="icone t-laranja">{{ ic('relogio') }}</div><div class="val">{{ ('%.1f'|format(d.por_dia_media)).replace('.', ',') }}</div><div class="rot">Mensagens por dia, em média</div><div class="sub mini">{{ d.ndias }} dia{{ 's' if d.ndias != 1 }} no período</div></div>
+</div>
+
+<div class="wu-grade">
+  <div class="cartao"><div class="cartao-topo"><h3>Horário de pico</h3></div><div class="wu-corpo">
+    <div class="wu-tres">
+      <div><small>Hora mais movimentada</small><b>{{ '%02dh às %02dh'|format(d.hora_pico, d.hora_pico + 1) if d.hora_pico is not none else '—' }}</b></div>
+      <div><small>Dia da semana</small><b>{{ d.dia_pico or '—' }}</b></div>
+      <div><small>Período</small><b>{{ d.periodo_pico.nome if d.periodo_pico else '—' }}</b>{% if d.periodo_pico %}<span class="mini">{{ d.periodo_pico.pct }}% das mensagens</span>{% endif %}</div>
+    </div>
+    {% for p in d.periodos %}<div class="wu-barra-l"><span>{{ p.nome }} <span class="mini">{{ p.faixa }}</span></span><span class="trilho"><i style="width:{{ p.pct }}%"></i></span><span class="p">{{ p.pct }}%</span><span class="n">{{ p.n }}</span></div>{% endfor %}
+  </div></div>
+  <div class="cartao"><div class="cartao-topo"><h3>Mensagens por hora do dia</h3><div class="wu-leg"><span><i style="background:var(--serie-1)"></i>Recebidas</span><span><i style="background:var(--serie-2)"></i>Enviadas</span></div></div>
+    <div class="wu-corpo"><svg class="wu-graf" id="grafHora" role="img" aria-label="Mensagens por hora do dia"></svg></div></div>
+</div>
+
+<div class="cartao" style="margin-top:14px"><div class="cartao-topo"><h3>Mapa de calor: dia da semana × hora</h3><span class="nota">quanto mais escuro, mais mensagens (recebidas + enviadas)</span></div>
+  <div class="wu-corpo"><div class="wu-mapa" id="mapa"></div></div></div>
+
+<div class="wu-grade">
+  <div class="cartao"><div class="cartao-topo"><h3>Mensagens por dia</h3><div class="wu-leg"><span><i style="background:var(--serie-1)"></i>Recebidas</span><span><i style="background:var(--serie-2)"></i>Enviadas</span></div></div>
+    <div class="wu-corpo"><svg class="wu-graf" id="grafDia" role="img" aria-label="Mensagens por dia"></svg></div></div>
+  <div class="cartao"><div class="cartao-topo"><h3>Avisos da T.R.I.A.</h3><span class="nota">{{ d.avisos.total }} gerado{{ 's' if d.avisos.total != 1 }} no período</span></div><div class="wu-corpo">
+    <div class="wu-tres">
+      <div><small>Tempo na fila até o envio</small><b>{% if d.avisos.mediana_s is none %}—{% elif d.avisos.mediana_s < 60 %}{{ d.avisos.mediana_s }} s{% else %}{{ (d.avisos.mediana_s / 60)|round|int }} min{% endif %}</b><span class="mini">mediana · {{ d.avisos.enviados }} enviados</span></div>
+      <div><small>Com falha de envio</small><b class="{{ 'txt-erro' if d.avisos.falhas }}">{{ d.avisos.falhas }}</b></div>
+      <div><small>Aguardando na fila</small><b class="{{ 'txt-alerta' if d.avisos.fila }}">{{ d.avisos.fila }}</b><span class="mini">fora do expediente ou WhatsApp desconectado</span></div>
+    </div>
+    {% set maior = (d.avisos.tipos[0][1] if d.avisos.tipos else 1) %}
+    {% for t, n in d.avisos.tipos %}<div class="wu-barra-l"><span>{{ t }}</span><span class="trilho"><i style="width:{{ (100 * n / maior)|round|int }}%;background:var(--serie-2)"></i></span><span class="p">{{ (100 * n / d.avisos.total)|round|int }}%</span><span class="n">{{ n }}</span></div>{% else %}<p class="mini">Nenhum aviso no período.</p>{% endfor %}
+    <p class="mini" style="margin-top:10px">Mídias: {% for k, v in d.midia|dictsort(by='value', reverse=true) %}{{ v }} {{ k }}{{ ' · ' if not loop.last }}{% else %}nenhuma mensagem{% endfor %}</p>
+  </div></div>
+</div>
+
+<div class="cartao" style="margin-top:14px"><div class="cartao-topo"><h3>Conversas com mais mensagens</h3></div>
+  <div class="rolagem"><table class="tab wu-dest"><thead><tr><th>Grupo ou contato</th><th>Tipo</th><th style="text-align:right">Mensagens</th><th style="text-align:right">% do total</th></tr></thead><tbody>
+  {% for x in d.destinos %}<tr><td><b>{{ x.nome }}</b></td><td>{{ 'Grupo' if x.grupo else 'Contato' }}</td><td style="text-align:right">{{ x.n }}</td><td style="text-align:right">{{ (100 * x.n / d.total)|round|int }}%</td></tr>
+  {% else %}<tr><td colspan="4" class="vazio">Nenhuma mensagem no período.</td></tr>{% endfor %}
+  </tbody></table></div></div>
+
+<div class="cartao" style="margin-top:14px"><div class="cartao-topo"><h3>Projeção para a API Oficial do WhatsApp</h3></div><div class="wu-corpo">
+  <p class="mini">Na API Oficial (Meta), toda mensagem que a Central envia <b>fora da janela de 24 horas</b> desde a última mensagem recebida daquela conversa precisa de um <b>modelo aprovado</b> e é cobrada por mensagem, conforme a categoria (avisos e lembretes costumam ser "utilidade"). Respostas <b>dentro da janela</b> não usam modelo, mas entram na estimativa como mensagem enviada. Os avisos da T.R.I.A. vão para grupos, que quase nunca escrevem para o número, então praticamente todos caem fora da janela. Confira a tabela vigente da Meta e do provedor, o suporte a grupos na API Oficial, e ajuste os valores abaixo.</p>
+  <div class="wu-proj">
+    <div class="bloco"><span class="wu-rot">Fora da janela (exigem modelo)</span><b>{{ d.projecao.fora }}</b><span class="mini">≈ {{ d.projecao.fora_mes }} por mês</span></div>
+    <div class="bloco"><span class="wu-rot">Dentro da janela (atendimento)</span><b>{{ d.projecao.dentro }}</b><span class="mini">≈ {{ d.projecao.dentro_mes }} por mês</span></div>
+    <div class="bloco"><span class="wu-rot">Janelas abertas por contatos</span><b>{{ d.projecao.abertas }}</b><span class="mini">vezes em que a pessoa escreveu primeiro</span></div>
+  </div>
+  <div class="wu-custo">
+    <div class="campo"><label for="pModelo">Preço por mensagem de modelo (R$)</label><input id="pModelo" type="number" step="0.01" min="0" value="0.16"></div>
+    <div><span class="wu-rot">Modelos por mês</span><div class="v" id="vModelo"></div><span class="mini">{{ d.projecao.fora_mes }} mensagens fora da janela × preço do modelo</span></div>
+    <div class="campo"><label for="pEnvio">Preço por mensagem enviada (R$)</label><input id="pEnvio" type="number" step="0.01" min="0" value="0.04"></div>
+    <div><span class="wu-rot">Mensagens enviadas por mês</span><div class="v" id="vEnvio"></div><span class="mini">{{ d.projecao.dentro_mes }} mensagens dentro da janela × preço por mensagem</span></div>
+  </div>
+  <div class="wu-total"><span class="wu-rot">Custo total estimado por mês</span><div class="v" id="vTotal"></div><span class="mini">modelos + mensagens enviadas · {{ d.projecao.env_mes }} mensagens por mês, pela média do período</span></div>
+</div></div>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  var D = {{ d|tojson }};
+  var NS = "http://www.w3.org/2000/svg";
+  function el(nome, at, pai) { var e = document.createElementNS(NS, nome); for (var k in at) e.setAttribute(k, at[k]); if (pai) pai.appendChild(e); return e; }
+  function fmt(n) { return n.toLocaleString("pt-BR"); }
+
+  // barras empilhadas (recebidas embaixo, enviadas em cima)
+  function barras(svg, itens, rotulo, cadaRot) {
+    var W = svg.clientWidth || 500, H = 190, b = 20, t = 8, n = itens.length;
+    svg.setAttribute("viewBox", "0 0 " + W + " " + H);
+    var max = Math.max(1, Math.max.apply(null, itens.map(function (x) { return x[0] + x[1]; })));
+    var passo = W / n, larg = Math.max(2, passo * 0.72);
+    itens.forEach(function (x, i) {
+      var hr = (H - b - t) * x[0] / max, he = (H - b - t) * x[1] / max, xx = i * passo + (passo - larg) / 2;
+      var g = el("g", {}, svg);
+      el("title", {}, g).textContent = rotulo(i) + ": " + fmt(x[0]) + " recebidas · " + fmt(x[1]) + " enviadas";
+      if (x[0]) el("rect", {x: xx, y: H - b - hr, width: larg, height: hr, rx: 2, fill: "var(--serie-1)"}, g);
+      if (x[1]) el("rect", {x: xx, y: H - b - hr - he - (x[0] ? 1 : 0), width: larg, height: he, rx: 2, fill: "var(--serie-2)"}, g);
+      el("rect", {x: i * passo, y: 0, width: passo, height: H, fill: "transparent"}, g);
+      if (i % cadaRot === 0) el("text", {x: i * passo + passo / 2, y: H - 5, "text-anchor": "middle"}, svg).textContent = rotulo(i, true);
+    });
+    el("line", {x1: 0, x2: W, y1: H - b + .5, y2: H - b + .5, stroke: "var(--linha-forte)"}, svg);
+  }
+  function desenhar() {
+    ["grafHora", "grafDia"].forEach(function (id) { var s = document.getElementById(id); while (s.firstChild) s.removeChild(s.firstChild); });
+    barras(document.getElementById("grafHora"), D.por_hora, function (i, curto) { return curto ? String(i).padStart(2, "0") : String(i).padStart(2, "0") + "h"; }, 3);
+    var dias = D.por_dia;
+    barras(document.getElementById("grafDia"), dias.map(function (x) { return [x[1], x[2]]; }),
+      function (i) { var p = dias[i][0].split("-"); return p[2] + "/" + p[1]; }, Math.max(1, Math.ceil(dias.length / 8)));
+  }
+  desenhar();
+  var tmr; window.addEventListener("resize", function () { clearTimeout(tmr); tmr = setTimeout(desenhar, 150); });
+
+  // mapa de calor
+  var mapa = document.getElementById("mapa"), DS = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
+  var mx = Math.max(1, Math.max.apply(null, D.mapa.map(function (l) { return Math.max.apply(null, l); })));
+  var h = "<span></span>";
+  for (var i = 0; i < 24; i++) h += '<div class="h">' + (i % 3 === 0 ? String(i).padStart(2, "0") : "") + "</div>";
+  D.mapa.forEach(function (linha, d) {
+    h += '<div class="d">' + DS[d] + "</div>";
+    linha.forEach(function (v, hr) {
+      var pct = v ? Math.round(12 + 88 * v / mx) : 0;
+      h += '<div title="' + DS[d] + " " + String(hr).padStart(2, "0") + "h: " + fmt(v) + ' mensagens" style="background:' +
+           (v ? "color-mix(in srgb, var(--serie-1) " + pct + "%, transparent)" : "var(--superficie-2)") + '"></div>';
+    });
+  });
+  mapa.innerHTML = h;
+
+  // projeção de custo (preços guardados neste navegador)
+  var pm = document.getElementById("pModelo"), pe = document.getElementById("pEnvio");
+  pm.value = localStorage.getItem("wuPrecoModelo") || pm.value; pe.value = localStorage.getItem("wuPrecoEnvio") || pe.value;
+  function brl(v) { return v.toLocaleString("pt-BR", {style: "currency", currency: "BRL"}); }
+  function calc() {
+    var a = D.projecao.fora_mes * (parseFloat(pm.value) || 0), b = D.projecao.dentro_mes * (parseFloat(pe.value) || 0);
+    document.getElementById("vModelo").textContent = brl(a);
+    document.getElementById("vEnvio").textContent = brl(b);
+    document.getElementById("vTotal").textContent = brl(a + b);
+    localStorage.setItem("wuPrecoModelo", pm.value); localStorage.setItem("wuPrecoEnvio", pe.value);
+  }
+  pm.addEventListener("input", calc); pe.addEventListener("input", calc); calc();
+
+  // período personalizado
+  document.getElementById("wuPers").addEventListener("click", function (e) {
+    e.preventDefault(); document.getElementById("wuForm").classList.add("on");
+    document.querySelectorAll(".wu-filtro .abas a").forEach(function (a) { a.classList.remove("on"); }); this.classList.add("on");
+    document.querySelector("#wuForm input[name=de]").focus();
+  });
+})();
+</script>
+{% endblock %}

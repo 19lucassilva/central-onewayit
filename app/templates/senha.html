@@ -1,0 +1,33 @@
+{% from "_icones.html" import botao_tema, marca %}<!doctype html>
+<html lang="pt-BR" data-theme="claro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0e1a24">
+<meta name="robots" content="noindex, nofollow">
+<title>Definir senha · {{ APP_NOME }} · OneWay IT</title>
+{% include "_cabeca.html" %}
+</head>
+<body class="tela-acesso">
+{{ botao_tema('botao inicio-tema') }}
+<div class="inicio-unico">
+  <form class="inicio-caixa" method="post">
+    {{ marca() }}
+    <span class="inicio-sobrenome">{{ APP_NOME }}</span>
+    <h1>{{ 'Defina sua senha' if sugestao else 'Crie sua nova senha' if temporaria else 'Definir senha' }}</h1>
+    <p class="inicio-subtitulo">{{ usuario.nome_pessoa if usuario }}{% if usuario %} · {{ usuario.email }}{% endif %}</p>
+    {% if sugestao and not erro %}<div class="aviso ok">Primeiro acesso: recomendamos trocar a senha que você recebeu por uma só sua.</div>
+    {% elif temporaria and not erro %}<div class="aviso ok">Você entrou com uma senha temporária. Defina agora a senha que vai usar daqui em diante.</div>{% endif %}
+    {% if erro %}<div class="aviso erro">{{ erro }}</div>{% endif %}
+    <div class="campo"><label for="senha">Nova senha (mínimo 8 caracteres)</label>
+      <input id="senha" name="senha" type="password" minlength="8" autocomplete="new-password" required autofocus></div>
+    {% if temporaria %}<div class="campo"><label for="senha_conf">Confirme a nova senha</label>
+      <input id="senha_conf" name="senha_conf" type="password" minlength="8" autocomplete="new-password" required></div>{% endif %}
+    <button class="botao acao" type="submit">Salvar e entrar</button>
+    {% if sugestao %}<a class="elo" href="/">agora não</a>{% elif temporaria %}<a class="elo" href="/sair">sair</a>{% endif %}
+    <div class="inicio-nota">Plataforma oficial · OneWay IT</div>
+  </form>
+</div>
+<script src="/static/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,65 @@
+{% from "_icones.html" import botao_tema, marca %}<!doctype html>
+<html lang="{{ HTML_LANG or 'pt-BR' }}" data-theme="claro" data-estilo="vidro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0e1a24">
+<meta name="robots" content="noindex, nofollow">
+<title>{{ t('Acesso') }} · {{ APP_NOME }} · OneWay IT</title>
+{% include "_cabeca.html" %}
+</head>
+<body class="tela-acesso">
+{{ botao_tema('botao inicio-tema') }}
+<div class="inicio-duplo">
+
+  <section class="inicio-apresentacao">
+    {{ marca() }}
+    <span class="inicio-sobrenome">OneWay IT {{ APP_NOME }}</span>
+    <h1 class="inicio-chamada">{{ t('Cada chamado,') }} <em>{{ t('do pedido à solução.') }}</em></h1>
+    <p class="inicio-subchamada">{{ t('Abra, acompanhe e converse com a equipe da OneWay IT num só lugar, com prazo de atendimento à vista.') }}</p>
+    <div class="inicio-pilares">
+      <div class="inicio-pilar"><div class="titulo">{{ t('Qualquer canal') }}</div><div class="detalhe">{{ t('Portal ou e-mail para o suporte@: tudo vira o mesmo chamado.') }}</div></div>
+      <div class="inicio-pilar"><div class="titulo">{{ t('Prazo à vista') }}</div><div class="detalhe">{{ t('SLA de resposta e solução em cada chamado.') }}</div></div>
+      <div class="inicio-pilar"><div class="titulo">{{ t('Histórico completo') }}</div><div class="detalhe">{{ t('Mensagens, anexos e áudios na linha do tempo.') }}</div></div>
+    </div>
+  </section>
+
+  <div class="inicio-caixa">
+    <form method="post" action="/entrar" id="formEntrar">
+      <h1>{{ t('Acesse a Central') }}</h1>
+      <p class="inicio-subtitulo">{{ t('Entre com o e-mail cadastrado pela sua empresa.') }}</p>
+      {% if erro %}<div class="aviso erro">{{ t(erro) }}</div>{% endif %}
+      {% if aviso %}<div class="aviso ok">{{ aviso }}</div>{% endif %}
+      <div class="campo"><label for="email">{{ t('Usuário ou e-mail') }}</label>
+        <input id="email" name="email" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="owcl, nome.sobrenome ou e-mail" required autofocus></div>
+      <div class="campo"><label for="senha">{{ t('Senha') }}</label>
+        <input id="senha" name="senha" type="password" autocomplete="current-password" placeholder="••••••••" required></div>
+      <button class="botao acao" type="submit">{{ t('Entrar') }}</button>
+      <button class="elo" type="button" onclick="trocar(true)">{{ t('esqueci minha senha') }}</button>
+    </form>
+
+    <form method="post" action="/esqueci" id="formEsqueci" hidden>
+      <h1>{{ t('Redefinir senha') }}</h1>
+      <p class="inicio-subtitulo">{{ t('Informe seu usuário ou e-mail. Enviaremos uma senha temporária, válida por 24 horas.') }}</p>
+      <div class="campo"><label for="email2">{{ t('Usuário ou e-mail') }}</label>
+        <input id="email2" name="email" type="text" autocomplete="username" autocapitalize="none" placeholder="usuário ou e-mail cadastrado" required></div>
+      <button class="botao acao" type="submit">{{ t('Enviar senha temporária') }}</button>
+      <button class="elo" type="button" onclick="trocar(false)">{{ t('voltar para o login') }}</button>
+    </form>
+
+    <div class="inicio-nota">{{ t('Ambiente monitorado · acesso restrito') }}<br>{{ t('Plataforma oficial · OneWay IT') }}</div>
+  </div>
+
+</div>
+<script>
+function trocar(esqueci){
+  document.getElementById('formEntrar').hidden = esqueci;
+  document.getElementById('formEsqueci').hidden = !esqueci;
+  var de = document.getElementById(esqueci ? 'email' : 'email2'), para = document.getElementById(esqueci ? 'email2' : 'email');
+  if (de.value) para.value = de.value;
+  para.focus();
+}
+</script>
+<script src="/static/app.js"></script>
+</body>
+</html>

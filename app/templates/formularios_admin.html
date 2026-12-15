@@ -1,0 +1,78 @@
+{% extends "base.html" %}{% set pagina='adm-formularios' %}
+{% block titulo %}Formulários{% endblock %}
+{% block cabeca %}<div class="rotulo">Configuração</div><h2>Formulários</h2><div class="sub-cab"><span class="ponto"></span>Catálogo por cliente, como o Formcreator do GLPI · envios, pré-visualização e histórico</div>{% endblock %}
+{% block acoes %}{% from "_icones.html" import ic %}<a href="/admin/formularios/0" class="botao acao">{{ ic('mais') }}Novo formulário</a>{% endblock %}
+{% block conteudo %}{% from "_icones.html" import ic %}
+<div class="forms-layout">
+  <nav class="forms-clientes cartao" aria-label="Clientes">
+    <div class="topo-tit">Clientes</div>
+    <input type="search" class="topo-filtro" placeholder="Buscar cliente" oninput="filtrarClientesForm(this)">
+    {% for eid, c in menu %}
+    <a href="?empresa_id={{ eid }}" class="forms-cli {{ 'on' if eid == empresa_id }}" data-nome="{{ (c.empresa.nome if c.empresa else 'todos os clientes')|lower }}">
+      <span class="t">{{ c.empresa.nome if c.empresa else 'Todos os clientes' }}</span>
+      <span class="mini">{{ c.forms|length }} form. · {{ c.envios }} envio{{ 's' if c.envios != 1 }}</span>
+    </a>
+    {% endfor %}
+  </nav>
+
+  <div class="forms-conteudo">
+  {% if not sel %}<div class="cartao bloco vazio">Escolha um cliente.</div>{% else %}
+    <h3 class="forms-titulo">{{ ic('predio') }}{{ sel.empresa.nome if sel.empresa else 'Todos os clientes' }}</h3>
+    <div class="kpis">
+      <div class="kpi"><div class="icone t-verde">{{ ic('mais') }}</div><div class="val">{{ k.admissional }}</div><div class="rot">Chamados admissionais</div><div class="sub">{{ k.adm_mes }} neste mês · {{ k.adm_30 }} nos últimos 30 dias</div></div>
+      <div class="kpi"><div class="icone t-erro">{{ ic('sair') }}</div><div class="val">{{ k.demissional }}</div><div class="rot">Chamados demissionais</div><div class="sub">{{ k.dem_mes }} neste mês · {{ k.dem_30 }} nos últimos 30 dias</div></div>
+      <div class="kpi"><div class="icone t-azul">{{ ic('documento') }}</div><div class="val">{{ sel.forms|length }}</div><div class="rot">Formulários</div><div class="sub">{{ sel.forms|selectattr('ativo')|list|length }} ativos</div></div>
+      {% if k.outro %}<div class="kpi"><div class="icone t-ambar">{{ ic('lista') }}</div><div class="val">{{ k.outro }}</div><div class="rot">Outros formulários</div></div>{% endif %}
+    </div>
+
+    <div class="cartao bloco">
+      <h3>Envios por mês · últimos 12 meses</h3>
+      <div class="barras-mes">
+        {% for rot, v in por_mes %}{% set t = v.admissional + v.demissional + v.outro %}
+        <div class="bm" title="{{ rot }}: {{ v.admissional }} admissionais, {{ v.demissional }} demissionais">
+          <div class="bm-pilha"><span class="bm-n">{{ t or '' }}</span>
+            <i class="bm-dem" style="height:{{ (v.demissional / maximo * 100)|round(1) }}%"></i><i class="bm-adm" style="height:{{ (v.admissional / maximo * 100)|round(1) }}%"></i><i class="bm-out" style="height:{{ (v.outro / maximo * 100)|round(1) }}%"></i></div>
+          <span class="bm-rot">{{ rot }}</span></div>
+        {% endfor %}
+      </div>
+      <div class="mini"><i class="leg bm-adm"></i> admissional · <i class="leg bm-dem"></i> demissional · inclui o histórico do Formcreator do GLPI</div>
+    </div>
+
+    <div class="cartao">
+      <div class="rolagem"><table class="tab"><thead><tr><th>Formulário</th><th>Finalidade</th><th class="num">Perguntas</th><th class="num">Envios</th><th>Último envio</th><th></th></tr></thead><tbody>
+      {% for f in sel.forms %}<tr style="{{ 'opacity:.55' if not f.ativo }}">
+        <td><b>{{ f.nome }}</b>{% if not f.ativo %} <span class="etiqueta">inativo</span>{% endif %}<div class="mini">{{ f.categoria.caminho if f.categoria else 'sem categoria' }}</div></td>
+        <td><span class="etiqueta {{ 'ok' if f.finalidade == 'admissional' else 'erro' if f.finalidade == 'demissional' else '' }}">{{ f.finalidade }}</span></td>
+        <td class="num">{{ f.perguntas|length }}</td><td class="num">{{ total_envios.get(f.id, 0) }}</td>
+        <td class="mini">{{ ultimo[f.id]|fmt if ultimo.get(f.id) else '—' }}</td>
+        <td style="white-space:nowrap"><button type="button" class="botao pequeno" onclick="abrirPrevia({{ f.id }}, this.dataset.nome)" data-nome="{{ f.nome }}">{{ ic('olho') }}Pré-visualizar</button><a href="/admin/formularios/{{ f.id }}" class="botao pequeno suave">Editar</a><a href="/admin/formularios/{{ f.id }}#historico" class="botao pequeno suave">Histórico</a></td></tr>
+      {% endfor %}</tbody></table></div>
+    </div>
+
+    <div class="duas-iguais">
+      <div class="cartao bloco">
+        <h3>Últimos envios</h3>
+        <div class="rolagem" style="max-height:420px"><table class="tab"><thead><tr><th>Data</th><th>Formulário</th><th>Quem pediu</th><th>Chamado</th></tr></thead><tbody>
+        {% for e in envios %}<tr><td class="num" style="white-space:nowrap">{{ e.em|fmt }}</td><td class="mini">{{ e.formulario.nome }}</td><td class="mini">{{ e.usuario_nome or '—' }}</td>
+          <td>{% if e.chamado_num and e.chamado_num in na_central %}<a href="/chamados/{{ e.chamado_num }}">#{{ e.chamado_num }}</a>{% elif e.chamado_num %}<span class="mini" title="Chamado do GLPI fora do período importado">#{{ e.chamado_num }} · GLPI</span>{% else %}—{% endif %}</td></tr>
+        {% else %}<tr><td colspan="4" class="vazio">Nenhum envio ainda.</td></tr>{% endfor %}</tbody></table></div>
+      </div>
+      <div class="cartao bloco">
+        <h3>Histórico de alterações</h3>
+        {% for h in historico %}<div class="hist-item"><b>{{ h.em|fmt }}</b> · {{ h.usuario.nome if h.usuario else '—' }}<div class="mini"><a href="/admin/formularios/{{ h.formulario_id }}#historico">{{ nomes_form.get(h.formulario_id, '') }}</a> · {{ h.resumo }}</div></div>
+        {% else %}<div class="mini">Nenhuma alteração registrada. O histórico começou em 13/10/2026: cada vez que alguém salva um formulário, o que mudou fica aqui e na tela do formulário.</div>{% endfor %}
+      </div>
+    </div>
+  {% endif %}
+  </div>
+</div>
+
+<dialog class="previa-dialog" id="previa">
+  <div class="previa-topo"><b id="previaTit">Pré-visualização</b><span class="mini">é assim que o cliente vê · nada é enviado</span><button type="button" class="fantasma" onclick="this.closest('dialog').close()" aria-label="Fechar">✕</button></div>
+  <iframe id="previaQuadro" title="Pré-visualização do formulário"></iframe>
+</dialog>
+<script>
+function filtrarClientesForm(inp){const t=inp.value.trim().toLowerCase();document.querySelectorAll('.forms-cli').forEach(a=>{a.hidden=!!t&&!a.dataset.nome.includes(t)})}
+function abrirPrevia(id,nome){const d=document.getElementById('previa');document.getElementById('previaTit').textContent=nome;document.getElementById('previaQuadro').src='/admin/formularios/'+id+'/previa';d.showModal()}
+</script>
+{% endblock %}

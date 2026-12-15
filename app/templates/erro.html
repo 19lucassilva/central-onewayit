@@ -1,0 +1,21 @@
+{% from "_icones.html" import marca %}<!doctype html>
+<html lang="pt-BR" data-theme="claro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0e1a24">
+<title>{{ codigo }} · {{ APP_NOME }} · OneWay IT</title>
+{% include "_cabeca.html" %}
+</head>
+<body class="tela-acesso">
+<div class="inicio-unico">
+  <div class="inicio-caixa">
+    {{ marca() }}
+    <span class="inicio-sobrenome">Erro {{ codigo }}</span>
+    <h1>{{ 'Página não encontrada' if codigo==404 else ('Acesso negado' if codigo==403 else 'Algo deu errado') }}</h1>
+    <p class="inicio-subtitulo">{{ detalhe }}</p>
+    <a href="/" class="botao acao">Voltar ao início</a>
+  </div>
+</div>
+</body>
+</html>

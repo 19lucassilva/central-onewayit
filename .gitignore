@@ -1,0 +1,16 @@
+# segredos e configuração local (ficam só no servidor)
+.env
+.env.*
+*.antes-*
+sincronizar-glpi.sh
+# dados, anexos, backups e logs
+data/
+backups/
+*.dump
+*.sql
+*.sql.gz
+*.log
+# Python
+__pycache__/
+*.pyc
+!.env.exemplo

@@ -1,0 +1,19 @@
+{% extends "base.html" %}{% set pagina='chamados' %}
+{% block titulo %}Lixeira{% endblock %}
+{% block cabeca %}<div class="rotulo">Assistência · Chamados</div><h2>Lixeira</h2><div class="sub-cab"><span class="ponto"></span>Chamados excluídos ficam {{ dias }} dias aqui e podem ser restaurados; depois são apagados de vez</div>{% endblock %}
+{% block acoes %}{% from "_icones.html" import ic %}<a href="/chamados" class="botao suave">← Chamados</a>{% endblock %}
+{% block conteudo %}{% from "_icones.html" import ic %}
+{% if ok.startswith('restaurados-') %}<div class="aviso ok">{{ ok[12:] }} chamado(s) restaurado(s): voltaram para as listas, painéis e relatórios.</div>
+{% elif ok.startswith('apagados-') %}<div class="aviso ok">{{ ok[9:] }} chamado(s) apagado(s) de vez.</div>{% endif %}
+<form method="post" class="cartao" id="fLixeira">
+  <div class="barra-ferr"><div class="mini">{{ lista|length }} chamado{{ 's' if lista|length != 1 }} na lixeira</div>
+    <div class="ferramentas"><button class="botao pequeno acao" formaction="/lixeira/restaurar">{{ ic('atualizar') }}Restaurar selecionados</button>
+      {% if u.gestor %}<button class="botao pequeno suave perigo" formaction="/lixeira/apagar" onclick="return confirm('Apagar de vez os chamados selecionados? Não dá para desfazer: somem mensagens, tarefas, horas e anexos.')">Apagar de vez</button>{% endif %}</div></div>
+  <div class="rolagem"><table class="tab"><thead><tr><th class="sel-col"><input type="checkbox" onclick="document.querySelectorAll('#fLixeira input[name=ids]').forEach(c=>c.checked=this.checked)" aria-label="Selecionar todos"></th><th>ID</th><th>Assunto</th><th>Empresa</th><th>Status</th><th>Excluído em</th><th>Por</th><th>Apaga em</th></tr></thead><tbody>
+  {% for c in lista %}<tr><td class="sel-col"><input type="checkbox" name="ids" value="{{ c.id }}"></td>
+    <td class="num"><a href="/chamados/{{ c.id }}">{{ c.id }}</a></td><td><a href="/chamados/{{ c.id }}">{{ c.titulo }}</a></td><td>{{ c.empresa.nome if c.empresa }}</td>
+    <td>{% include "_status.html" %}</td><td class="num" style="white-space:nowrap">{{ c.excluido_em|fmt }}</td><td class="mini">{{ quem[c.excluido_por_id].nome if c.excluido_por_id in quem else '—' }}</td>
+    <td><span class="etiqueta {{ 'erro' if resta[c.id] <= 3 else '' }}">{{ resta[c.id] }} dia{{ 's' if resta[c.id] != 1 }}</span></td></tr>
+  {% else %}<tr><td colspan="8" class="vazio">A lixeira está vazia.</td></tr>{% endfor %}</tbody></table></div>
+</form>
+{% endblock %}

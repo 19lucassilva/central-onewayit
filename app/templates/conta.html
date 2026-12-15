@@ -1,0 +1,96 @@
+{% extends "base.html" %}{% set pagina='conta' %}
+{% block titulo %}{{ t('Minhas configurações') }}{% endblock %}
+{% block cabeca %}<h2>{{ t('Minhas configurações') }}</h2><div class="sub-cab"><span class="ponto"></span>{{ u.nome }} · {{ t(u.papel) }}</div>{% endblock %}
+{% block conteudo %}{% from "_icones.html" import ic, avatar %}
+{% if u.interno %}<div class="abas conta-abas">
+  <a href="?aba=principal" class="{{ 'on' if aba=='principal' }}">{{ t('Principal') }}</a>
+  <a href="?aba=personalizacao" class="{{ 'on' if aba=='personalizacao' }}">{{ t('Personalização') }}</a>
+  <a href="?aba=painel" class="{{ 'on' if aba=='painel' }}">{{ t('Painel') }}</a>
+  <a href="?aba=pessoal" class="{{ 'on' if aba=='pessoal' }}">{{ t('Visão pessoal') }}</a>
+</div>{% endif %}
+{% set msgs = {'foto':'Foto atualizada.','foto-removida':'Foto removida; volta a aparecer a inicial do nome.','principal':'Dados salvos.','senha':'Senha alterada. Use a nova senha no próximo acesso.','personalizacao':'Personalização salva. Empresa e perfil padrão valem a partir de agora.','pessoal':'Visão pessoal salva.','painel':'Painel salvo.'} %}
+{% if ok %}<div class="aviso ok">{{ msgs.get(ok, 'Salvo.') }}</div>{% endif %}
+{% if erro=='foto' %}<div class="aviso erro">Não consegui usar esse arquivo. Envie uma imagem JPG, PNG ou WEBP de até 8 MB.</div>{% elif erro=='senha-atual' %}<div class="aviso erro">A senha atual não confere. Nada foi alterado na senha.</div>{% elif erro=='senha-nova' %}<div class="aviso erro">A nova senha precisa ter pelo menos 8 caracteres e ser igual nos dois campos.</div>{% endif %}
+
+{% if aba=='principal' %}
+<div class="duas">
+<form method="post" action="/conta/principal" class="cartao bloco">
+  <h3>{{ t('Dados da conta') }}</h3>
+  <div class="grade2">
+    <div class="campo"><label>{{ t('Nome') }}</label><input value="{{ u.nome }}" disabled></div>
+    <div class="campo"><label>{{ t('Usuário (login)') }}</label><input value="{{ u.login or '—' }}" disabled></div>
+    <div class="campo"><label>{{ t('E-mail') }}</label><input value="{{ u.email }}" disabled></div>
+    <div class="campo"><label>{{ t('Telefone / WhatsApp') }}</label><input name="telefone" value="{{ u.telefone or '' }}"></div>
+    <div class="campo"><label>{{ t('Empresa') }}</label><input value="{{ u.empresa.nome if u.empresa else '—' }}" disabled></div>
+    <div class="campo"><label>{{ t('Perfis') }}</label><input value="{{ u.perfis|map(attribute='nome')|join(', ') or u.perfil_label }}" disabled></div>
+  </div>
+  <span class="mini">{{ t('Nome, e-mail, login e perfis são alterados pela gestão em Administração.') }}</span>
+  <div class="resp-secao">{{ t('Trocar senha') }}</div>
+  <div class="grade2">
+    <div class="campo"><label>{{ t('Senha atual') }}</label><input name="senha_atual" type="password" autocomplete="current-password"></div>
+    <div></div>
+    <div class="campo"><label>{{ t('Nova senha') }}</label><input name="senha_nova" type="password" minlength="8" autocomplete="new-password"></div>
+    <div class="campo"><label>{{ t('Confirme a nova senha') }}</label><input name="senha_conf" type="password" minlength="8" autocomplete="new-password"></div>
+  </div>
+  <div class="ferramentas"><button class="botao acao">{{ t('Salvar') }}</button></div>
+</form>
+<div class="lado">
+<form method="post" action="/conta/foto" enctype="multipart/form-data" class="cartao bloco foto-form">
+  <h3>{{ t('Foto') }}</h3>
+  <div class="foto-linha">
+    <span class="avatar-grande">{{ avatar(u) }}</span>
+    <div class="foto-campos">
+      <input type="file" name="foto" accept="image/jpeg,image/png,image/webp" required onchange="this.form.requestSubmit()">
+      <span class="mini">{{ t('JPG, PNG ou WEBP até 8 MB. A foto é recortada em quadrado e aparece no topo e no rodapé do menu.') }}</span>
+    </div>
+  </div>
+</form>
+{% if u.foto %}<form method="post" action="/conta/foto" class="foto-remover"><input type="hidden" name="remover" value="1"><button class="botao suave pequeno">{{ t('Remover foto') }}</button></form>{% endif %}
+</div>
+</div>
+
+{% elif aba=='personalizacao' %}
+<form method="post" action="/conta/personalizacao" class="cartao bloco" style="max-width:820px">
+  <h3>{{ t('Personalização') }}</h3>
+  <div class="grade2">
+    <div class="campo"><label>{{ t('Estilo visual') }}</label><select name="estilo"><option value="classico" {{ 'selected' if prefs.estilo != 'vidro' }}>{{ t('Clássico') }}</option><option value="vidro" {{ 'selected' if prefs.estilo == 'vidro' }}>{{ t('Estilo Nava OS') }}</option></select><span class="mini">{{ t('painéis de vidro sobre fundo em gradiente, inspirado no Nava OS') }}</span></div>
+    <div class="campo"><label>{{ t('Idioma do sistema') }}</label><select name="idioma">{% for k, nome in IDIOMAS.items() %}<option value="{{ k }}" {{ 'selected' if prefs.idioma==k }}>{{ nome }}</option>{% endfor %}</select><span class="mini">{{ t('menus, topo e Minhas configurações já seguem o idioma; as demais telas estão sendo traduzidas') }}</span></div>
+    <div class="campo"><label>{{ t('Tema') }}</label><select name="tema"><option value="" {{ 'selected' if not prefs.tema }}>{{ t('Último usado neste navegador') }}</option><option value="escuro" {{ 'selected' if prefs.tema=='escuro' }}>{{ t('Escuro') }}</option><option value="claro" {{ 'selected' if prefs.tema=='claro' }}>{{ t('Claro') }}</option></select><span class="mini">{{ t('o sol/lua no menu do seu nome, no topo, também grava aqui') }}</span></div>
+    <div class="campo"><label>{{ t('Posição do menu') }}</label><select name="posicao"><option value="vertical" {{ 'selected' if prefs.posicao!='horizontal' }}>{{ t('Vertical, à esquerda') }}</option><option value="horizontal" {{ 'selected' if prefs.posicao=='horizontal' }}>{{ t('Horizontal, no topo') }}</option></select><span class="mini">{{ t('no topo, cada seção abre os itens ao passar o mouse') }}</span></div>
+    <div class="campo"><label>{{ t('Menu vertical') }}</label><select name="menu"><option value="aberto" {{ 'selected' if prefs.menu!='recolhido' }}>{{ t('Aberto') }}</option><option value="recolhido" {{ 'selected' if prefs.menu=='recolhido' }}>{{ t('Recolhido (ícones com cascata)') }}</option></select></div>
+    <div class="campo"><label>{{ t('Página inicial') }}</label><select name="inicio">
+      {% for k, l in [('auto','Padrão (Painel)'),('pessoal','Visão pessoal'),('meus','Meus chamados'),('fila','Fila'),('chamados','Chamados'),('visao','Visão geral')] %}<option value="{{ k }}" {{ 'selected' if prefs.inicio==k }}>{{ t(l) }}</option>{% endfor %}</select></div>
+    <div class="campo"><label>{{ t('Linhas por página nas listas') }}</label><select name="pp">{% for n in [20, 50, 100, 200] %}<option {{ 'selected' if prefs.pp==n }}>{{ n }}</option>{% endfor %}</select></div>
+    <div class="campo"><label>{{ t('Empresa padrão ao entrar') }}</label><select name="entidade_padrao"><option value="0">{{ t('Todas as empresas') }}</option>{% for e in empresas %}<option value="{{ e.id }}" {{ 'selected' if prefs.entidade==e.id }}>{{ e.nome }}</option>{% endfor %}</select><span class="mini">{{ t('dá para trocar a qualquer momento no topo') }}</span></div>
+    <div class="campo"><label>{{ t('Perfil padrão') }}</label><select name="perfil_padrao"><option value="0">{{ t('Todos os meus perfis') }}</option>{% for p in u.perfis %}<option value="{{ p.id }}" {{ 'selected' if prefs.perfil==p.id }}>{{ p.nome }}</option>{% endfor %}</select></div>
+  </div>
+  <div class="ferramentas"><button class="botao acao">{{ t('Salvar personalização') }}</button></div>
+</form>
+
+{% elif aba=='painel' %}
+<form method="post" action="/conta/painel" class="cartao bloco" style="max-width:720px">
+  <h3>{{ t('Painel') }}</h3>
+  <div class="mini" style="margin-bottom:10px">{{ t('Escolha os quadros do') }} <a href="/inicio">{{ t('Painel') }}</a> {{ t('e a ordem em que aparecem (1 = primeiro).') }}</div>
+  <div class="ordem-blocos">
+  {% set meus = prefs.painel_blocos or PAINEL_PADRAO %}
+  {% for k, rot in BLOCOS_PAINEL.items() %}
+    <label><input type="checkbox" name="bloco_{{ k }}" value="1" {{ 'checked' if k in meus }}><span>{{ t(rot) }}</span><input type="number" name="ordem_{{ k }}" min="1" max="20" value="{{ (meus.index(k) + 1) if k in meus else loop.index + 10 }}" aria-label="Ordem"></label>
+  {% endfor %}
+  </div>
+  <div class="ferramentas" style="margin-top:12px"><button class="botao acao">{{ t('Salvar painel') }}</button><a href="/inicio" class="botao suave">{{ t('Abrir o Painel') }}</a></div>
+</form>
+
+{% elif aba=='pessoal' %}
+<form method="post" action="/conta/pessoal" class="cartao bloco" style="max-width:720px">
+  <h3>{{ t('Visão pessoal') }}</h3>
+  <div class="mini" style="margin-bottom:10px">Escolha os quadros da sua <a href="/pessoal">Visão pessoal</a> e a ordem em que aparecem (1 = primeiro).</div>
+  <div class="ordem-blocos">
+  {% set meus = prefs.blocos %}
+  {% for k, rot in BLOCOS.items() %}
+    <label><input type="checkbox" name="bloco_{{ k }}" value="1" {{ 'checked' if k in meus }}><span>{{ rot }}</span><input type="number" name="ordem_{{ k }}" min="1" max="20" value="{{ (meus.index(k) + 1) if k in meus else loop.index + 10 }}" aria-label="Ordem"></label>
+  {% endfor %}
+  </div>
+  <div class="ferramentas" style="margin-top:12px"><button class="botao acao">{{ t('Salvar visão pessoal') }}</button><a href="/pessoal" class="botao suave">{{ t('Abrir Visão pessoal') }}</a></div>
+</form>
+{% endif %}
+{% endblock %}

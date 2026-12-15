@@ -1,0 +1,19 @@
+{% from "_perguntas.html" import campos, script_condicoes %}
+<form method="post" action="/chamados/{{ ch.id }}/verificacao" enctype="multipart/form-data" class="cartao verif" id="verificacao" data-condicoes
+      onsubmit="var b=this.querySelector('button[type=submit]');b.disabled=true;b.textContent='Enviando evidências…'">
+  <div class="verif-cab">
+    <img src="/static/ow-logo.png" alt="OneWay IT" class="verif-logo" style="background:#fff;border-radius:10px;padding:6px 10px">
+    <div><div class="verif-rot">Verificação de ambiente</div><h3>{{ ch.empresa.nome if ch.empresa else verif.nome }}</h3>
+      <div class="verif-sub">{{ verif.nome }} · data e técnico entram sozinhos ({{ u.nome }})</div></div>
+  </div>
+  {% if verif.descricao %}<div class="aviso">{{ verif.descricao }}</div>{% endif %}
+  {% for secao, perguntas in verif.secoes %}
+  <div class="verif-secao">
+    {% if secao %}<div class="passo"><span>{{ loop.index }}</span><h3>{{ secao }}</h3></div>{% endif %}
+    {{ campos(perguntas) }}
+  </div>
+  {% endfor %}
+  <div class="enviar"><span class="mini">Com algum “Não”, descreva a tratativa no campo que aparece logo abaixo. As respostas ficam neste chamado; as evidências (prints e arquivos) são apagadas depois de 15 dias.</span>
+    <span>{% if verif_feita %}<a href="/chamados/{{ ch.id }}" class="botao suave">Cancelar</a> {% endif %}<button type="submit" class="botao acao grande">{{ 'Salvar nova verificação' if verif_feita else 'Registrar verificação' }}</button></span></div>
+</form>
+{{ script_condicoes() }}

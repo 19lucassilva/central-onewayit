@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="claro" data-estilo="vidro">
+<script>/* dentro da Central: segue o estilo (Nava OS / Clássico) e o tema de quem está usando */
+try{var pd=window.parent!==window?window.parent.document.documentElement:null;if(pd){document.documentElement.dataset.embutido='1';document.documentElement.dataset.estilo=pd.dataset.estilo||'vidro';document.documentElement.dataset.theme=pd.dataset.theme||'claro'}}catch(e){}</script>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0e1a24">
+<meta name="robots" content="noindex, nofollow">
+<title>Relatório de Chamados · OneWay IT</title>
+<!-- a ordem importa: a identidade primeiro, o sistema depois -->
+<link rel="icon" href="/static/favicon.png" type="image/png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Epilogue:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/relatorio/ow-ui.css?v=1">
+<link rel="stylesheet" href="/static/relatorio/painel.css?v=5">
+<link rel="stylesheet" href="/static/vidro.css?v=11">
+<style>/* dentro da Central: a sessão é a da Central (sem Sair aqui) */ #btnSair{display:none}</style>
+</head>
+<body>
+<div class="app">
+
+  <aside class="lateral" id="lateral">
+    <div class="logo">
+      <div class="logo-topo">
+        <a href="/" target="_top" class="marca-link" title="Página inicial da Central" style="color:inherit;text-decoration:none"><span class="marca-ow"><img src="/static/ow-logo.png" alt="OneWay IT" style="height:40px;width:auto;display:block"></span></a>
+        <button class="recolher" id="btnMenu" type="button" title="Recolher menu" aria-label="Recolher menu" aria-expanded="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9 4v16"/><path d="M15.5 10l-2 2 2 2"/></svg></button>
+      </div>
+      <span class="produto">Relatório de Chamados</span>
+    </div>
+    <nav class="menu" role="tablist">
+      <span class="menu-rot">Análises</span>
+      <button class="item" role="tab" data-vista="resumo" aria-selected="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Visão geral</button>
+      <button class="item" role="tab" data-vista="clientes" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21V8l6-4 6 4v13"/><path d="M15 21V11l6 3v7"/><path d="M8 21v-5h3v5"/></svg>Clientes</button>
+      <button class="item" role="tab" data-vista="tecnicos" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13A4 4 0 0 1 16 11"/></svg>Técnicos</button>
+      <button class="item" role="tab" data-vista="diario" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2.5"/><path d="M3 10h18M8 2v4M16 2v4"/></svg>Dia a dia</button>
+      <button class="item" role="tab" data-vista="resolucao" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2h12M6 22h12"/><path d="M7 2v4a5 5 0 0 0 10 0V2"/><path d="M7 22v-4a5 5 0 0 1 10 0v4"/></svg>Tempo de resolução</button>
+      <button class="item" role="tab" data-vista="horarios" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.2 2"/></svg>Horários e picos</button>
+      <button class="item" role="tab" data-vista="detalhes" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg>Lançamentos</button>
+      <span class="menu-rot menu-rot-sep" id="rotControle" hidden>Controle</span>
+      <button class="item" role="tab" data-vista="acessos" aria-selected="false" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="M10.8 12.2L20 3M16 7l3 3M14 9l2 2"/></svg>Acessos</button>
+      <button class="item" role="tab" data-vista="exportavel" aria-selected="false" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M12 11v6M9 14l3 3 3-3"/></svg>Relatório exportável</button>
+      <button class="item" role="tab" data-vista="auditoria" aria-selected="false" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg>Auditoria</button>
+    </nav>
+    <div class="lateral-rodape">
+      <div class="chip-periodo">
+        <div class="r">Período em tela</div>
+        <div class="v" id="chipPeriodo">—</div>
+        <div class="s" id="chipSub">—</div>
+        <div class="s" id="chipAtualizacao"></div>
+      </div>
+      <div class="conta">
+        <div class="quem"><span class="inicial" id="inicial"></span><span class="email" id="emailSessao">—</span></div>
+        <div class="acoes-conta">
+          <button class="fantasma" id="btnSair" title="Sair"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5M21 12H9"/></svg><span>Sair</span></button>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <div class="conteudo">
+    <header class="cabecalho">
+      <div>
+        <h2 id="tituloVista">Visão geral do serviço</h2>
+        <div class="sub"><span class="ponto"></span><span id="subTitulo">—</span></div>
+      </div>
+      <div class="ferramentas">
+        <label class="busca"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+          <input id="fBusca" type="search" placeholder="Buscar chamado, categoria, texto..." aria-label="Buscar">
+        </label>
+        <button class="bt" id="btnAtualizar" title="Buscar agora na Central"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v5h-5"/></svg>Atualizar</button>
+        <div class="exportar">
+          <button class="bt" id="btnExportar" aria-haspopup="menu" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M8 11l4 4 4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>Exportar</button>
+          <div class="exportar-menu" id="menuExportar" role="menu" hidden>
+            <button role="menuitem" data-formato="pdf"><strong>PDF</strong><span>relatório com a identidade OneWay IT</span></button>
+            <button role="menuitem" data-formato="csv"><strong>CSV</strong><span>planilha para Excel</span></button>
+            <button role="menuitem" data-formato="xlsx" id="itemExpTecnico" hidden><strong>Excel técnico</strong><span>relatório técnico no modelo de relatório técnico</span></button>
+          </div>
+        </div>
+        <button class="bt bt-icone" id="btnTema" type="button" title="Tema claro" aria-label="Tema claro"></button>
+      </div>
+    </header>
+
+    <div class="filtros">
+      <div class="filtro"><select id="fMes" aria-label="Mês"></select></div>
+      <div class="intervalo">
+        <span class="rot">De</span><input type="date" id="fDe" aria-label="Data inicial">
+        <span class="rot">até</span><input type="date" id="fAte" aria-label="Data final">
+        <span class="div"></span>
+        <div class="seg" id="segAtalho">
+          <button data-v="tudo">Mês todo</button><button data-v="q1">1ª quinzena</button><button data-v="q2">2ª quinzena</button>
+        </div>
+      </div>
+      <div class="filtro"><select id="fCliente" aria-label="Cliente"></select></div>
+      <div class="filtro"><select id="fTecnico" aria-label="Técnico"></select></div>
+      <div class="multi" id="fTipo">
+        <button type="button" class="multi-bt" aria-haspopup="true" aria-expanded="false" aria-label="Tipo de atendimento"><span class="multi-rot">Todos os tipos</span></button>
+        <div class="multi-painel" hidden>
+          <div class="multi-acoes"><button type="button" data-acao="todos">Marcar todos</button><button type="button" data-acao="nenhum">Limpar</button></div>
+          <div class="multi-lista"></div>
+        </div>
+      </div>
+      <button class="limpar" id="btnLimpar">Limpar filtros</button>
+    </div>
+
+    <div class="faixa-escopo" id="faixaEscopo" hidden></div>
+    <div id="vazioGeral" hidden></div>
+    <div class="faixa-aviso" id="avisoBase" hidden></div>
+
+    <main hidden>
+      <!-- VISÃO GERAL -->
+      <section class="vista" id="v-resumo">
+        <div class="kpis" id="kpis"></div>
+        <div class="cartao">
+          <div class="cartao-topo"><h3>Semana a semana</h3><span class="nota" id="semanaNota"></span></div>
+          <div class="cartao-corpo"><div class="rolagem"><table id="tabSemanas"></table></div></div>
+        </div>
+        <div class="cartao">
+          <div class="cartao-topo"><h3>Horas mensais por técnico</h3><span class="nota" id="mensalNota"></span>
+            <div class="ferramentas"><span class="seg-rot">Ano</span><div class="seg" data-alvo="anoMensal" id="anoSeg"></div></div>
+          </div>
+          <div class="cartao-corpo"><div class="rolagem"><table id="tabMensal"></table></div></div>
+        </div>
+        <div class="grade" style="grid-template-columns:repeat(auto-fit,minmax(330px,1fr))">
+          <div class="cartao">
+            <div class="cartao-topo"><h3>Clientes por horas</h3><span class="nota" id="notaClientes"></span></div>
+            <div class="cartao-corpo"><div class="rank" id="rankClientes"></div></div>
+          </div>
+          <div class="cartao">
+            <div class="cartao-topo"><h3>Técnicos por horas</h3><span class="nota" id="notaTecnicos"></span></div>
+            <div class="cartao-corpo"><div class="rank" id="rankTecnicos"></div></div>
+          </div>
+          <div class="cartao">
+            <div class="cartao-topo"><h3>Tipo de atendimento</h3><span class="nota" id="notaTipos"></span></div>
+            <div class="cartao-corpo"><div class="rank" id="rankTipos"></div></div>
+          </div>
+          <div class="cartao">
+            <div class="cartao-topo"><h3>Categorias</h3><span class="nota" id="notaCategorias"></span></div>
+            <div class="cartao-corpo"><div class="rank" id="rankCategorias"></div></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- CLIENTES -->
+      <section class="vista" id="v-clientes" hidden>
+        <div class="cartao">
+          <div class="cartao-topo">
+            <h3>Cliente por período</h3>
+            <div class="ferramentas">
+              <span class="seg-rot">Medida</span>
+              <div class="seg" data-alvo="cMetrica">
+                <button data-v="horas" class="on">Horas</button><button data-v="chamados">Chamados</button><button data-v="atividades">Lançamentos</button>
+              </div>
+              <span class="seg-rot">Agrupar</span>
+              <div class="seg" data-alvo="cPeriodo">
+                <button data-v="dia">Dia</button><button data-v="semana" class="on">Semana</button><button data-v="mes">Mês</button>
+              </div>
+            </div>
+          </div>
+          <div class="cartao-corpo">
+            <div class="rolagem"><table id="tabClientes"></table></div>
+            <p class="nota" style="margin:12px 0 0;font-size:11.5px;color:var(--tinta-3)">Clique no cliente para abrir o detalhamento. Chamados são demandas distintas — o total do mês pode ser menor que a soma das colunas quando a mesma demanda tem lançamentos em períodos diferentes.</p>
+          </div>
+        </div>
+        <div class="cartao" id="cartaoSolicitantes" hidden>
+          <div class="cartao-topo">
+            <h3>Quem mais solicita</h3>
+            <span class="nota" id="notaSolicitantes"></span>
+          </div>
+          <div class="cartao-corpo">
+            <div class="rolagem"><table class="simples" id="tabSolicitantes"></table></div>
+            <p class="nota" style="margin:12px 0 0;font-size:11.5px;color:var(--tinta-3)">Chamados <strong>abertos</strong> no período por quem pediu (requerente no GLPI), inclusive os que ainda não têm hora lançada. Horas = tempo lançado nesses chamados; resolução = mediana do registro até a solução. Respeita o filtro de período e de cliente; técnico e tipo não se aplicam.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- TÉCNICOS -->
+      <section class="vista" id="v-tecnicos" hidden>
+        <div class="cartao">
+          <div class="cartao-topo">
+            <h3>Técnico por período</h3>
+            <div class="ferramentas">
+              <span class="seg-rot">Medida</span>
+              <div class="seg" data-alvo="tMetrica">
+                <button data-v="horas" class="on">Horas</button><button data-v="chamados">Chamados</button><button data-v="atividades">Lançamentos</button>
+              </div>
+              <span class="seg-rot">Agrupar</span>
+              <div class="seg" data-alvo="tPeriodo">
+                <button data-v="dia">Dia</button><button data-v="semana" class="on">Semana</button><button data-v="mes">Mês</button>
+              </div>
+            </div>
+          </div>
+          <div class="cartao-corpo"><div class="rolagem"><table id="tabTecnicos"></table></div></div>
+        </div>
+        <div class="cartao">
+          <div class="cartao-topo"><h3>Ranking de produtividade</h3><span class="nota">no período filtrado</span></div>
+          <div class="cartao-corpo"><div class="rolagem"><table class="simples" id="tabProdutividade"></table></div></div>
+        </div>
+      </section>
+
+      <!-- DIÁRIO -->
+      <section class="vista" id="v-diario" hidden>
+        <div class="cartao">
+          <div class="cartao-topo">
+            <h3>Fluxo diário</h3>
+            <div class="ferramentas">
+              <div class="seg" data-alvo="dMetrica">
+                <button data-v="horas" class="on">Horas</button><button data-v="chamados">Chamados</button><button data-v="atividades">Lançamentos</button>
+              </div>
+            </div>
+          </div>
+          <div class="cartao-corpo">
+            <div id="serieDiaria"></div>
+            <div class="legenda"><span><i style="background:var(--serie-1)"></i>Dias úteis</span><span><i style="background:var(--linha-forte)"></i>Fim de semana</span></div>
+          </div>
+        </div>
+        <div class="cartao">
+          <div class="cartao-topo"><h3>Fechamento diário</h3></div>
+          <div class="cartao-corpo"><div class="rolagem"><table class="simples" id="tabDiaria"></table></div></div>
+        </div>
+      </section>
+
+      <!-- TEMPO DE RESOLUÇÃO -->
+      <section class="vista" id="v-resolucao" hidden>
+        <div id="resVazio"></div>
+        <div id="resConteudo">
+          <div class="kpis" id="resKpis"></div>
+          <div class="cartao">
+            <div class="cartao-topo"><h3>Jornada do chamado</h3><span class="nota" id="resNotaJornada"></span></div>
+            <div class="cartao-corpo">
+              <div id="resJornada"></div>
+              <p class="nota" style="margin:14px 0 0;font-size:11.5px;color:var(--tinta-fraca)">Tempo corrido entre cada etapa, em mediana (metade dos chamados fica abaixo dela) e média. O 1º atendimento é o início da primeira tarefa lançada no chamado. O período filtra pela <strong>data de abertura</strong>; o filtro de tipo não se aplica aqui.</p>
+            </div>
+          </div>
+          <div class="grade" style="grid-template-columns:repeat(auto-fit,minmax(330px,1fr))">
+            <div class="cartao">
+              <div class="cartao-topo"><h3>Tempo até a solução</h3><span class="nota" id="resNotaFaixas"></span></div>
+              <div class="cartao-corpo"><div class="rank" id="resFaixas"></div></div>
+            </div>
+            <div class="cartao">
+              <div class="cartao-topo"><h3>Em aberto há quanto tempo</h3><span class="nota" id="resNotaIdade"></span></div>
+              <div class="cartao-corpo"><div class="rank" id="resIdade"></div></div>
+            </div>
+          </div>
+          <div class="cartao">
+            <div class="cartao-topo">
+              <h3>Tempos por grupo</h3>
+              <div class="ferramentas">
+                <span class="seg-rot">Agrupar</span>
+                <div class="seg" data-alvo="rAgrupar">
+                  <button data-v="cliente" class="on">Cliente</button><button data-v="tecnico">Técnico</button><button data-v="categoria">Categoria</button>
+                </div>
+              </div>
+            </div>
+            <div class="cartao-corpo"><div class="rolagem"><table class="simples" id="tabResGrupo"></table></div></div>
+          </div>
+          <div class="cartao">
+            <div class="cartao-topo">
+              <h3>Chamados</h3>
+              <div class="ferramentas">
+                <span class="nota" id="resNotaChamados"></span>
+                <div class="seg" data-alvo="rSituacao">
+                  <button data-v="todos" class="on">Todos</button><button data-v="resolvidos">Resolvidos</button><button data-v="abertos">Em aberto</button>
+                </div>
+              </div>
+            </div>
+            <div class="cartao-corpo"><div class="rolagem"><table class="simples" id="tabResChamados"></table></div></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- HORÁRIOS E PICOS -->
+      <section class="vista" id="v-horarios" hidden>
+        <div id="avisoHora"></div>
+        <div id="blocoAberturas"></div>
+        <div class="cartao">
+          <div class="cartao-topo">
+            <h3>Distribuição por dia da semana</h3>
+            <div class="ferramentas">
+              <div class="seg" data-alvo="hMetrica">
+                <button data-v="chamados" class="on">Chamados</button><button data-v="atividades">Lançamentos</button><button data-v="horas">Horas</button>
+              </div>
+            </div>
+          </div>
+          <div class="cartao-corpo"><div id="colunasSemana"></div></div>
+        </div>
+        <div id="blocoHoraDia"></div>
+        <div class="cartao">
+          <div class="cartao-topo"><h3>Mapa de calor · dia da semana por semana</h3><span class="nota" id="notaMapa"></span></div>
+          <div class="cartao-corpo"><div class="rolagem"><div id="mapaCalor"></div></div></div>
+        </div>
+        <div class="grade" style="grid-template-columns:repeat(auto-fit,minmax(330px,1fr))">
+          <div class="cartao">
+            <div class="cartao-topo"><h3>Dias de maior volume</h3><span class="nota">10 maiores</span></div>
+            <div class="cartao-corpo"><div class="rank" id="rankPicos"></div></div>
+          </div>
+          <div class="cartao">
+            <div class="cartao-topo"><h3>Duração dos atendimentos</h3><span class="nota">por faixa de tempo</span></div>
+            <div class="cartao-corpo"><div class="rank" id="rankFaixas"></div></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- LANÇAMENTOS -->
+      <section class="vista" id="v-detalhes" hidden>
+        <div class="somatorio" id="somatorio"></div>
+        <div class="cartao">
+          <div class="cartao-topo"><h3>Lançamentos</h3><span class="nota" id="detalhesNota"></span></div>
+          <div class="cartao-corpo"><div class="rolagem"><table class="simples" id="tabDetalhes"></table></div></div>
+        </div>
+      </section>
+
+      <!-- ACESSOS DE CLIENTES -->
+      <section class="vista" id="v-acessos" hidden>
+        <div class="cartao">
+          <div class="cartao-topo"><h3>Liberar acesso para cliente</h3><span class="nota">a conta vê só os chamados dos clientes escolhidos</span></div>
+          <div class="cartao-corpo">
+            <form id="formAcesso" class="form-acesso" autocomplete="off">
+              <input type="hidden" name="id">
+              <label class="campo-ac"><span>Entra por</span>
+                <select name="tipo"><option value="glpi">Login do GLPI</option><option value="email">Código no e-mail</option></select>
+              </label>
+              <label class="campo-ac"><span id="rotIdent">Login do GLPI</span><input name="identificador" required placeholder="ex.: ti"></label>
+              <label class="campo-ac"><span>Descrição</span><input name="nome" placeholder="ex.: TI - Cliente X"></label>
+              <label class="campo-ac campo-ac-largo"><span>Clientes que pode ver</span>
+                <select name="clientes" multiple size="6" required></select>
+                <small>Segure Ctrl para escolher mais de um.</small>
+              </label>
+              <div class="acoes-ac">
+                <label class="check-ac"><input type="checkbox" name="ativo" checked> Ativo</label>
+                <span style="flex:1"></span>
+                <button type="button" class="bt" id="btnAcessoCancelar" hidden>Cancelar edição</button>
+                <button type="submit" class="bt bt-cheio" id="btnAcessoSalvar">Liberar acesso</button>
+              </div>
+            </form>
+          </div>
+        </div>
+        <div class="cartao">
+          <div class="cartao-topo"><h3>Contas de clientes</h3><span class="nota" id="acNota"></span></div>
+          <div class="cartao-corpo"><div class="rolagem"><table class="simples" id="tabAcessos"></table></div>
+            <p class="nota" style="margin:12px 0 0;font-size:11.5px;color:var(--tinta-3)">A conta de cliente vê todas as análises, mas só com os chamados dos clientes liberados — sem Técnicos, Acessos ou Auditoria. Desativar ou remover encerra o acesso na hora, inclusive de quem já está logado.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- RELATÓRIO EXPORTÁVEL (CSV no formato do GLPI) -->
+      <section class="vista" id="v-exportavel" hidden>
+        <div class="cartao">
+          <div class="cartao-topo"><h3>Relatório técnico</h3><span class="nota">igual a Ferramentas › Relatórios do GLPI · direto do banco do GLPI</span></div>
+          <div class="cartao-corpo">
+            <form id="formExportavel" class="form-acesso" autocomplete="off">
+              <label class="campo-ac"><span>Data inicial</span><input type="date" name="inicio" required></label>
+              <label class="campo-ac"><span>Data final</span><input type="date" name="fim" required></label>
+              <span></span>
+              <label class="campo-ac"><span>Técnico</span><select name="tecnico"><option value="0">Todos</option></select></label>
+              <label class="campo-ac"><span>Cliente</span><select name="cliente"><option value="0">Todos</option></select></label>
+              <div class="acoes-ac" style="align-self:end">
+                <span style="flex:1"></span>
+                <button type="submit" class="bt bt-cheio" id="btnExpPesquisar">Pesquisar</button>
+                <button type="button" class="bt" id="btnExpXlsx" disabled>Exportar Excel</button>
+                <button type="button" class="bt" id="btnExpCsv" disabled>Exportar CSV</button>
+              </div>
+            </form>
+          </div>
+        </div>
+        <div class="kpis" id="kpisExp" hidden></div>
+        <div class="cartao" id="cartaoExp" hidden>
+          <div class="cartao-topo"><h3>Resultado</h3><span class="nota" id="notaExp"></span></div>
+          <div class="cartao-corpo"><div class="rolagem"><table class="simples" id="tabExp"></table></div>
+            <p class="nota" style="margin:12px 0 0;font-size:11.5px;color:var(--tinta-3)">O CSV sai com as mesmas colunas e o mesmo formato do GLPI (aspas em tudo, ";" no fim da linha, data dd-mm-aaaa e tempo hh:mm:ss). A tela mostra até 500 linhas; o CSV leva todas.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- AUDITORIA -->
+      <section class="vista" id="v-auditoria" hidden>
+        <div class="aud-controles">
+          <span class="seg-rot">Período</span>
+          <div class="seg" data-alvo="aPeriodo">
+            <button data-v="hoje">Hoje</button><button data-v="7" class="on">7 dias</button><button data-v="30">30 dias</button><button data-v="tudo">Tudo</button>
+          </div>
+          <span class="seg-rot">Eventos</span>
+          <div class="seg" data-alvo="aEventos">
+            <button data-v="todos" class="on">Todos</button><button data-v="acessos">Acessos</button><button data-v="falhas">Falhas</button>
+          </div>
+        </div>
+        <div class="kpis" id="audKpis"></div>
+        <div class="cartao">
+          <div class="cartao-topo"><h3>Acesso por colaborador</h3><span class="nota" id="audNotaPessoas"></span></div>
+          <div class="cartao-corpo"><div class="rolagem"><table class="simples" id="tabAudPessoas"></table></div></div>
+        </div>
+        <div class="cartao">
+          <div class="cartao-topo"><h3>Registro de eventos</h3><span class="nota" id="audNotaEventos"></span></div>
+          <div class="cartao-corpo"><div class="rolagem"><table class="simples" id="tabAudEventos"></table></div></div>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<div class="tela" id="gaveta" hidden>
+  <div class="gaveta" role="dialog" aria-modal="true" aria-labelledby="gavetaTitulo">
+    <div class="gaveta-topo">
+      <div><h3 id="gavetaTitulo"></h3><div class="sub" id="gavetaSub"></div></div>
+      <button class="bt" id="btnFechar">Fechar</button>
+    </div>
+    <div class="gaveta-corpo" id="gavetaCorpo"></div>
+  </div>
+</div>
+
+<div class="aviso" id="aviso" hidden></div>
+<script src="/static/relatorio/tema.js?v=1"></script>
+<script src="/static/relatorio/painel.js?v=8"></script>
+</body>
+</html>

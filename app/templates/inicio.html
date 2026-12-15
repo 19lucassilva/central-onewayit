@@ -1,0 +1,106 @@
+{% extends "base.html" %}{% set pagina='inicio' %}
+{% block titulo %}{{ t('Painel') }}{% endblock %}
+{% block cabeca %}
+<div class="saudacao">
+  <span class="sc-data so-celular" aria-hidden="true"></span>
+  <h2>{{ t(saudacao) }}, {{ u.nome.split(' - ')[0].split(' ')[0] }}!</h2>
+  <div class="sub-cab">{{ t('Aqui está o panorama dos atendimentos') }} {{ ('de ' ~ empresa_nome) if empresa_nome else t('da OneWay IT') }}.</div>
+</div>
+{% endblock %}
+{% block acoes %}<div class="relogio-painel"><span>{{ hoje_ext }}</span><b id="relogioPainel">{{ hora }}</b></div>{% endblock %}
+{% block conteudo %}{% from "_icones.html" import ic %}
+{% if not blocos %}<div class="aviso">{{ t('Nenhum quadro escolhido.') }} <a href="/conta?aba=painel">{{ t('Escolha os quadros do Painel') }}</a>.</div>{% endif %}
+<div class="painel-quadros">
+{% for b in blocos %}
+  {% if b == 'indicadores' %}
+  <div class="pq-largo kpis kpis-painel">
+    {% for k in kpis %}
+    <a href="{{ k.href }}" class="kpi kpi-vidro">
+      <div class="kpi-ic g-{{ k.cor }}">{{ ic(k.icone) }}</div>
+      <div class="kpi-dados"><div class="rot">{{ t(k.rot) }}</div><div class="val">{{ k.val }}</div>
+        <div class="sub">{% if k.var %}<span class="var {{ 'sobe' if k.var.startswith('+') else 'desce' if k.var.startswith('-') else '' }}">{{ k.var }}</span> {{ t('vs. ontem') }}{% else %}{{ k.sub }}{% endif %}</div></div>
+    </a>
+    {% endfor %}
+  </div>
+
+  {% elif b == 'status' %}
+  <div class="cartao bloco pq-status">
+    <div class="barra-topo"><h3>{{ t('Chamados por status') }}</h3>
+      <form method="get"><select name="dias" onchange="this.form.submit()">{% for d in [7, 30, 90] %}<option value="{{ d }}" {{ 'selected' if dias == d }}>{{ t('Últimos') }} {{ d }} {{ t('dias') }}</option>{% endfor %}</select></form></div>
+    <div class="barras-status cinco">
+      {% for b in barras %}
+      <a class="bs" href="/chamados?l=and&c=status&o=eq&v={{ b.st }}" title="{{ t(b.rot) }}: {{ b.n }}">
+        <div class="bs-trilho"><div class="bs-barra g-{{ b.cor }}" style="height:{{ [b.pct, 3]|max }}%"></div></div>
+        <b>{{ b.n }}</b><span>{{ t(b.rot) }}</span></a>
+      {% endfor %}
+    </div>
+  </div>
+
+  {% elif b == 'sla' %}
+  <div class="cartao bloco">
+    <div class="barra-topo"><h3>{{ t('Próximos do fim do SLA') }}</h3>{% if sla.proximos %}<span class="bolinha alerta">{{ sla.proximos|length }}</span>{% endif %}
+      <button type="button" class="botao pequeno suave" onclick="abrirGavetaSla()">{{ t('Ver todos') }}</button></div>
+    <div class="atividades">
+      {% for x in sla.cartao %}{% set c = x.c %}
+      <a href="/chamados/{{ c.id }}" class="atv"><span class="atv-ic g-{{ 'vermelho' if x.urgente else 'ambar' }}">{{ ic('relogio') }}</span>
+        <span class="atv-txt"><b>#{{ c.id }} · {{ c.titulo }}</b><span>{{ c.empresa.nome if c.empresa }} · {{ c.tecnico.nome.split(' - ')[0] if c.tecnico else t('sem técnico') }}</span></span>
+        <span class="atv-ha sla-{{ 'vencido' if x.urgente else 'vence' }}">{{ x.rot }}</span></a>
+      {% else %}<div class="vazio-painel">{{ ic('ok') }}<span>{{ t('Nenhum SLA vencendo nas próximas 24 h.') }}</span></div>{% endfor %}
+      {% if sla.vencidos %}<button type="button" class="sla-resumo" onclick="abrirGavetaSla('vencidos')">{{ ic('alerta') }}<span><b>{{ sla.vencidos|length }}</b> {{ t('chamado(s) abertos com o SLA já vencido') }}</span></button>{% endif %}
+    </div>
+  </div>
+  <div class="gaveta-sla" id="gavetaSla" hidden>
+    <div class="gaveta-sla-caixa" role="dialog" aria-modal="true" aria-label="{{ t('Próximos do fim do SLA') }}">
+      <div class="gaveta-topo"><h3>{{ t('SLA dos chamados abertos') }}</h3><button type="button" class="fantasma" onclick="fecharGavetaSla()" aria-label="Fechar">✕</button></div>
+      <div class="abas gaveta-abas"><a href="#" data-aba="proximos" class="on">{{ t('Vencendo em 24 h') }} ({{ sla.proximos|length }})</a><a href="#" data-aba="vencidos">{{ t('Já vencidos') }} ({{ sla.vencidos|length }})</a></div>
+      {% for chave in ['proximos', 'vencidos'] %}
+      <div class="atividades gaveta-lista" data-lista="{{ chave }}" {{ 'hidden' if chave == 'vencidos' }}>
+        {% for x in sla[chave] %}{% set c = x.c %}
+        <a href="/chamados/{{ c.id }}" class="atv"><span class="atv-ic g-{{ 'vermelho' if x.vencido or x.urgente else 'ambar' }}">{{ ic('relogio') }}</span>
+          <span class="atv-txt"><b>#{{ c.id }} · {{ c.titulo }}</b><span>{{ c.empresa.nome if c.empresa }} · {{ c.status_label }} · {{ c.tecnico.nome.split(' - ')[0] if c.tecnico else t('sem técnico') }}</span></span>
+          <span class="atv-ha sla-{{ 'vencido' if x.vencido or x.urgente else 'vence' }}">{{ x.rot }}</span></a>
+        {% else %}<div class="vazio-painel">{{ ic('ok') }}<span>{{ t('Nada por aqui.') }}</span></div>{% endfor %}
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+<script>
+function abrirGavetaSla(aba){const g=document.getElementById('gavetaSla');g.hidden=false;requestAnimationFrame(()=>g.classList.add('aberta'));trocarAbaSla(aba||'proximos')}
+function fecharGavetaSla(){const g=document.getElementById('gavetaSla');g.classList.remove('aberta');setTimeout(()=>g.hidden=true,220)}
+function trocarAbaSla(a){document.querySelectorAll('.gaveta-abas a').forEach(x=>x.classList.toggle('on',x.dataset.aba===a));document.querySelectorAll('.gaveta-lista').forEach(l=>l.hidden=l.dataset.lista!==a)}
+document.querySelectorAll('.gaveta-abas a').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();trocarAbaSla(a.dataset.aba)}));
+document.getElementById('gavetaSla').addEventListener('click',e=>{if(e.target.id==='gavetaSla')fecharGavetaSla()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!document.getElementById('gavetaSla').hidden)fecharGavetaSla()});
+</script>
+
+  {% elif b == 'chamados' %}
+  <div class="cartao bloco">
+    <div class="barra-topo"><h3>{{ t('Chamados recentes') }}</h3><a href="/chamados?l=and&c=id&o=gt&v=0&s=aberto_em&d=desc" class="mini">{{ t('ver todos') }}</a></div>
+    <div class="atividades">
+      {% for x in recentes %}{% set c = x.c %}
+      <a href="/chamados/{{ c.id }}" class="atv"><span class="atv-ic g-{{ x.cor }}">{{ ic(x.icone) }}</span>
+        <span class="atv-txt"><b>{{ c.titulo }}</b><span>#{{ c.id }} · {{ c.empresa.nome if c.empresa }} · {{ c.status_label }}</span></span><span class="atv-ha">{{ x.ha }}</span></a>
+      {% else %}<div class="mini">{{ t('Nenhum chamado ainda.') }}</div>{% endfor %}
+    </div>
+  </div>
+
+  {% elif b == 'atividades' %}
+  <div class="cartao bloco">
+    <div class="barra-topo"><h3>{{ t('Atividades recentes') }}</h3></div>
+    <div class="atividades">
+      {% for a in atividades %}
+      <a href="{{ a.href }}" class="atv"><span class="atv-ic g-{{ a.cor }}">{{ ic(a.icone) }}</span>
+        <span class="atv-txt"><b>{{ t(a.tit) }}</b><span>{{ a.sub }}</span></span><span class="atv-ha">{{ a.ha }}</span></a>
+      {% else %}<div class="mini">{{ t('Nenhuma atividade ainda.') }}</div>{% endfor %}
+    </div>
+  </div>
+  {% endif %}
+{% endfor %}
+</div>
+<div class="painel-rodape"><a href="/conta?aba=painel" class="botao pequeno suave">{{ ic('cadastros') }}{{ t('Personalizar o Painel') }}</a></div>
+<script>
+(function(){const el=document.getElementById('relogioPainel');if(!el)return;
+  const pintar=()=>{const d=new Date(Date.now()-3*3600e3);el.textContent=String(d.getUTCHours()).padStart(2,'0')+':'+String(d.getUTCMinutes()).padStart(2,'0')};
+  setInterval(pintar,15000);})();
+</script>
+{% endblock %}

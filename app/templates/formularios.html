@@ -1,0 +1,18 @@
+{% extends "base.html" %}{% set pagina = 'adm-formularios' if u and u.interno else 'formularios' %}
+{% block titulo %}Formulários{% endblock %}
+{% block cabeca %}<h2>Formulários{{ ' · ' ~ emp.nome if emp }}</h2><div class="sub-cab"><span class="ponto"></span>Admissão, desligamento e outros pedidos padronizados</div>{% endblock %}
+{% block conteudo %}{% from "_icones.html" import ic %}
+{% macro cartoes(fs) %}<div class="grade-forms">{% for f in fs %}
+<a href="/formularios/{{ f.id }}" class="cartao form-card">
+  <span class="op-ic {{ 't-verde' if 'admiss' in f.nome|lower or 'contrata' in f.nome|lower else ('t-erro' if 'demiss' in f.nome|lower or 'rescis' in f.nome|lower else 't-azul') }}">{{ ic('tarefa') }}</span>
+  <b>{{ f.nome }}</b><span class="mini">{{ f.perguntas|length }} perguntas</span>
+</a>{% else %}<div class="cartao bloco vazio">Nenhum formulário disponível.</div>{% endfor %}</div>{% endmacro %}
+{% if not u.interno %}<div><a href="/chamados" class="voltar">← Meus chamados</a><h1>Formulários</h1></div>{{ cartoes(lista) }}
+{% elif emp %}<a href="/formularios" class="voltar">← Todos os clientes</a>{{ cartoes(lista) }}
+{% else %}
+<div class="grade-clientes">
+  {% for e, fs in clientes %}<a href="/formularios?empresa_id={{ e.id }}" class="cartao form-card cliente-card"><span class="op-ic t-laranja">{{ ic('predio') }}</span><b>{{ e.nome }}</b><span class="mini">{{ fs|length }} formulário{{ 's' if fs|length != 1 }} · {{ fs|map(attribute='nome')|map('replace', e.nome, '')|join(', ')|truncate(80) }}</span></a>{% endfor %}
+</div>
+{% if gerais %}<h3>Para todos os clientes</h3>{{ cartoes(gerais) }}{% endif %}
+{% endif %}
+{% endblock %}

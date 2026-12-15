@@ -1,0 +1,66 @@
+{% extends "base.html" %}{% set pagina='visao' %}
+{% block titulo %}Visão geral{% endblock %}
+{% block cabeca %}<h2>Visão geral do serviço</h2><div class="sub-cab"><span class="ponto"></span>{{ d0.strftime('%d/%m/%Y') }} a {{ d1.strftime('%d/%m/%Y') }}{% if not u.coordena %} · só os seus lançamentos{% endif %}</div>{% endblock %}
+{% block conteudo %}{% from "_icones.html" import ic %}
+<form method="get" class="filtros" id="fVisao">
+  <select name="mes" aria-label="Mês" onchange="this.form.de.value='';this.form.ate.value='';this.form.submit()">
+    <option value="">Intervalo livre</option>{% for v, r in meses %}<option value="{{ v }}" {{ 'selected' if f.mes==v }}>{{ r }}</option>{% endfor %}</select>
+  <div class="intervalo"><span class="rot">De</span><input type="date" name="de" value="{{ f.de }}"><span class="rot">até</span><input type="date" name="ate" value="{{ f.ate }}"></div>
+  <select name="empresa_id" aria-label="Cliente"><option value="0">Todos os clientes</option>{% for e in empresas %}<option value="{{ e.id }}" {{ 'selected' if f.empresa_id==e.id }}>{{ e.nome }}</option>{% endfor %}</select>
+  {% if u.coordena %}<select name="tecnico_id" aria-label="Técnico"><option value="0">Todos os técnicos</option>{% for t in tecnicos %}<option value="{{ t.id }}" {{ 'selected' if f.tecnico_id==t.id }}>{{ t.nome }}</option>{% endfor %}</select>{% endif %}
+  <select name="tipo_id" aria-label="Tipo de atendimento"><option value="0">Todos os tipos</option>{% for t in tipos %}<option value="{{ t.id }}" {{ 'selected' if f.tipo_id==t.id }}>{{ t.nome }}</option>{% endfor %}</select>
+  <button class="botao pequeno acao">Aplicar</button>
+  <a href="/visao" class="limpar">Limpar filtros</a>
+</form>
+
+<div class="kpis seis">
+  <div class="kpi"><div class="icone t-laranja">{{ ic('relogio') }}</div><div class="val">{{ k.horas|horas }}</div><div class="rot">Horas no período</div><div class="sub">{{ '%.1f'|format(k.horas/60) }} h decimais</div></div>
+  <div class="kpi"><div class="icone t-azul">{{ ic('fila') }}</div><div class="val">{{ k.chamados }}</div><div class="rot">Chamados atendidos</div><div class="sub">{{ k.lancamentos }} lançamentos</div></div>
+  <div class="kpi"><div class="icone t-verde">{{ ic('predio') }}</div><div class="val">{{ k.clientes }}</div><div class="rot">Clientes atendidos</div><div class="sub">média {{ k.media_cliente|int|horas }} por cliente</div></div>
+  <div class="kpi"><div class="icone t-ambar">{{ ic('equipe') }}</div><div class="val">{{ k.tecnicos }}</div><div class="rot">Técnicos ativos</div><div class="sub">média {{ k.media_tecnico|int|horas }} por técnico</div></div>
+  <div class="kpi"><div class="icone t-alerta">{{ ic('alvo') }}</div><div class="val">{{ k.media_chamado|int|horas }}</div><div class="rot">Média por chamado</div><div class="sub">por lançamento: {{ k.media_lanc|int|horas }}</div></div>
+  <div class="kpi"><div class="icone t-erro">{{ ic('onda') }}</div><div class="val">{{ k.media_dia|int|horas }}</div><div class="rot">Média por dia útil</div><div class="sub">{{ k.dias }} dias com lançamento</div></div>
+</div>
+
+<div class="faixa-servico">
+  <div><span class="rot">Abertos no período</span><b>{{ servico.abertos }}</b><small>{{ servico.incidentes }} incidentes · {{ servico.abertos - servico.incidentes }} requisições</small></div>
+  <div><span class="rot">Solucionados</span><b>{{ servico.resolvidos }}</b></div>
+  <div><span class="rot">SLA de solução cumprido</span><b class="{{ 'txt-ok' if servico.sla is not none and servico.sla >= 90 else ('txt-alerta' if servico.sla is not none else '') }}">{{ servico.sla ~ '%' if servico.sla is not none else '—' }}</b></div>
+  <div><span class="rot">Satisfação</span><b>{{ servico.nota or '—' }}</b><small>{{ servico.avaliacoes }} avaliações</small></div>
+  <div><span class="rot">Em aberto agora</span><b>{{ servico.em_aberto }}</b><small>{% if servico.estourados %}<span class="txt-erro">{{ servico.estourados }} com SLA estourado</span>{% else %}nenhum SLA estourado{% endif %}</small></div>
+</div>
+
+<div class="cartao">
+  <div class="cartao-topo"><h3>Semana a semana</h3><span class="nota">{{ sem|length }} semanas · segunda a domingo</span></div>
+  <div class="rolagem">
+  {% if sem %}
+  <table class="semanas">
+    <thead><tr><th class="ent">Indicador</th>{% for s in sem %}<th>{{ s.ini.strftime('%d/%m') }}<small>a {{ s.fim.strftime('%d/%m') }}</small></th>{% endfor %}<th class="total">Total</th></tr></thead>
+    <tbody>
+      <tr><td class="ent">Horas</td>{% for s in sem %}<td><span class="cel"><span class="barra" style="width:calc({{ s.barra }}% - 6px)"></span><span class="v">{{ s.min|horas }}</span></span></td>{% endfor %}<td class="total">{{ k.horas|horas }}</td></tr>
+      <tr><td class="ent">Chamados</td>{% for s in sem %}<td>{{ s.ch }}</td>{% endfor %}<td class="total">{{ k.chamados }}</td></tr>
+      <tr><td class="ent">Lançamentos</td>{% for s in sem %}<td>{{ s.n }}</td>{% endfor %}<td class="total">{{ k.lancamentos }}</td></tr>
+      <tr><td class="ent">Clientes</td>{% for s in sem %}<td>{{ s.cli }}</td>{% endfor %}<td class="total">{{ k.clientes }}</td></tr>
+      <tr><td class="ent">Técnicos</td>{% for s in sem %}<td>{{ s.tec }}</td>{% endfor %}<td class="total">{{ k.tecnicos }}</td></tr>
+    </tbody>
+  </table>
+  {% else %}<div class="vazio">Nenhuma tarefa lançada no período. As horas vêm das <b>tarefas</b> registradas nos chamados.</div>{% endif %}
+  </div>
+</div>
+
+{% macro rank(titulo, nota, itens, fmt_horas=True) %}
+<div class="cartao">
+  <div class="cartao-topo"><h3>{{ titulo }}</h3><span class="nota">{{ nota }}</span></div>
+  <div class="rank">
+    {% for r in itens %}<div class="rank-l"><span class="rank-n">{{ r.nome }}</span><span class="rank-b"><span style="width:{{ r.pct }}%"></span></span><span class="rank-v">{{ r.v|horas if fmt_horas else r.v }}<small>{{ r.parte }}%</small></span></div>
+    {% else %}<div class="vazio">Sem dados no período.</div>{% endfor %}
+  </div>
+</div>
+{% endmacro %}
+<div class="grade-rank">
+  {{ rank('Clientes por horas', rk_cli|length ~ ' no período', rk_cli) }}
+  {{ rank('Técnicos por horas', rk_tec|length ~ ' no período', rk_tec) }}
+  {{ rank('Tipo de atendimento', 'por horas', rk_tipo) }}
+  {{ rank('Categorias', 'por chamados', rk_cat, False) }}
+</div>
+{% endblock %}

@@ -1,0 +1,53 @@
+{% extends "base.html" %}{% set pagina='adm-verificacoes' if uso == 'verificacao' else 'adm-formularios' %}
+{% block titulo %}Editar formulário{% endblock %}
+{% block cabeca %}<div class="rotulo">Configuração · {{ 'Verificações de ambiente' if uso == 'verificacao' else 'Formulários' }}</div><h2>{{ f.nome if f else 'Novo formulário' }}</h2>{% endblock %}
+{% block conteudo %}{% from "_icones.html" import ic %}
+{% if uso == 'verificacao' %}<a href="/admin/verificacoes" class="voltar">← Verificações de ambiente</a>
+{% else %}<a href="/admin/formularios{{ '?empresa_id=' ~ (f.empresa_id or 0) if f }}" class="voltar">← Formulários{{ ' de ' ~ f.empresa.nome if f and f.empresa }}</a>{% endif %}
+{% if f %}<div class="ferramentas" style="margin-bottom:10px"><button type="button" class="botao" onclick="document.getElementById('previaQuadro').src='/admin/formularios/{{ f.id }}/previa';document.getElementById('previa').showModal()">{{ ic('olho') }}Pré-visualizar</button>
+<a href="#historico" class="botao suave">Histórico ({{ historico|length }})</a><span class="mini">{{ n_envios }} envio{{ 's' if n_envios != 1 }} · finalidade {{ f.finalidade }}</span></div>{% endif %}
+{% if request.query_params.get('ok') %}<div class="aviso ok">Formulário salvo.</div>{% endif %}
+{% set tipos = {'texto':'Texto curto','textarea':'Texto longo','data':'Data','email':'E-mail','numero':'Número','unica':'Opção única','multipla':'Várias opções','lista':'Lista suspensa','arquivo':'Anexo (evidência)'} %}
+<form method="post" class="form-novo" onsubmit="if(this.categoria_id.value==='0'){alert('Escolha a categoria do chamado gerado pelo formulário.');return false}">
+  <div class="cartao bloco">
+    <div class="grade2">
+      <div class="campo"><label>Nome</label><input name="nome" required value="{{ f.nome if f else '' }}"></div>
+      <div class="campo"><label>Cliente</label><select name="empresa_id"><option value="0">Todos os clientes</option>{% for e in empresas %}<option value="{{ e.id }}" {{ 'selected' if f and f.empresa_id==e.id }}>{{ e.nome }}</option>{% endfor %}</select></div>
+      <div class="campo"><label>Categoria do chamado gerado (obrigatória)</label><select data-busca="Digite para buscar a categoria: senha, impressora, VPN…" name="categoria_id"><option value="0">—</option>{% for s in servicos %}<optgroup label="{{ s.nome }}">{% for it in s.itens %}<option value="{{ it.id }}" {{ 'selected' if f and f.categoria_id==it.id }}>{{ it.nome }}</option>{% endfor %}</optgroup>{% endfor %}</select></div>
+      <div class="campo"><label>Tipo</label><select name="tipo">{% for k, v in TIPO_LABEL.items() %}<option value="{{ k }}" {{ 'selected' if (f.tipo if f else 'requisicao')==k }}>{{ v }}</option>{% endfor %}</select></div>
+    </div>
+    <div class="campo"><label>Descrição (aparece no topo)</label><input name="descricao" value="{{ f.descricao or '' if f else '' }}"></div>
+    <div class="campo"><label>Uso</label><select name="uso"><option value="chamado" {{ 'selected' if uso != 'verificacao' }}>Portal: o envio abre um chamado</option>{% if u.gestor %}<option value="verificacao" {{ 'selected' if uso == 'verificacao' }}>Verificação de ambiente: preenchido dentro do chamado da recorrência</option>{% endif %}</select></div>
+    <label class="opcao"><input type="checkbox" name="ativo" value="1" {{ 'checked' if not f or f.ativo }}>Ativo</label>
+  </div>
+  <div class="cartao">
+    <div class="cartao-topo"><h3>Perguntas</h3><span class="nota">opções: uma por linha · marque “excluir” para remover</span></div>
+    <div class="rolagem"><table class="tab editor-perg"><thead><tr><th>Ordem</th><th>Seção</th><th>Pergunta</th><th>Tipo</th><th>Opções</th><th>Obrig.</th><th>Excluir</th></tr></thead><tbody id="perguntas">
+    {% for q in (f.perguntas if f else []) %}{% set k = 'q_' ~ q.id %}
+    <tr><td><input name="{{ k }}_ordem" type="number" value="{{ q.ordem }}" style="width:70px"></td><td><input name="{{ k }}_secao" value="{{ q.secao }}"></td>
+      <td><input name="{{ k }}_rotulo" value="{{ q.rotulo }}"><input name="{{ k }}_ajuda" value="{{ q.ajuda or '' }}" placeholder="texto de ajuda" class="mini-in">
+        {% if q.condicoes %}<div class="mini cond-info">Só aparece se: {% for i, v in q.condicoes %}“{{ rotulos.get(i, 'pergunta removida')|truncate(50) }}” = {{ v }}{{ ' ou ' if not loop.last }}{% endfor %}
+          <label class="opcao mini"><input type="checkbox" name="{{ k }}_semcond" value="1">mostrar sempre</label></div>{% endif %}</td>
+      <td><select name="{{ k }}_tipo">{% for t, l in tipos.items() %}<option value="{{ t }}" {{ 'selected' if q.tipo==t }}>{{ l }}</option>{% endfor %}</select></td>
+      <td><textarea name="{{ k }}_opcoes" rows="2">{{ q.lista_opcoes|join('\n') }}</textarea></td>
+      <td><input type="checkbox" name="{{ k }}_obrigatoria" value="1" {{ 'checked' if q.obrigatoria }}></td><td><input type="checkbox" name="{{ k }}_excluir" value="1"></td></tr>
+    {% endfor %}
+    </tbody></table></div>
+    <div style="padding:12px 18px"><button type="button" class="botao pequeno" id="addPerg" data-tipos='{{ tipos|tojson }}' data-ordem="{{ ((f.perguntas|map(attribute='ordem')|max) if f and f.perguntas else 0) + 10 }}">{{ ic('mais') }}Pergunta</button></div>
+  </div>
+  <div class="enviar"><span></span><button class="botao acao grande">Salvar formulário</button></div>
+</form>
+{% if f %}
+<div class="cartao bloco" id="historico" style="margin-top:18px">
+  <h3>Histórico de alterações</h3>
+  {% for h in historico %}
+  <details class="hist-item" {{ 'open' if loop.first }}><summary><b>{{ h.em|fmt }}</b> · {{ h.usuario.nome if h.usuario else '—' }} · <span class="mini">{{ h.resumo }}</span></summary>
+    <ul class="hist-lista">{% for m in h.lista %}<li>{{ m }}</li>{% endfor %}</ul></details>
+  {% else %}<div class="mini">Nenhuma alteração registrada ainda. A partir de agora, cada vez que alguém salvar este formulário, fica aqui quem mudou, quando e o quê.</div>{% endfor %}
+</div>
+<dialog class="previa-dialog" id="previa">
+  <div class="previa-topo"><b>{{ f.nome }}</b><span class="mini">é assim que o cliente vê · nada é enviado</span><button type="button" class="fantasma" onclick="this.closest('dialog').close()" aria-label="Fechar">✕</button></div>
+  <iframe id="previaQuadro" title="Pré-visualização do formulário"></iframe>
+</dialog>
+{% endif %}
+{% endblock %}

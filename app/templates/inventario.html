@@ -1,0 +1,54 @@
+{% extends "base.html" %}{% set pagina='inventario' %}
+{% block titulo %}Inventário{% endblock %}
+{% block cabeca %}<h2>Inventário de máquinas</h2><div class="sub-cab"><span class="ponto"></span>GLPI Agent{{ ' + OCS (transição)' if ocs_on }}</div>{% endblock %}
+{% block acoes %}{% from "_icones.html" import ic %}{% if u.coordena and ocs_on %}<form method="post" action="/inventario/sincronizar"><button class="botao">{{ ic('atualizar') }}Sincronizar OCS</button></form>{% endif %}{% endblock %}
+{% block conteudo %}{% from "_icones.html" import ic %}
+{% if ok.startswith('ocs-') %}<div class="aviso {{ 'erro' if ok=='ocs-erro' else 'ok' }}">{{ 'Falha ao ler o OCS — veja o log.' if ok=='ocs-erro' else 'OCS sincronizado: ' ~ ok[4:] ~ ' máquinas lidas.' }}</div>{% endif %}
+<div class="kpis seis">
+  <a href="?" class="kpi"><div class="icone t-laranja">{{ ic('maquina') }}</div><div class="val">{{ k.total }}</div><div class="rot">Máquinas</div><div class="sub">{{ k.total - k.servidores - k.notebooks }} estações · {{ k.notebooks }} notebooks</div></a>
+  <a href="?tipo=servidor&empresa_id={{ empresa_id }}" class="kpi"><div class="icone t-azul">{{ ic('cadastros') }}</div><div class="val">{{ k.servidores }}</div><div class="rot">Servidores</div></a>
+  <a href="?situacao=parada&empresa_id={{ empresa_id }}" class="kpi{{ ' destaque-alerta' if k.paradas }}"><div class="icone t-ambar">{{ ic('espera') }}</div><div class="val">{{ k.paradas }}</div><div class="rot">Sem reportar 30+ dias</div></a>
+  <a href="?situacao=sem_remoto&empresa_id={{ empresa_id }}" class="kpi"><div class="icone t-verde">{{ ic('remoto') }}</div><div class="val">{{ k.remoto }}</div><div class="rot">Com RustDesk</div><div class="sub">{{ k.total - k.remoto }} sem ID</div></a>
+  <a href="?situacao=agente&empresa_id={{ empresa_id }}" class="kpi"><div class="icone t-alerta">{{ ic('raio') }}</div><div class="val">{{ k.agente }}</div><div class="rot">Via GLPI Agent</div><div class="sub">{{ k.total - k.agente }} ainda pelo OCS/manual</div></a>
+</div>
+{% if soltas %}<div class="aviso alerta">{{ soltas|length }} TAG(s) do inventário sem empresa: {% for t, n in soltas[:12] %}<b>{{ t }}</b> ({{ n }}){{ ', ' if not loop.last }}{% endfor %}. Ligue cada TAG ao cliente em {% if u.gestor %}<a href="/admin?aba=empresas">Cadastros › Empresas</a>{% else %}Cadastros › Empresas{% endif %}.</div>{% endif %}
+<div class="cartao">
+  <form method="get" class="barra-ferr">
+    <div class="ferramentas">
+      <select name="empresa_id" style="width:240px" onchange="this.form.submit()"><option value="0">Todos os clientes</option><option value="-1" {{ 'selected' if empresa_id==-1 }}>Sem empresa</option>{% for e in empresas %}<option value="{{ e.id }}" {{ 'selected' if empresa_id==e.id }}>{{ e.nome }}</option>{% endfor %}</select>
+      <select name="tipo" style="width:150px" onchange="this.form.submit()"><option value="">Todos os tipos</option>{% for t, l in [('estacao','Estação'),('notebook','Notebook'),('servidor','Servidor')] %}<option value="{{ t }}" {{ 'selected' if tipo==t }}>{{ l }}</option>{% endfor %}</select>
+      <select name="situacao" style="width:190px" onchange="this.form.submit()"><option value="">Qualquer situação</option><option value="parada" {{ 'selected' if situacao=='parada' }}>Sem reportar 30+ dias</option><option value="sem_remoto" {{ 'selected' if situacao=='sem_remoto' }}>Sem RustDesk</option><option value="agente" {{ 'selected' if situacao=='agente' }}>Via GLPI Agent</option></select>
+    </div>
+    <div class="ferramentas"><input name="q" value="{{ q }}" placeholder="Nome, usuário, IP, série, ID remoto" style="width:260px"><button class="botao pequeno">Buscar</button></div>
+  </form>
+  <div class="rolagem">
+  <table class="tab">
+    <thead><tr><th>Computador</th><th>Cliente</th><th>Tipo</th><th>Usuário / IP</th><th>Sistema</th><th>Remoto</th><th>Último inventário</th></tr></thead>
+    <tbody>
+    {% for m in lista %}{% set d = m.dias_sem_reportar %}
+    <tr class="clicavel" onclick="location.href='/inventario/{{ m.id }}'">
+      <td><a href="/inventario/{{ m.id }}"><b>{{ m.nome }}</b></a><div class="mini">{{ m.fabricante or '' }} {{ m.modelo or '' }}</div></td>
+      <td>{{ m.empresa.nome if m.empresa else '' }}{% if not m.empresa %}<span class="mini">{{ m.tag or 'sem TAG' }}</span>{% endif %}</td>
+      <td><span class="etiqueta {{ 'info' if m.tipo=='servidor' }}">{{ {'estacao':'Estação','notebook':'Notebook','servidor':'Servidor'}[m.tipo] }}</span></td>
+      <td>{{ m.usuario or '—' }}<div class="mini num">{{ (m.ip or '')[:30] }}</div></td>
+      <td class="mini">{{ (m.so or '—')|replace('Microsoft ','') }}{% if m.ram_mb %}<br>{{ m.ram_mb|mb }} RAM{% endif %}</td>
+      <td>{% if m.rustdesk_id %}<a class="botao pequeno conectar" href="rustdesk://connection/new/{{ m.rustdesk_id }}" onclick="event.stopPropagation()" title="Conectar pelo RustDesk">{{ ic('remoto') }}{{ m.rustdesk_id }}</a>{% else %}<span class="mini">—</span>{% endif %}</td>
+      <td class="num {{ 'txt-erro' if d is not none and d >= 30 else ('txt-alerta' if d is not none and d >= 7 else '') }}">{{ m.ultimo_inventario|fmt if m.ultimo_inventario else '—' }}<div class="mini">{{ {'agente':'GLPI Agent','ocs':'OCS','manual':'manual'}[m.origem] }}</div></td>
+    </tr>
+    {% else %}<tr><td colspan="7" class="vazio">Nenhuma máquina. Instale o GLPI Agent nos clientes (instruções em Cadastros › Empresas){{ ' ou sincronize o OCS' if ocs_on }}.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% if total > lista|length %}<div class="mini" style="padding:12px 18px">Mostrando {{ lista|length }} de {{ total }} — use os filtros para refinar.</div>{% endif %}
+</div>
+<details class="cartao bloco"><summary><b>Cadastrar máquina manualmente</b> <span class="mini">(sem agente: impressora de rede, servidor físico…)</span></summary>
+  <form method="post" action="/inventario/nova" class="grade-tarefa" style="margin-top:12px">
+    <div class="campo"><label>Nome</label><input name="nome" required></div>
+    <div class="campo"><label>Cliente</label><select name="empresa_id">{% for e in empresas %}<option value="{{ e.id }}">{{ e.nome }}</option>{% endfor %}</select></div>
+    <div class="campo"><label>Tipo</label><select name="tipo"><option value="estacao">Estação</option><option value="notebook">Notebook</option><option value="servidor">Servidor</option></select></div>
+    <div class="campo"><label>ID RustDesk</label><input name="rustdesk_id"></div>
+    <div class="campo"><label>Usuário</label><input name="usuario"></div>
+    <div class="campo"><label>&nbsp;</label><button class="botao acao">Cadastrar</button></div>
+  </form>
+</details>
+{% endblock %}

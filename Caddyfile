@@ -1,0 +1,8 @@
+# HTTPS automático (Let's Encrypt). Aponte o DNS do domínio para o servidor antes de subir.
+atendimento.onewayit.com.br {
+	encode gzip
+	request_body {
+		max_size 50MB
+	}
+	reverse_proxy app:8070
+}

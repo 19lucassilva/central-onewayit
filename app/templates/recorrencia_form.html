@@ -1,0 +1,72 @@
+{% extends "base.html" %}{% set pagina='recorrencias' %}{% block titulo %}{{ r.nome or r.titulo or 'Nova rotina' }}{% endblock %}
+{% block cabeca %}<h2>{{ r.nome or r.titulo if r.id else 'Nova rotina recorrente' }}</h2>{% if r.id %}<div class="sub-cab"><span class="ponto"></span>{{ 'Ativa' if r.ativo else 'Pausada' }}{% if r.glpi_id %} · importada do GLPI (#{{ r.glpi_id }}){% endif %}</div>{% endif %}{% endblock %}
+{% block acoes %}{% from "_icones.html" import ic %}<a class="botao suave" href="/recorrencias?empresa_id={{ r.empresa_id or 0 }}">{{ ic('voltar') }}{{ r.empresa.nome if r.empresa else 'Recorrências' }}</a>
+{% if r.id %}<form method="post" action="/recorrencias/{{ r.id }}/executar" onsubmit="return confirm('Abrir agora um chamado desta rotina? A próxima data agendada não muda.')"><button class="botao">▶ Gerar agora</button></form>{% endif %}{% endblock %}
+{% block conteudo %}
+{% if request.query_params.get('ok') == 'salvo' %}<div class="aviso ok">Rotina salva. Próxima execução: <b>{{ r.proxima_execucao|fmt }}</b>.</div>{% endif %}
+<div class="duas">
+<form method="post" action="/recorrencias/{{ r.id }}" class="cartao" style="padding:20px;display:flex;flex-direction:column;gap:10px">
+  <div class="campo"><label>Nome da rotina</label><input name="nome" value="{{ r.nome or '' }}" placeholder="AGA - Verificação de ambiente - Segunda"></div>
+  <div class="campo"><label>Título do chamado</label><input name="titulo" value="{{ r.titulo or '' }}" required placeholder="Verificação de ambiente - AGA"></div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+    <div class="campo"><label>Cliente</label><select name="empresa_id" required><option value="">—</option>{% for e in empresas %}<option value="{{ e.id }}" {{ 'selected' if r.empresa_id==e.id }}>{{ e.nome }}</option>{% endfor %}</select></div>
+    <div class="campo"><label>Categoria</label><select data-busca="Digite para buscar a categoria: senha, impressora, VPN…" name="categoria_id"><option value="0">—</option>{% for s in servicos %}<optgroup label="{{ s.nome }}">{% for it in s.itens %}<option value="{{ it.id }}" {{ 'selected' if r.categoria_id==it.id }}>{{ it.nome }}</option>{% endfor %}</optgroup>{% endfor %}</select></div>
+    <div class="campo"><label>Requerente</label><select name="solicitante_id"><option value="0">— gestor padrão</option>{% for t in usuarios %}<option value="{{ t.id }}" {{ 'selected' if r.solicitante_id==t.id }}>{{ t.nome }}</option>{% endfor %}</select></div>
+    <div class="campo"><label>Observadores (opcional)</label>
+      <div id="obsLista" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px">{% for t in usuarios if t.id in r.observadores_ids %}<span class="obs-chip" style="display:inline-flex;align-items:center;gap:6px;background:var(--superficie-2);border:1px solid var(--linha);border-radius:999px;padding:3px 6px 3px 10px;font-size:13px">{{ t.nome }}<input type="hidden" name="observadores" value="{{ t.id }}"><button type="button" class="obs-tirar" aria-label="Remover {{ t.nome }}" title="Remover" style="border:0;background:none;cursor:pointer;color:var(--tinta-suave);font-size:15px;line-height:1;padding:0 2px">×</button></span>{% endfor %}<span id="obsVazio" class="mini" style="color:var(--tinta-suave){{ ';display:none' if r.observadores_ids }}">Nenhum observador.</span></div>
+      <select id="obsAdd" data-busca="Adicionar observador: digite o nome…"><option value="">—</option>{% for t in usuarios %}<option value="{{ t.id }}">{{ t.nome }}</option>{% endfor %}</select>
+    </div>
+  </div>
+  <fieldset class="cartao" style="padding:12px 14px;display:grid;grid-template-columns:1fr 1fr;gap:10px;border:1px solid var(--linha)">
+    <legend class="mini" style="padding:0 6px">Atribuição — quem recebe o chamado</legend>
+    <div class="campo"><label>Grupo</label><select name="grupo_id"><option value="0">— pelas regras</option>{% for g in grupos %}<option value="{{ g.id }}" {{ 'selected' if r.grupo_id==g.id }}>{{ g.nome }}</option>{% endfor %}</select></div>
+    <div class="campo"><label>Técnicos</label><select name="tecnicos_sel" multiple size="4">{% for t in tecnicos %}<option value="{{ t.id }}" {{ 'selected' if t.id in r.tecnicos_ids }}>{{ t.nome }}</option>{% endfor %}</select></div>
+    <div class="mini" style="grid-column:1/-1">Só grupo: o chamado cai na fila do grupo (ou no rodízio). Com técnicos: o primeiro é o responsável e os demais entram como técnicos adicionais. Sem nada: valem as regras de negócio. Ctrl+clique para marcar mais de um.</div>
+  </fieldset>
+  <div style="display:grid;grid-template-columns:1.3fr 1fr .7fr 1fr;gap:10px">
+    <div class="campo"><label>Periodicidade</label><select name="periodicidade">{% for k, p in periodos.items() %}<option value="{{ k }}" {{ 'selected' if r.periodicidade==k }}>{{ p[2] }}</option>{% endfor %}</select></div>
+    <div class="campo"><label>A partir de</label><input name="inicio" type="date" value="{{ ini.strftime('%Y-%m-%d') }}" required></div>
+    <div class="campo"><label>Hora</label><input name="hora" type="time" value="{{ ini.strftime('%H:%M') }}"></div>
+    <div class="campo"><label>Até (opcional)</label><input name="fim" type="date" value="{{ fim_br.strftime('%Y-%m-%d') if fim_br else '' }}"></div>
+  </div>
+  <div class="mini">A série é contada a partir da data inicial: “mensal” a partir de 15/03 abre todo dia 15; “semanal” a partir de uma segunda abre toda segunda.</div>
+  <label class="opcao"><input type="checkbox" name="dias_uteis" value="true" {{ 'checked' if r.dias_uteis }}>Só dias úteis (sábado/domingo passa para segunda)</label>
+  <label class="opcao"><input type="checkbox" name="planejado" value="true" {{ 'checked' if r.planejado }}>Abre como Planejado (SLA parado até alguém tirar do Planejado; para rotinas que duram o mês, como plantão)</label>
+  <label class="opcao"><input type="checkbox" name="ativo" value="true" {{ 'checked' if r.ativo }}>Ativa</label>
+  <div class="campo"><label>Descrição do chamado</label><textarea name="descricao" rows="7">{{ r.descricao or '' }}</textarea></div>
+  <div class="campo"><label>Formulário de verificação</label><select name="formulario_id"><option value="0">Nenhum</option>{% for fv in verificacoes %}<option value="{{ fv.id }}" {{ 'selected' if r.formulario_id == fv.id }}>{{ fv.nome }}</option>{% endfor %}</select>
+    <span class="mini">O chamado gerado já abre com este formulário e só pode ser solucionado depois de preenchido.</span></div>
+  <div class="campo"><label>Checklist (um item por linha)</label><textarea name="checklist" rows="4" placeholder="Conferir último backup&#10;Testar restauração de 1 arquivo">{{ r.checklist or '' }}</textarea></div>
+  <button class="botao acao">Salvar rotina</button>
+</form>
+<div class="cartao" style="padding:20px">
+  <h3>Situação</h3>
+  {% if r.id %}<table class="tab"><tbody>
+    <tr><td>Próxima execução</td><td class="num"><b>{{ r.proxima_execucao|fmt if r.ativo else 'pausada' }}</b></td></tr>
+    <tr><td>Última execução</td><td class="num">{{ r.ultima_execucao|fmt or '—' }}</td></tr>
+  </tbody></table>
+  <h3 style="margin-top:16px">Chamados gerados</h3>
+  <table class="tab"><tbody>{% for c in chamados %}<tr><td><a href="/chamados/{{ c.id }}">#{{ c.id }}</a></td><td>{{ c.titulo }}</td><td class="num">{{ c.aberto_em|fmt }}</td><td>{{ c.status_label }}</td></tr>
+  {% else %}<tr><td style="color:var(--tinta-suave)">Nenhum chamado gerado na Central ainda.</td></tr>{% endfor %}</tbody></table>
+  {% else %}<p class="mini">Preencha e salve; a primeira execução será na data e hora iniciais (ou na próxima da série, se a data já passou).</p>{% endif %}
+</div>
+</div>
+<script>
+(function(){   // observadores da rotina: só quem foi incluído aparece; inclui e remove manualmente (11/11/2026)
+  var lista=document.getElementById('obsLista'), vazio=document.getElementById('obsVazio'), sel=document.getElementById('obsAdd');
+  if(!lista||!sel) return;
+  function atualizar(){ vazio.style.display = lista.querySelector('.obs-chip') ? 'none' : ''; }
+  lista.addEventListener('click', function(e){ var b=e.target.closest('.obs-tirar'); if(b){ b.parentNode.remove(); atualizar(); } });
+  sel.addEventListener('change', function(){
+    var id=sel.value, op=sel.options[sel.selectedIndex]; sel.value='';
+    if(!id || lista.querySelector('input[value="'+id+'"]')) return;
+    var c=document.createElement('span'); c.className='obs-chip'; c.style.cssText=lista.querySelector('.obs-chip')?lista.querySelector('.obs-chip').style.cssText:'display:inline-flex;align-items:center;gap:6px;background:var(--superficie-2);border:1px solid var(--linha);border-radius:999px;padding:3px 6px 3px 10px;font-size:13px';
+    c.append(document.createTextNode(op.textContent));
+    var h=document.createElement('input'); h.type='hidden'; h.name='observadores'; h.value=id; c.append(h);
+    var x=document.createElement('button'); x.type='button'; x.className='obs-tirar'; x.title='Remover'; x.setAttribute('aria-label','Remover '+op.textContent); x.textContent='×';
+    x.style.cssText='border:0;background:none;cursor:pointer;color:var(--tinta-suave);font-size:15px;line-height:1;padding:0 2px'; c.append(x);
+    lista.insertBefore(c, vazio); atualizar();
+  });
+})();
+</script>
+{% endblock %}

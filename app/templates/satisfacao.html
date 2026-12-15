@@ -1,0 +1,52 @@
+{% extends "base.html" %}{% set pagina='satisfacao' %}
+{% block titulo %}Satisfação{% endblock %}
+{% block cabeca %}<h2>Satisfação dos clientes</h2><div class="sub-cab"><span class="ponto"></span>Avaliação em 1 clique no e-mail de solução (CSAT) e pesquisa trimestral de recomendação (NPS).</div>{% endblock %}
+{% block acoes %}<div class="abas">{% for d in [30, 90, 180, 365] %}<a href="?dias={{ d }}" class="{{ 'on' if dias == d }}">{{ d }} dias</a>{% endfor %}</div>{% endblock %}
+{% block conteudo %}
+{% macro pct(v) %}{{ '—' if v is none else v ~ '%' }}{% endmacro %}
+<div class="grade-kpi" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px">
+  <div class="cartao" style="padding:14px 16px"><div class="mini">CSAT (satisfeitos)</div><div style="font:700 28px Poppins">{{ pct(csat.csat) }}</div><div class="mini">{{ csat.satisfeitos }} 🙂 · {{ csat.neutros }} 😐 · {{ csat.insatisfeitos }} 😞</div></div>
+  <div class="cartao" style="padding:14px 16px"><div class="mini">Avaliações recebidas</div><div style="font:700 28px Poppins">{{ csat.total }}</div><div class="mini">de {{ pedidos }} chamados solucionados ({{ pct((100 * csat.total / pedidos)|round|int if pedidos else none) }})</div></div>
+  {% set n = nps_tri[0] if nps_tri else none %}
+  <div class="cartao" style="padding:14px 16px"><div class="mini">NPS {{ n.trimestre if n else '' }}</div><div style="font:700 28px Poppins">{{ '—' if not n or n.nps is none else n.nps }}</div><div class="mini">{% if n %}{{ n.respostas }} respostas de {{ n.enviados }} ({{ pct(n.taxa) }}){% else %}primeira pesquisa: 1º dia útil a partir de {{ '%02d'|format(conf_pq.nps_dia) }}/01{% endif %}</div></div>
+</div>
+
+<div class="grade2" style="margin-top:16px;align-items:start">
+  <section class="cartao">
+    <div class="barra-topo" style="padding:14px 16px 0"><h3>Por técnico</h3></div>
+    <div class="rolagem"><table class="tab"><thead><tr><th>Técnico</th><th class="num">Avaliações</th><th class="num">🙂</th><th class="num">😐</th><th class="num">😞</th><th class="num">CSAT</th></tr></thead><tbody>
+    {% for l in por_tecnico %}<tr><td>{{ l.nome }}</td><td class="num">{{ l.total }}</td><td class="num">{{ l.satisfeitos }}</td><td class="num">{{ l.neutros }}</td><td class="num">{{ l.insatisfeitos }}</td><td class="num"><b>{{ pct(l.csat) }}</b></td></tr>
+    {% else %}<tr><td colspan="6" class="mini">Nenhuma avaliação no período.</td></tr>{% endfor %}</tbody></table></div>
+  </section>
+  <section class="cartao">
+    <div class="barra-topo" style="padding:14px 16px 0"><h3>Por cliente</h3></div>
+    <div class="rolagem"><table class="tab"><thead><tr><th>Cliente</th><th class="num">Avaliações</th><th class="num">🙂</th><th class="num">😐</th><th class="num">😞</th><th class="num">CSAT</th></tr></thead><tbody>
+    {% for l in por_empresa %}<tr><td>{{ l.nome }}</td><td class="num">{{ l.total }}</td><td class="num">{{ l.satisfeitos }}</td><td class="num">{{ l.neutros }}</td><td class="num">{{ l.insatisfeitos }}</td><td class="num"><b>{{ pct(l.csat) }}</b></td></tr>
+    {% else %}<tr><td colspan="6" class="mini">Nenhuma avaliação no período.</td></tr>{% endfor %}</tbody></table></div>
+  </section>
+</div>
+
+<section class="cartao" style="margin-top:16px">
+  <div class="barra-topo" style="padding:14px 16px 0"><h3>Comentários das avaliações</h3></div>
+  <div class="rolagem"><table class="tab"><tbody>
+  {% for c in comentarios %}<tr><td style="white-space:nowrap">{{ {1:'😞',2:'😞',3:'😐',4:'🙂',5:'🙂'}[c.avaliacao] }}</td><td><a href="/chamados/{{ c.id }}">#{{ c.id }}</a> <span class="mini">{{ c.empresa.nome if c.empresa }} · {{ c.tecnico.nome_pessoa if c.tecnico }}</span><div>{{ c.avaliacao_comentario }}</div></td><td class="num mini">{{ (c.avaliado_em or c.fechado_em)|fmt }}</td></tr>
+  {% else %}<tr><td class="mini">Nenhum comentário no período.</td></tr>{% endfor %}</tbody></table></div>
+</section>
+
+<div class="grade2" style="margin-top:16px;align-items:start">
+  <section class="cartao">
+    <div class="barra-topo" style="padding:14px 16px 0"><h3>NPS por trimestre</h3></div>
+    <div class="rolagem"><table class="tab"><thead><tr><th>Trimestre</th><th class="num">Enviadas</th><th class="num">Respostas</th><th class="num">Promotores</th><th class="num">Neutros</th><th class="num">Detratores</th><th class="num">NPS</th></tr></thead><tbody>
+    {% for t in nps_tri %}<tr><td>{{ t.trimestre }}</td><td class="num">{{ t.enviados }}</td><td class="num">{{ t.respostas }} ({{ pct(t.taxa) }})</td><td class="num">{{ t.promotores }}</td><td class="num">{{ t.neutros }}</td><td class="num">{{ t.detratores }}</td><td class="num"><b>{{ '—' if t.nps is none else t.nps }}</b></td></tr>
+    {% else %}<tr><td colspan="7" class="mini">A primeira pesquisa sai no 1º dia útil a partir de {{ '%02d'|format(conf_pq.nps_dia) }}/01, para quem teve chamado fechado no trimestre anterior. Depois, em abril, julho e outubro.</td></tr>{% endfor %}</tbody></table></div>
+    <div class="mini" style="padding:8px 16px 14px">Promotores: notas 9 e 10 · Neutros: 7 e 8 · Detratores: 0 a 6 · NPS = % promotores − % detratores (de −100 a 100).</div>
+  </section>
+  <section class="cartao">
+    <div class="barra-topo" style="padding:14px 16px 0"><h3>NPS por cliente · último trimestre</h3></div>
+    <div class="rolagem"><table class="tab"><thead><tr><th>Cliente</th><th class="num">Respostas</th><th class="num">NPS</th></tr></thead><tbody>
+    {% for l in nps_emp %}<tr><td>{{ l.nome }}</td><td class="num">{{ l.respostas }} de {{ l.enviados }}</td><td class="num"><b>{{ '—' if l.nps is none else l.nps }}</b></td></tr>
+    {% else %}<tr><td colspan="3" class="mini">Sem pesquisa ainda.</td></tr>{% endfor %}</tbody></table></div>
+    {% if nps_coment %}<div style="padding:0 16px 14px">{% for r in nps_coment %}<div class="mini" style="margin-top:8px"><b>{{ r.nota }}</b> · {{ r.empresa.nome if r.empresa }} · {{ r.usuario.nome_pessoa if r.usuario }}: {{ r.comentario }}</div>{% endfor %}</div>{% endif %}
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,25 @@
+{% extends "base.html" %}{% set pagina='buscas' %}
+{% block titulo %}Regras de busca{% endblock %}
+{% block cabeca %}<div class="rotulo">Configuração</div><h2>Regras de busca</h2>{% endblock %}
+{% block acoes %}{% from "_icones.html" import ic %}<a href="/chamados" class="botao acao">{{ ic('busca') }}Nova busca</a>{% endblock %}
+{% block conteudo %}{% from "_icones.html" import ic %}
+{% if ok == 'padrao' %}<div class="aviso ok">Busca padrão de Chamados atualizada.</div>{% endif %}
+<div class="aviso">Monte a busca em <a href="/chamados">Chamados</a> e use <b>Salvar esta busca</b>: a busca nova vira a sua <b>padrão</b> (é a que abre ao entrar em Chamados). Troque o padrão aqui, na coluna Padrão. Cada técnico vê e gerencia só as regras que criou; o gestor vê as de todo mundo. Ao voltar para Chamados, a lista abre na última busca feita na tela (até fechar o navegador).</div>
+<div class="duas">
+<div class="cartao"><table class="tab"><thead><tr><th>Nº</th><th>Regra de busca</th><th>Dono</th><th>Resultados</th><th>Padrão</th><th></th></tr></thead><tbody>
+{% for b in lista %}<tr class="{{ 'sel' if ed and ed.id==b.id }}"><td class="num">{{ b.ordem }}</td><td><a href="/chamados?{{ b.consulta }}"><b>{{ b.nome }}</b></a><div class="mini cons">{{ b.consulta|replace('&', ' · ')|truncate(110) }}</div></td>
+<td class="mini">{{ b.usuario.nome }}</td><td class="num">{{ contagem.get(b.id) if contagem.get(b.id) is not none else '—' }}</td>
+<td>{% if b.id == padrao_id %}<span class="etiqueta ok">{{ ic('estrela') }} padrão</span>{% elif b.usuario_id == u.id %}<form method="post" action="/buscas/padrao" style="display:inline"><input type="hidden" name="busca_id" value="{{ b.id }}"><button class="botao pequeno suave">Usar como padrão</button></form>{% endif %}</td>
+<td style="white-space:nowrap"><a href="/chamados?{{ b.consulta }}" class="botao pequeno">Abrir</a>{% if b.usuario_id == u.id or u.gestor %}<a href="?editar={{ b.id }}" class="botao pequeno suave">Editar</a><form method="post" action="/buscas/{{ b.id }}/excluir" style="display:inline" onsubmit="return confirm('Excluir esta regra de busca?')"><button class="botao pequeno suave">Excluir</button></form>{% endif %}</td></tr>
+{% else %}<tr><td colspan="6" class="vazio">Nenhuma regra de busca salva ainda.</td></tr>{% endfor %}</tbody></table>
+<div class="padrao-sistema"><span class="mini">{% if padrao_id %}Chamados abre com a sua busca padrão.{% else %}Chamados abre com o padrão do sistema (não solucionados).{% endif %}</span>
+{% if padrao_id %}<form method="post" action="/buscas/padrao" style="display:inline"><input type="hidden" name="busca_id" value="0"><button class="botao pequeno suave">Voltar ao padrão do sistema</button></form>{% endif %}</div></div>
+{% if ed %}
+<form method="post" action="/buscas" class="cartao bloco"><h3>Editar regra de busca</h3><input type="hidden" name="id" value="{{ ed.id }}">
+  <div class="campo"><label>Nome</label><input name="nome" required value="{{ ed.nome }}"></div>
+  <div class="campo"><label>Número (ordem no menu)</label><input name="ordem" type="number" value="{{ ed.ordem }}"></div>
+  <div class="campo"><label>Critérios (cole o endereço da busca para trocar)</label><textarea name="consulta" rows="4">{{ ed.consulta }}</textarea></div>
+  <div class="ferramentas"><button class="botao acao">Salvar</button><a href="/buscas" class="botao suave">Cancelar</a></div></form>
+{% endif %}
+</div>
+{% endblock %}

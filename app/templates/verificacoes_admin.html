@@ -1,0 +1,27 @@
+{% extends "base.html" %}{% set pagina='adm-verificacoes' %}
+{% block titulo %}Verificações de ambiente{% endblock %}
+{% block cabeca %}<div class="rotulo">Configuração · Gestão</div><h2>Verificações de ambiente</h2><div class="sub-cab"><span class="ponto"></span>Checklists dos clientes preenchidos dentro dos chamados das recorrências (antes no Microsoft Forms)</div>{% endblock %}
+{% block acoes %}{% from "_icones.html" import ic %}<a href="/admin/formularios/0?uso=verificacao" class="botao acao">{{ ic('mais') }}Nova verificação</a>{% endblock %}
+{% block conteudo %}{% from "_icones.html" import ic %}
+<div class="aviso">Só a gestão edita estes formulários. No chamado, preenche quem é do grupo do chamado, o técnico atribuído ou a gestão. As evidências anexadas nas verificações ficam guardadas por 15 dias e depois são apagadas sozinhas (as respostas continuam no chamado). Cada alteração fica no histórico do formulário e vale a partir do próximo chamado gerado pela recorrência. Para ligar um formulário a uma rotina, abra a recorrência e escolha o “Formulário de verificação”.</div>
+<div class="cartao">
+  <div class="cartao-topo"><h3>{{ forms|length }} formulário{{ 's' if forms|length != 1 }}</h3><input type="search" class="topo-filtro" placeholder="Buscar cliente" oninput="var t=this.value.toLowerCase();document.querySelectorAll('#tabVerif tbody tr').forEach(function(r){r.hidden=r.textContent.toLowerCase().indexOf(t)<0})"></div>
+  <div class="rolagem"><table class="tab" id="tabVerif">
+    <thead><tr><th>Formulário</th><th>Cliente</th><th>Perguntas</th><th>Evidências</th><th>Recorrências ligadas</th><th>Envios</th><th>Último envio</th><th></th></tr></thead>
+    <tbody>
+    {% for f in forms %}
+    <tr{% if not f.ativo %} class="apagado"{% endif %}>
+      <td><b>{{ f.nome }}</b>{% if not f.ativo %} <span class="etiqueta">inativo</span>{% endif %}</td>
+      <td>{{ f.empresa.nome if f.empresa else '—' }}</td>
+      <td>{{ f.perguntas|length }}</td>
+      <td>{{ f.perguntas|selectattr('tipo', 'equalto', 'arquivo')|list|length }}</td>
+      <td>{% for r in recs.get(f.id, []) %}<a href="/recorrencias/{{ r.id }}" class="mini">{{ r.nome or r.titulo }}</a>{{ '' if r.ativo else ' (pausada)' }}{{ ',' if not loop.last }} {% else %}<span class="mini txt-erro">nenhuma</span>{% endfor %}</td>
+      <td>{{ envios.get(f.id, 0) }}</td>
+      <td>{{ ultimo.get(f.id)|fmt if ultimo.get(f.id) else '—' }}</td>
+      <td class="acoes-linha"><a href="/admin/formularios/{{ f.id }}" class="botao pequeno">{{ ic('documento') }}Editar</a></td>
+    </tr>
+    {% else %}<tr><td colspan="8" class="vazio">Nenhum formulário de verificação cadastrado.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+</div>
+{% endblock %}

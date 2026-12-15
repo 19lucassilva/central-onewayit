@@ -1,0 +1,2 @@
+{% set cls = {'novo':'acao', 'em_atendimento':'info', 'planejado':'roxo', 'aguardando_cliente':'alerta', 'resolvido':'ok', 'fechado':''}[c.status.value] %}
+<span class="etiqueta {{ cls }}">{{ ('Aguardando você' if c.status.value=='aguardando_cliente' else 'Aguardando sua aprovação') if (c.status.value in ('aguardando_cliente','resolvido') and not u.interno) else c.status_label }}</span>

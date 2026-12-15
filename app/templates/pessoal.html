@@ -1,0 +1,35 @@
+{% extends "base.html" %}{% set pagina='pessoal' %}
+{% block titulo %}Visão pessoal{% endblock %}
+{% block cabeca %}<div class="rotulo">{{ agora|fmt(False) }}</div><h2>Visão pessoal</h2>{% endblock %}
+{% block acoes %}{% from "_icones.html" import ic %}<a href="/conta?aba=pessoal" class="botao suave">{{ ic('cadastros') }}Escolher quadros</a>{% endblock %}
+{% block conteudo %}{% from "_icones.html" import ic %}
+{% macro lista_ch(itens, vazio, extra='') %}
+  {% if itens %}<div class="lista-compacta">{% for c in itens %}<a href="/chamados/{{ c.id }}"><span class="n">#{{ c.id }}</span><span class="t"><b>{{ c.titulo }}</b><span class="mini">{{ c.empresa.nome if c.empresa }}{% if extra=='sla' and c.sla_solucao_em %} · SLA {{ c.sla_solucao_em|fmt }}{% endif %}</span></span>{% include "_status.html" %}</a>{% endfor %}</div>
+  {% else %}<div class="mini">{{ vazio }}</div>{% endif %}
+{% endmacro %}
+{% if not blocos %}<div class="aviso">Nenhum quadro escolhido. <a href="/conta?aba=pessoal">Escolha os quadros</a> em Minhas configurações.</div>{% endif %}
+{% if 'horas' in blocos %}
+<div class="kpis">
+  <div class="kpi"><div class="icone t-laranja">{{ ic('relogio') }}</div><div class="val">{{ dados.horas.hoje|horas }}</div><div class="rot">Minhas horas hoje</div></div>
+  <div class="kpi"><div class="icone t-azul">{{ ic('relogio') }}</div><div class="val">{{ dados.horas.semana|horas }}</div><div class="rot">Nesta semana</div></div>
+  <div class="kpi"><div class="icone t-azul">{{ ic('dashboard') }}</div><div class="val">{{ dados.horas.mes|horas }}</div><div class="rot">Neste mês</div></div>
+</div>
+{% endif %}
+<div class="blocos-pessoal">
+{% for b in blocos if b != 'horas' %}
+  {% set itens = dados.get(b) or [] %}
+  <div class="cartao bloco bloco-pessoal">
+    <h3>{{ BLOCOS[b] }} <span class="bolinha">{{ itens|length }}</span></h3>
+    {% if b == 'tarefas' %}
+      {% if itens %}<div class="lista-compacta">{% for t in itens %}<a href="/chamados/{{ t.chamado_id }}"><span class="n">#{{ t.chamado_id }}</span><span class="t"><b>{{ (t.descricao or '')|striptags|truncate(90) or t.chamado.titulo }}</b><span class="mini">{{ t.chamado.empresa.nome if t.chamado.empresa }} · {{ t.inicio|fmt }}</span></span><span class="mini">{{ t.minutos|horas }}</span></a>{% endfor %}</div>
+      {% else %}<div class="mini">Nenhuma tarefa a fazer.</div>{% endif %}
+    {% elif b == 'licencas' %}
+      {% if itens %}<div class="lista-compacta">{% for l in itens %}<a href="/licencas?empresa_id={{ l.empresa_id }}"><span class="n">{{ l.vencimento|fmt }}</span><span class="t"><b>{{ l.produto }}</b><span class="mini">{{ l.empresa.nome }}</span></span><span class="etiqueta {{ 'erro' if l.dias_restantes < 0 else 'alerta' }}">{{ 'vencida' if l.dias_restantes < 0 else l.dias_restantes ~ ' dias' }}</span></a>{% endfor %}</div>
+      {% else %}<div class="mini">Nenhuma licença vencendo.</div>{% endif %}
+    {% else %}
+      {{ lista_ch(itens, {'atendendo':'Nenhum chamado em atendimento com você.','sla':'Nenhum SLA vencido ou vencendo.','pendentes':'Nenhum chamado aguardando o cliente.','aprovacao':'Nada aguardando aprovação.','grupos':'Fila dos seus grupos vazia.','observador':'Você não observa nenhum chamado aberto.'}[b], 'sla' if b=='sla' else '') }}
+    {% endif %}
+  </div>
+{% endfor %}
+</div>
+{% endblock %}

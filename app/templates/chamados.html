@@ -1,0 +1,103 @@
+{% extends "base.html" %}{% set pagina='chamados' %}
+{% block titulo %}Chamados{% endblock %}
+{% block cabeca %}<h2>Chamados</h2><div class="sub-cab"><span class="ponto"></span>{{ total }} resultado{{ 's' if total != 1 }}</div>{% endblock %}
+{% block acoes %}{% from "_icones.html" import ic %}<a href="/chamados/novo" class="botao acao">{{ ic('novo') }}Criar chamado</a>{% endblock %}
+{% block conteudo %}{% from "_icones.html" import ic, sel_duracao %}{% from "_tabela.html" import tabela %}<span data-auto-atualizar="60" hidden></span>
+{% set qbase = namespace(v='') %}{% for k in crit %}{% set qbase.v = qbase.v ~ ('&' if not loop.first else '') ~ 'l=' ~ k.l ~ '&c=' ~ k.c ~ '&o=' ~ k.o ~ '&v=' ~ (k.v|urlencode) %}{% endfor %}
+{% set qsem = namespace(v='') %}{% for k in crit if k.c != 'status' %}{% set qsem.v = qsem.v ~ '&l=' ~ k.l ~ '&c=' ~ k.c ~ '&o=' ~ k.o ~ '&v=' ~ (k.v|urlencode) %}{% endfor %}
+{% if not crit %}{% set qbase.v = 'l=and&c=status&o=eq&v=nao_solucionado' %}{% endif %}
+{% if salva and busca_padrao %}<div class="aviso ok">Busca <b>{{ busca_padrao.nome }}</b> salva e definida como padrão: é ela que abre ao entrar em Chamados. Para trocar, use <a href="/buscas">Configuração › Regras de busca</a>.</div>
+{% elif busca_padrao %}<div class="aviso padrao-busca">{{ ic('estrela') }}Busca padrão: <b>{{ busca_padrao.nome }}</b> · <a href="/buscas">trocar em Configuração › Regras de busca</a></div>{% endif %}
+{% set mq = request.query_params.get('massa', '') %}{% if mq %}{% set partes = mq.rsplit('-', 1) %}
+  {% if mq == 'erro-alvo' %}<div class="aviso erro">Para unir, informe o número de um chamado de destino que exista.</div>
+  {% else %}<div class="aviso {{ 'alerta' if request.query_params.get('massa_erros') else 'ok' }}"><b>{{ ACOES_MASSA.get(partes[0], partes[0]) }}</b>: {{ partes[1] }} chamado(s) atualizado(s).{% if request.query_params.get('massa_erros') %} {{ request.query_params.get('massa_erros') }} não puderam: {{ request.query_params.get('massa_det') }}{% endif %}</div>{% endif %}
+{% endif %}
+<form method="get" class="cartao criterios" id="fBusca">
+  <div class="crit-topo"><b>{{ ic('busca') }} Critérios de busca</b><span class="mini">regras avaliadas da esquerda para a direita, como no GLPI</span>
+    <span class="espaco"></span>
+    {% if buscas %}<select onchange="if(this.value)location.href='/chamados?'+this.value" class="sel-buscas"><option value="">Regras de busca salvas…</option>{% for b in buscas %}<option value="{{ b.consulta }}">{{ b.nome }}{{ ' · ' ~ b.usuario.nome_pessoa if b.usuario_id != u.id else '' }}</option>{% endfor %}</select>{% endif %}
+    <details class="salvar-busca"><summary class="botao pequeno">{{ ic('estrela') }}Salvar esta busca</summary>
+      <div class="salvar-pop"><input form="fSalvar" name="nome" placeholder="Nome da regra de busca" required><button form="fSalvar" class="botao pequeno acao">Salvar</button></div></details>
+  </div>
+  <div id="linhas">
+  {% for k in crit %}
+  <div class="crit-linha">
+    <select name="l" class="lig" {{ 'style=visibility:hidden' if loop.first }}>{% for kk, vv in LIGACOES.items() %}<option value="{{ kk }}" {{ 'selected' if k.l==kk }}>{{ vv }}</option>{% endfor %}</select>
+    <select name="c" class="campo-sel">{% for kk, vv in CAMPOS_BUSCA.items() %}<option value="{{ kk }}" {{ 'selected' if k.c==kk }}>{{ vv[0] }}</option>{% endfor %}</select>
+    <select name="o" class="op-sel" data-atual="{{ k.o }}"></select>
+    <span class="valor" data-atual="{{ k.v }}"></span>
+    <button type="button" class="fantasma remover" title="Remover critério">×</button>
+  </div>
+  {% endfor %}
+  </div>
+  <div class="crit-acoes">
+    <button type="button" class="botao pequeno" id="addCrit">{{ ic('mais') }}Regra</button>
+    <span class="espaco"></span>
+    <a href="/chamados?l=and&c=status&o=eq&v=nao_solucionado" class="botao pequeno suave">Redefinir</a>
+    <a href="/chamados?l=and&c=id&o=gt&v=0" class="botao pequeno suave">Mostrar todos</a>
+    <button class="botao pequeno acao">Pesquisar</button>
+  </div>
+  <input type="hidden" name="s" value="{{ s }}"><input type="hidden" name="d" value="{{ d }}"><input type="hidden" name="pp" value="{{ pp }}">
+</form>
+<div class="cartao">
+  <div class="barra-ferr" style="justify-content:flex-start">
+    <div class="ferramentas">
+      <button type="button" class="botao pequeno" id="btAcoes" onclick="abrirAcoesMassa()" disabled title="Marque os chamados na lista">{{ ic('raio') }}Ações <span class="mini" id="nSel"></span></button>
+      <a href="/lixeira" class="botao pequeno suave" title="Chamados excluídos nos últimos 30 dias">{{ ic('sair') }}Lixeira{% if n_lixeira %} <span class="bolinha">{{ n_lixeira }}</span>{% endif %}</a>
+    </div>
+  </div>
+  {{ tabela(lista, u, qbase=qbase.v, qsem=qsem.v, ordem={'s': s, 'd': d, 'q': qbase.v ~ '&pp=' ~ pp}, vazio='Nenhum chamado com esses critérios.', selecao=true) }}
+  <div class="rodape-lista">
+    <form method="get" class="por-pagina">{% for k in crit %}<input type="hidden" name="l" value="{{ k.l }}"><input type="hidden" name="c" value="{{ k.c }}"><input type="hidden" name="o" value="{{ k.o }}"><input type="hidden" name="v" value="{{ k.v }}">{% endfor %}<input type="hidden" name="s" value="{{ s }}"><input type="hidden" name="d" value="{{ d }}">
+      <span>Mostrar (número de itens)</span><select name="pp" onchange="this.form.submit()">{% for n in [20,50,100,200] %}<option {{ 'selected' if pp==n }}>{{ n }}</option>{% endfor %}</select></form>
+  {% if paginas > 1 %}<div class="paginacao">
+    <a class="botao pequeno suave" href="?{{ qbase.v }}&s={{ s }}&d={{ d }}&pp={{ pp }}&p=1" {{ 'aria-disabled=true' if p==1 }}>«</a>
+    <a class="botao pequeno suave" href="?{{ qbase.v }}&s={{ s }}&d={{ d }}&pp={{ pp }}&p={{ p-1 if p>1 else 1 }}">‹</a>
+    <span class="mini">página {{ p }} de {{ paginas }} · {{ (p-1)*pp + 1 }}–{{ [p*pp, total]|min }} de {{ total }}</span>
+    <a class="botao pequeno suave" href="?{{ qbase.v }}&s={{ s }}&d={{ d }}&pp={{ pp }}&p={{ p+1 if p<paginas else paginas }}">›</a>
+    <a class="botao pequeno suave" href="?{{ qbase.v }}&s={{ s }}&d={{ d }}&pp={{ pp }}&p={{ paginas }}">»</a>
+  </div>{% else %}<span class="mini">{{ total }} chamado{{ 's' if total != 1 }}</span>{% endif %}
+  </div>
+</div>
+<dialog class="massa" id="dlgMassa">
+  <form method="post" action="/chamados/massa" id="fMassa">
+    <input type="hidden" name="voltar" value="{{ request.url.path }}?{{ request.url.query }}">
+    <div class="massa-topo"><h3>Ações</h3><span class="mini" id="massaQtd"></span><button type="button" class="fantasma" onclick="document.getElementById('dlgMassa').close()" aria-label="Fechar">✕</button></div>
+    <div class="massa-corpo">
+      <div class="campo"><label>Ação</label><input type="search" class="topo-filtro" placeholder="Buscar ação" oninput="filtrarAcoes(this)" style="margin:0 0 6px;width:100%">
+        <div class="massa-lista">{% for k, rot in ACOES_MASSA.items() %}<label class="massa-op {{ 'perigo' if k == 'lixeira' }}" data-txt="{{ rot|lower }}"><input type="radio" name="acao" value="{{ k }}" required onchange="mostrarCamposMassa()">{{ rot }}</label>{% endfor %}</div></div>
+      <div class="massa-campos" data-acao="atualizar" hidden>
+        <div class="grade2"><div class="campo"><label>Campo</label><select name="campo" onchange="mostrarValorMassa()">{% for k, rot in CAMPOS_MASSA.items() %}<option value="{{ k }}">{{ rot }}</option>{% endfor %}</select></div>
+        <div class="campo"><label>Novo valor</label>
+          <select data-campo="status">{% for k in ['novo', 'em_atendimento', 'planejado', 'aguardando_cliente', 'fechado'] if k != 'planejado' or STATUS_ON.planejado %}<option value="{{ k }}">{{ STATUS_LABEL[k] }}</option>{% endfor %}</select>
+          <select data-campo="prioridade urgencia impacto" hidden>{% for k in NIVEIS %}<option value="{{ k }}">{{ PRIORIDADE_LABEL[k] if PRIORIDADE_LABEL is defined else k }}</option>{% endfor %}</select>
+          <select data-campo="categoria" hidden>{% for c in categorias|sort(attribute='caminho') %}<option value="{{ c.id }}">{{ c.caminho }}</option>{% endfor %}</select>
+          <select data-campo="tecnico" hidden>{% for p in tecnicos %}<option value="{{ p.id }}" {{ 'selected' if p.id == u.id }}>{{ p.nome }}</option>{% endfor %}</select>
+          <select data-campo="grupo" hidden><option value="0">Nenhum grupo</option>{% for g in grupos %}<option value="{{ g.id }}">{{ g.nome }}</option>{% endfor %}</select>
+          <input type="hidden" name="valor" id="massaValor"></div></div>
+        <div class="mini">Situação "Solucionado" é pela ação Resolver chamados selecionados.{% if not u.coordena %} Atribuir a outro técnico é da coordenação.{% endif %}</div>
+      </div>
+      <div class="massa-campos" data-acao="acompanhamento tarefa resolver" hidden>
+        <div class="campo"><label id="massaTextoRot">Texto</label><textarea name="texto" rows="4"></textarea></div>
+        <div class="grade2" data-so="tarefa" hidden>
+          <div class="campo"><label>Tipo de atividade</label><select name="tipo_id">{% for t in tipos %}<option value="{{ t.id }}">{{ t.nome }}</option>{% endfor %}</select></div>
+          <div class="campo"><label>Duração</label>{{ sel_duracao(10) }}</div></div>
+        <div class="campo" data-so="resolver" hidden><label>Tipo de solução</label><select name="solucao_tipo" data-texto-solucao>{% for k, rot, txt in SOLUCAO_ATIVOS %}<option value="{{ k }}" data-texto="{{ txt }}">{{ rot }}</option>{% endfor %}</select></div>
+        <label class="opcao" data-so="acompanhamento tarefa"><input type="checkbox" name="privado" value="1">Privado (o cliente não vê)</label>
+        <div class="mini" data-so="acompanhamento tarefa resolver">O cliente recebe o aviso por e-mail como numa ação feita no chamado (respeitando o modo de envio).</div>
+      </div>
+      <div class="massa-campos" data-acao="ator" hidden><div class="grade2">
+        <div class="campo"><label>Papel</label><select name="papel"><option value="observador">Observador</option><option value="tecnico">Técnico adicional</option></select></div>
+        <div class="campo"><label>Pessoa da equipe</label><select name="usuario_id">{% for p in pessoas_internas %}<option value="{{ p.id }}">{{ p.nome }}</option>{% endfor %}</select></div></div></div>
+      <div class="massa-campos" data-acao="item" hidden><div class="campo"><label>Computador (nome exato no inventário da empresa do chamado)</label><input name="maquina" placeholder="ex.: CLINTB-100"></div></div>
+      <div class="massa-campos" data-acao="unir" hidden><div class="campo"><label>Chamado de destino (nº)</label><input name="alvo_id" type="number" min="1" placeholder="ex.: 46368"></div>
+        <div class="mini">A descrição de cada chamado marcado vira um acompanhamento no destino, as tarefas (e as horas) passam para ele, o requerente entra como observador e o chamado de origem vai para a lixeira.</div></div>
+      <div class="massa-campos" data-acao="clonar" hidden><div class="mini">Cria uma cópia de cada chamado marcado (empresa, requerente, categoria, prioridade e descrição), como novo e sem técnico.</div></div>
+      <div class="massa-campos" data-acao="lixeira" hidden><div class="aviso alerta">Os chamados marcados saem de todas as telas e relatórios. Ficam {{ 30 }} dias na <a href="/lixeira">Lixeira</a>, de onde podem ser restaurados; depois são apagados de vez.</div></div>
+    </div>
+    <div class="massa-rodape"><button type="button" class="botao suave" onclick="document.getElementById('dlgMassa').close()">Cancelar</button><button class="botao acao" id="btMassaOk">Executar</button></div>
+  </form>
+</dialog>
+<form method="post" action="/buscas" id="fSalvar"><input type="hidden" name="consulta" value="{{ qbase.v }}&s={{ s }}&d={{ d }}"></form>
+<script>window.BUSCA = {campos: {{ CAMPOS_BUSCA|tojson }}, ops: {{ OPERADORES|tojson }}, ligs: {{ LIGACOES|tojson }}, opcoes: {{ opcoes|tojson }}};</script>
+{% endblock %}

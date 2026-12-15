@@ -1,0 +1,28 @@
+{# Lista de chamados no padrão do GLPI. Clicar num valor filtra a busca por ele; o cabeçalho ordena (na busca). #}
+{% macro tabela(lista, u, papel={}, vazio='Nenhum chamado por aqui.', qbase='l=and&c=status&o=eq&v=nao_solucionado', ordem=none, qsem='', selecao=false) %}
+{% macro th(campo, rot) %}{% if ordem %}{% set ativo = ordem.s == campo %}<th><a class="ordena {{ 'on' if ativo }}" href="?{{ ordem.q }}&s={{ campo }}&d={{ 'asc' if ativo and ordem.d == 'desc' else 'desc' }}">{{ rot }}{% if ativo %}<i>{{ '▾' if ordem.d == 'desc' else '▴' }}</i>{% endif %}</a></th>{% else %}<th>{{ rot }}</th>{% endif %}{% endmacro %}
+{% macro f(c, v, txt, titulo='') %}<a class="filtra" href="/chamados?{{ qbase }}&l=and&c={{ c }}&o=eq&v={{ v }}" title="Filtrar: {{ titulo or txt }}">{{ txt }}</a>{% endmacro %}
+<div class="rolagem">
+<table class="tab chamados-tab glpi">
+  <thead><tr>{% if selecao %}<th class="sel-col"><input type="checkbox" id="selTodos" title="Selecionar todos desta página" aria-label="Selecionar todos"></th>{% endif %}{{ th('id', 'ID') }}{{ th('titulo', 'Assunto') }}{{ th('empresa', 'Empresa') }}{{ th('status', 'Status') }}{{ th('aberto_em', 'Data de abertura') }}{{ th('requerente', 'Requerente') }}<th>Atribuição técnica</th>{{ th('categoria', 'Categoria') }}{{ th('atualizado_em', 'Última atualização') }}</tr></thead>
+  <tbody>
+  {% for c in lista %}
+  <tr class="pr-{{ c.prioridade }} {{ 'sla-estourado' if c.sla_estourado }}">
+    {% if selecao %}<td class="sel-col"><input type="checkbox" name="ids" value="{{ c.id }}" form="fMassa" class="sel-ch" aria-label="Selecionar o chamado {{ c.id }}"></td>{% endif %}
+    <td class="num id-col"><a href="/chamados/{{ c.id }}" class="abre">{{ c.id }}</a></td>
+    <td class="assunto-col"><a href="/chamados/{{ c.id }}" class="abre assunto">{{ c.titulo }}</a>
+      <div class="mini">{{ f('prioridade', c.prioridade, PRIORIDADE_LABEL[c.prioridade], 'prioridade ' ~ PRIORIDADE_LABEL[c.prioridade]) }} · {{ f('tipo', c.tipo, TIPO_LABEL.get(c.tipo,'')) }}{% if c.sla_estourado %} · <span class="txt-erro">SLA estourado</span>{% endif %}{% if papel.get(c.id) %} · <b>{{ papel[c.id] }}</b>{% endif %}</div></td>
+    <td>{{ f('empresa', c.empresa_id, c.empresa.nome) }}</td>
+    <td><a class="filtra" href="/chamados?{{ qsem }}&l=and&c=status&o=eq&v={{ c.status.value }}" title="Filtrar por este status">{% include "_status.html" %}</a></td>
+    <td class="num">{{ c.aberto_em|fmt }}</td>
+    <td>{{ f('requerente', c.solicitante_id, c.solicitante.nome)|replace('&o=eq&','&o=eq_id&') }}</td>
+    <td>{% if c.tecnico %}<span class="pessoa"><span class="avatar mini-av interno">{{ c.tecnico.iniciais }}</span>{{ f('tecnico', c.tecnico_id, c.tecnico.nome) }}</span>{% else %}<a class="filtra mini" href="/chamados?{{ qbase }}&l=and&c=tecnico&o=vazio&v=">sem técnico</a>{% endif %}
+      {% if c.grupo %}<div class="mini">{{ f('grupo', c.grupo_id, c.grupo.nome) }}</div>{% endif %}</td>
+    <td class="cat-col">{% if c.categoria %}{{ f('categoria', c.categoria_id, c.categoria.caminho) }}{% else %}<a class="filtra mini" href="/chamados?{{ qbase }}&l=and&c=categoria&o=vazio&v=">a classificar</a>{% endif %}</td>
+    <td class="num">{{ c.atualizado_em|fmt }}<div class="mini">{{ c.atualizado_em|relativo }}</div></td>
+  </tr>
+  {% else %}<tr><td colspan="9" class="vazio">{{ vazio }}</td></tr>{% endfor %}
+  </tbody>
+</table>
+</div>
+{% endmacro %}

@@ -1,0 +1,301 @@
+{% from "_icones.html" import ic, botao_tema, marca, badge, avatar, aviso_reembolso %}<!doctype html>
+<html lang="{{ HTML_LANG or 'pt-BR' }}" data-theme="claro" data-estilo="{{ prefs.estilo if prefs and prefs.estilo else 'vidro' }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0e1a24">
+<meta name="robots" content="noindex, nofollow">
+<title>{% block titulo %}{{ APP_NOME }}{% endblock %} · OneWay IT</title>
+{% include "_cabeca.html" %}
+</head>
+<body class="{{ 'com-barra' if u }}">
+{% set interno = u and u.interno %}
+{% set horizontal = prefs and prefs.posicao == 'horizontal' %}
+{% macro ferramentas_topo() %}
+        <form action="/chamados" method="get" class="busca-topo" role="search"><input type="hidden" name="filtro" value="todos">{{ ic('busca') }}<input name="q" placeholder="{{ t('Nº ou assunto do chamado') }}" aria-label="{{ t('Buscar chamado') }}"><kbd class="atalho" title="Paleta de comandos" onclick="abrirPaleta()">Ctrl K</kbd></form>
+        {# topo no padrão do GLPI: empresa ativa (entidade), ajuda e menu do usuário com o perfil #}
+        <details class="topo-menu" id="topoEntidade">
+          <summary class="topo-bt {{ 'ativo' if entidade_atual }}" title="{{ t('Empresa ativa: filtra chamados, fila, visão geral, inventário e licenças') }}">{{ ic('predio') }}<span class="topo-rot">{{ entidade_atual.nome if entidade_atual else t('Todas as empresas') }}</span><span class="topo-seta">▾</span></summary>
+          <div class="topo-painel topo-entidades">
+            <div class="topo-tit">{{ t('Empresa ativa') }}</div>
+            <input type="search" class="topo-filtro" placeholder="{{ t('Buscar empresa') }}" aria-label="{{ t('Buscar empresa') }}" oninput="filtrarEntidades(this)">
+            <form method="post" action="/topo/entidade" class="topo-lista">
+              <button name="empresa_id" value="0" class="topo-op {{ 'on' if not entidade_atual }}">{{ ic('equipe') }}{{ t('Todas as empresas') }}</button>
+              {% for e in empresas_topo or [] %}<button name="empresa_id" value="{{ e.id }}" class="topo-op {{ 'on' if entidade_atual and entidade_atual.id == e.id }}" data-nome="{{ e.nome|lower }}">{{ ic('predio') }}{{ e.nome }}</button>{% endfor %}
+            </form>
+          </div>
+        </details>
+        <details class="topo-menu" id="topoAjuda">
+          <summary class="topo-bt topo-icone" title="{{ t('Ajuda') }}" aria-label="{{ t('Ajuda') }}"><b>?</b></summary>
+          <div class="topo-painel">
+            <div class="topo-tit">{{ t('Ajuda') }}</div>
+            <a href="/guia" class="topo-op">{{ ic('alvo') }}{{ t('Me guie pela plataforma') }}</a>
+            <button type="button" class="topo-op" onclick="abrirSobre()">{{ ic('documento') }}{{ t('Sobre a') }} {{ APP_NOME }}</button>
+          </div>
+        </details>
+        {% set novo_sino = sino[0].em.strftime('%Y-%m-%dT%H:%M:%S') if sino else '' %}
+        <details class="topo-menu" id="topoSino" data-ultimo="{{ novo_sino }}">
+          <summary class="topo-bt topo-icone" title="{{ t('Atividades recentes') }}" aria-label="{{ t('Atividades recentes') }}">{{ ic('sino') }}<i class="sino-ponto" hidden></i></summary>
+          <div class="topo-painel topo-sino">
+            <div class="topo-tit">{{ t('Atividades recentes') }} · {{ t('meus chamados') }}</div>
+            {% for a in sino or [] %}<a href="{{ a.href }}" class="atv"><span class="atv-ic g-{{ a.cor }}">{{ ic(a.icone) }}</span><span class="atv-txt"><b>{{ t(a.tit) }}</b><span>{{ a.sub }}</span></span><span class="atv-ha">{{ a.ha }}</span></a>
+            {% else %}<div class="mini" style="padding:8px 10px">{{ t('Nada novo nos seus chamados.') }}</div>{% endfor %}
+            <a href="/inicio" class="topo-op">{{ ic('dashboard') }}{{ t('Ver o painel') }}</a>
+          </div>
+        </details>
+        <details class="topo-menu" id="topoUsuario">
+          <summary class="topo-bt topo-usuario" title="{{ u.nome_pessoa }} · {{ u.perfil_label }}"><span class="avatar-topo">{{ avatar(u) }}<i class="status-online" aria-hidden="true"></i></span><span class="topo-quem"><b>{{ u.nome_pessoa }}</b><span>{{ t(u.papel) }} · <i class="ponto-on"></i>{{ t('Online') }}</span></span><span class="topo-seta">▾</span></summary>
+          <div class="topo-painel topo-painel-dir">
+            <div class="topo-conta"><span class="avatar-menu">{{ avatar(u) }}</span><div><b>{{ u.nome_pessoa }}</b><span>{{ u.email }}</span>{% if u.login %}<span>{{ t('usuário') }} {{ u.login }}</span>{% endif %}<span class="topo-status"><i class="ponto-on"></i>{{ t('Online') }}{% if login_em %} · {{ t('login às') }} {{ (login_em|fmt)[11:] }}{% endif %}</span></div></div>
+            <div class="topo-tema"><span>{{ t('Tema') }}</span>{{ botao_tema() }}</div>
+            <form method="post" action="/conta/idioma" class="topo-idioma"><span>{{ t('Idioma') }}</span><span class="idiomas">{% for k in ['pt', 'en', 'es'] %}<button name="idioma" value="{{ k }}" class="{{ 'on' if (IDIOMA or 'pt') == k }}" title="{{ IDIOMAS[k] }}">{{ k|upper }}</button>{% endfor %}</span></form>
+            {% if perfis_topo and perfis_topo|length > 1 %}
+            <div class="topo-tit">{{ t('Perfil') }}{% if u.gestor_real %} · <span class="mini">{{ t('o gestor pode testar qualquer perfil') }}</span>{% endif %}</div>
+            <form method="post" action="/topo/perfil" class="topo-lista">
+              <button name="perfil_id" value="0" class="topo-op {{ 'on' if not u.perfil_ativo }}">{{ ic('escudo') }}{{ t('Todos os meus perfis') }}</button>
+              {% for p in perfis_topo %}<button name="perfil_id" value="{{ p.id }}" class="topo-op {{ 'on' if u.perfil_ativo and u.perfil_ativo.id == p.id }}">{{ ic('escudo') }}{{ p.nome }}{% if u.gestor_real and 'admin' not in p.lista %} <span class="mini">({{ t('testar') }})</span>{% endif %}</button>{% endfor %}
+            </form>
+            {% endif %}
+            <div class="topo-sep"></div>
+            <a href="/pessoal" class="topo-op">{{ ic('dashboard') }}{{ t('Visão pessoal') }}</a>
+            <a href="/conta" class="topo-op">{{ ic('cadastros') }}{{ t('Minhas configurações') }}</a>
+            <a href="/sair" class="topo-op">{{ ic('sair') }}{{ t('Sair') }}</a>
+          </div>
+        </details>
+{% endmacro %}
+{# Celular (16/10/2026): cabeçalho em cartão (logo, ajuda, tema sol/lua, Senha, Sair, usuário conectado) #}
+{% macro topo_celular(ajuda=false) %}
+    <div class="topo-celular">
+      <a href="/" class="marca-link" title="{{ t('Página inicial') }}">{{ marca() }}</a>
+      <div class="tc-botoes">
+        {% if ajuda %}<a href="/guia" class="tc-botao tc-ajuda" title="{{ t('Me guie pela plataforma') }}" aria-label="{{ t('Ajuda') }}"><b>?</b></a>{% endif %}
+        <span class="tc-tema" role="group" aria-label="{{ t('Tema') }}"><button type="button" data-tema="claro" onclick="definirTema('claro')" title="Tema claro" aria-label="Tema claro">{{ ic('sol') }}</button><button type="button" data-tema="escuro" onclick="definirTema('escuro')" title="Tema escuro" aria-label="Tema escuro">{{ ic('lua') }}</button></span>
+        <a href="/conta" class="tc-botao">{{ t('Senha') }}</a>
+        <a href="/sair" class="tc-botao">{{ ic('sair') }}{{ t('Sair') }}</a>
+      </div>
+      <div class="tc-usuario"><b>{{ u.nome.split(' - ')[0].split(' ')[0] }}</b><span class="tc-conectado">{{ t('Conectado') }}</span>
+        {%- if login_em %}{% set le = login_em|fmt %}<span class="tc-acesso">{{ t('hoje') if le[:10] == (agora|fmt)[:10] else le[:5] }} {{ t('às') }} {{ le[11:] }}</span>{% endif %}</div>
+    </div>
+{% endmacro %}
+{% macro bi_item(href, chave, icone, rot, n=0, ativo=false) %}<a href="{{ href }}" class="{{ 'ativo' if ativo or pagina == chave }}"{{ ' aria-current=page' if ativo or pagina == chave }}><i class="bi-ic">{{ ic(icone) }}{% if n %}<b class="bi-cont">{{ n }}</b>{% endif %}</i><span>{{ t(rot) }}</span></a>{% endmacro %}
+{% if interno %}
+<div class="app {{ 'menu-h' if prefs and prefs.posicao == 'horizontal' }}">
+  <aside class="lateral" id="lateral" data-menu="{{ prefs.menu if prefs else '' }}">
+    <div class="folha-cab"><b>{{ t('Mais') }}</b><button type="button" class="folha-fechar" onclick="abrirMais(false)" aria-label="{{ t('Fechar') }}">✕</button></div>
+    <div class="logo">
+      <div class="logo-topo">
+        <a href="/" class="marca-link" title="{{ t('Página inicial') }}">{{ marca() }}</a>
+        <button class="recolher" id="btnMenu" type="button" title="{{ t('Recolher menu') }}" aria-label="{{ t('Recolher menu') }}" aria-expanded="true">{{ ic('recolher') }}</button>
+      </div>
+    </div>
+    <nav class="menu">
+      {% macro secao(id, rot, icone) %}<div class="menu-secao" data-secao="{{ id }}"><button type="button" class="menu-rot" aria-expanded="true">{{ t(rot) }}<span class="seta">{{ ic('voltar') }}</span></button><span class="secao-ic" title="{{ t(rot) }}">{{ ic(icone) }}</span><div class="menu-itens"><div class="cascata-tit">{{ t(rot) }}</div>{{ caller() }}</div></div>{% endmacro %}
+      {% macro item(href, chave, icone, rot, n=0, cls='', nova_aba=false) %}<a href="{{ href }}"{% if nova_aba %} target="_blank" rel="noopener"{% endif %} data-chave="{{ chave }}" title="{{ t(rot) }}" class="item {{ 'on' if pagina==chave }}">{{ ic(icone) }}<span class="rot-item">{{ t(rot) }}</span>{{ badge(n, cls) }}</a>{% endmacro %}
+      {% call secao('assistencia', 'Assistência', 'fila') %}
+        {% if u.pode('painel_inicio.ler') %}{{ item('/inicio', 'inicio', 'dashboard', 'Painel') }}{% endif %}
+        {% if u.pode('visao.ler') %}{{ item('/visao', 'visao', 'lista', 'Visão geral') }}{% endif %}
+        {% if u.pode('meus.ler') %}{{ item('/meus', 'meus', 'meus', 'Meus chamados', cont.atendendo) }}{% endif %}
+        {{ item('/chamados', 'chamados', 'lista', 'Chamados') }}
+        {% if u.pode('fila.ler') %}{{ item('/painel', 'painel', 'fila', 'Fila', cont.grupo or cont.sem_dono, 'acao') }}{% endif %}
+        {{ item('/chamados/novo', 'novo', 'novo', 'Criar chamado') }}
+        {% if u.pode('recorrencias.ler') %}{{ item('/recorrencias', 'recorrencias', 'recorrencia', 'Recorrências') }}{% endif %}
+        {% if u.pode('fechamento.ler') %}{{ item('/fechamento', 'fechamento', 'relogio', 'Fechamento de horas', fech_alertas|length if fech_alertas else 0, 'alerta') }}{% endif %}
+        {% if u.interno %}{{ item('/melhorias', 'melhorias', 'raio', 'Falhas e melhorias') }}{% endif %}
+      {% endcall %}
+      {% if u.pode('painel_tv.ler') or u.pode('escala_almoco.ler') or u.pode('pelinha.ler') %}
+      {% call secao('dashboards', 'Dashboards', 'dashboard') %}
+        {% if u.pode('painel_tv.ler') %}{{ item('/tv', 'tv', 'tv', 'Painel da TV', nova_aba=true) }}{% endif %}
+        {% if u.pode('escala_almoco.ler') %}{{ item('/dashboards/almoco', 'dash-almoco', 'relogio', 'Escala de almoço', nova_aba=true) }}{% endif %}
+        {% if u.pode('pelinha.ler') %}{{ item('/dashboards/pelinha', 'dash-pelinha', 'lanche', 'Planilha da Pelinha', nova_aba=true) }}{% endif %}
+      {% endcall %}
+      {% endif %}
+      {% if false %}{# Ativos (Computadores, Acesso remoto): desabilitado por enquanto (27/10/2026) #}
+      {% call secao('ativos', 'Ativos', 'maquina') %}
+        {{ item('/inventario', 'inventario', 'maquina', 'Computadores') }}
+        {{ item('/remoto', 'remoto', 'remoto', 'Acesso remoto') }}
+      {% endcall %}
+      {% endif %}
+      {% if u.pode('licencas.ler') %}
+      {% call secao('gestao', 'Gestão de serviços', 'chave') %}
+        {{ item('/licencas', 'licencas', 'chave', 'Licenças', cont.licencas, 'alerta') }}
+      {% endcall %}
+      {% endif %}
+      {% set adm = [('tecnicos', '/admin?aba=tecnicos', 'adm-tecnicos', 'equipe', 'Técnicos'), ('usuarios', '/admin?aba=usuarios', 'adm-usuarios', 'meus', 'Usuários'),
+                    ('grupos', '/admin?aba=grupos', 'adm-grupos', 'fila', 'Grupos'), ('entidades', '/admin?aba=empresas', 'adm-empresas', 'predio', 'Entidades')] %}
+      {% if u.relatorio_escopo or u.interno or u.pode('usuarios.ler') or u.pode('grupos.ler') or u.pode('entidades.ler') %}
+      {% call secao('administracao', 'Administração', 'equipe') %}
+        {% for m, href, chave, icone, rot in adm %}{% if u.pode(m ~ '.ler') or (m == 'tecnicos' and u.interno) %}{{ item(href, chave, icone, rot) }}{% endif %}{% endfor %}
+        {% if u.relatorio_escopo %}{{ item('/relatorio', 'relatorio', 'documento', 'Relatório') }}{% endif %}
+        {% if u.gestor %}{{ item('/satisfacao', 'satisfacao', 'estrela', 'Satisfação') }}{% endif %}
+      {% endcall %}
+      {% endif %}
+      {% call secao('configuracao', 'Configuração', 'cadastros') %}
+        {% if u.pode('buscas.ler') %}{{ item('/buscas', 'buscas', 'busca', 'Regras de busca') }}{% endif %}
+        {% for m, href, chave, icone, rot in [('formularios', '/admin/formularios', 'adm-formularios', 'documento', 'Formulários'),
+              ('regras', '/admin?aba=regras', 'adm-regras', 'raio', 'Regras'), ('perfis', '/admin?aba=perfis', 'adm-perfis', 'escudo', 'Perfis'),
+              ('categorias', '/admin?aba=categorias', 'adm-categorias', 'lista', 'Categorias ITIL'), ('atividades', '/admin?aba=atividades', 'adm-atividades', 'relogio', 'Tipos de atividade'),
+              ('modelos', '/admin?aba=modelos', 'adm-modelos', 'tarefa', 'Modelos de tarefa'), ('modelos_solucao', '/admin?aba=modelos_solucao', 'adm-modelos-sol', 'solucao', 'Modelos de solução'), ('solucoes', '/admin?aba=solucoes', 'adm-solucoes', 'solucao', 'Tipos de solução'),
+              ('status', '/admin?aba=status', 'adm-status', 'alvo', 'Status'), ('sla', '/admin?aba=sla', 'adm-sla', 'espera', 'SLAs')] %}
+        {% if u.pode(m ~ '.ler') %}{{ item(href, chave, icone, rot) }}{% endif %}{% endfor %}
+        {% if u.gestor %}{{ item('/admin/verificacoes', 'adm-verificacoes', 'escudo', 'Verificações de ambiente') }}{% endif %}
+        {% if u.pode('notificacoes.ler') %}<div class="sub-menu {{ 'aberto' if pagina in ('adm-email', 'adm-whatsapp', 'adm-whatsapp-uso', 'adm-fechamento') }}"><div class="sub-menu-rot" title="{{ t('Notificações') }}">{{ ic('sino') }}<span class="rot-item">{{ t('Notificações') }}</span></div>
+          {{ item('/admin?aba=email', 'adm-email', 'email', 'E-mail') }}{{ item('/admin?aba=whatsapp', 'adm-whatsapp', 'whatsapp', 'WhatsApp') }}{{ item('/admin/whatsapp/uso', 'adm-whatsapp-uso', 'dashboard', 'Uso do WhatsApp') }}{{ item('/admin?aba=fechamento', 'adm-fechamento', 'relogio', 'Fechamento de horas') }}</div>{% endif %}
+        {% if u.pode('automaticas.ler') %}{{ item('/admin?aba=automaticas', 'adm-automaticas', 'atualizar', 'Ações automáticas') }}{% endif %}
+      {% endcall %}
+      {% if u.pode('auditoria.ler') %}
+      {% call secao('auditoria', 'Auditoria', 'olho') %}
+        {{ item('/auditoria', 'aud-acessos', 'escudo', 'Acessos e alterações') }}
+        {{ item('/auditoria/emails', 'aud-emails', 'email', 'Envios de e-mail') }}
+      {% endcall %}
+      {% endif %}
+      {# só no celular (folha "Mais"): o que no computador fica no menu do usuário, no topo #}
+      <div class="menu-secao so-celular" data-secao="conta-celular"><button type="button" class="menu-rot" aria-expanded="true">{{ t('Conta') }}<span class="seta">{{ ic('voltar') }}</span></button><div class="menu-itens">
+        <button type="button" class="item" onclick="abrirMais(false);abrirPaleta()">{{ ic('busca') }}<span class="rot-item">{{ t('Buscar chamado') }}</span></button>
+        <a href="/pessoal" class="item {{ 'on' if pagina=='pessoal' }}">{{ ic('dashboard') }}<span class="rot-item">{{ t('Visão pessoal') }}</span></a>
+        <a href="/conta" class="item {{ 'on' if pagina=='conta' }}">{{ ic('cadastros') }}<span class="rot-item">{{ t('Minhas configurações') }}</span></a>
+        <button type="button" class="item" onclick="abrirMais(false);abrirSobre()">{{ ic('documento') }}<span class="rot-item">{{ t('Sobre a') }} {{ APP_NOME }}</span></button>
+        {% if perfis_topo and perfis_topo|length > 1 %}
+        <form method="post" action="/topo/perfil" class="mais-perfis"><span>{{ t('Perfil') }}</span>
+          <button name="perfil_id" value="0" class="{{ 'on' if not u.perfil_ativo }}">{{ t('Todos') }}</button>{% for p in perfis_topo %}<button name="perfil_id" value="{{ p.id }}" class="{{ 'on' if u.perfil_ativo and u.perfil_ativo.id == p.id }}">{{ p.nome }}</button>{% endfor %}</form>
+        {% endif %}
+        <form method="post" action="/conta/idioma" class="mais-perfis"><span>{{ t('Idioma') }}</span>{% for k in ['pt', 'en', 'es'] %}<button name="idioma" value="{{ k }}" class="{{ 'on' if (IDIOMA or 'pt') == k }}" title="{{ IDIOMAS[k] }}">{{ k|upper }}</button>{% endfor %}</form>
+      </div></div>
+    </nav>
+    {% if horizontal %}<div class="barra-ferr-h">{{ ferramentas_topo() }}</div>{% endif %}
+  </aside>
+  <div class="veu-menu" onclick="abrirMais(false)"></div>
+  <div class="principal">
+    {{ topo_celular(ajuda=true) }}
+    {% if fech_alertas %}{% set hoje_limite = fech_alertas|selectattr('faltam_dias', 'equalto', 0)|list %}
+    <div class="faixa-fech {{ 'limite' if hoje_limite }}" role="alert">
+      {{ ic('relogio') }}{% if fech_alertas[0].teste %}<span class="etiqueta">TESTE</span>{% endif %}
+      <span>{% for a in fech_alertas %}<b>{{ a.rotulo }}</b>: prazo {{ 'hoje' if a.faltam_dias == 0 else 'amanhã' if a.faltam_dias == 1 else 'em ' ~ a.faltam_dias ~ ' dias' }}, {{ a.prazo.strftime('%d/%m') }} às {{ a.prazo.strftime('%Hh') }}{% if a.faltam_dias == 0 %} · <span class="faixa-resta" data-prazo="{{ a.prazo.strftime('%Y-%m-%dT%H:%M:00') }}"></span>{% endif %}{{ ' · ' if not loop.last }}{% endfor %}
+        {% if fech_alertas|selectattr('tipo', 'equalto', 'extras')|list %}<span class="mini">· horas extras não lançadas são pagas no mês seguinte · {% for a in fech_alertas if a.tipo == 'extras' %}{{ aviso_reembolso(fech_reembolso, a.rotulo, a.prazo) }}{% endfor %}</span>{% endif %}</span>
+      {% if pagina != 'fechamento' %}<a href="/fechamento" class="botao pequeno acao">Fechar agora</a>{% endif %}
+    </div>
+    {% endif %}
+    <header class="cabecalho">
+      <div class="cab-esq">{% block cabeca %}{% endblock %}</div>
+      <div class="cab-dir">
+        {% block acoes %}{% endblock %}
+        {% if not horizontal %}{{ ferramentas_topo() }}{% endif %}
+      </div>
+    </header>
+    <main class="conteudo">{% if u and u.gestor_real and u.perfil_ativo and 'admin' not in u.perfil_ativo.lista %}<form method="post" action="/topo/perfil" class="aviso alerta aviso-teste"><span>{{ t('Testando o perfil') }} <b>{{ u.perfil_ativo.nome }}</b>: {{ t('você vê o sistema como esse perfil.') }}</span><button name="perfil_id" value="0" class="botao pequeno">{{ t('Voltar aos meus perfis') }}</button></form>{% endif %}
+    {% if so_leitura %}<div class="aviso so-leitura-aviso">{{ ic('olho') }} {{ t('Somente leitura: seu perfil pode consultar esta tela, mas não alterar.') }}</div>{% endif %}
+    {% block conteudo %}{% endblock %}</main>
+    <footer class="rodape">
+      <span>OneWay IT · {{ t('Tecnologia que impulsiona seu negócio') }}</span>
+      <span>{{ t('TI gerenciada com segurança, estabilidade e previsibilidade') }}</span>
+    </footer>
+  </div>
+  {# Celular: navegação principal na barra do rodapé; o resto do menu abre na folha "Mais" #}
+  {% set na_barra = ['inicio', 'chamados', 'painel', 'meus', 'novo'] %}
+  <nav class="barra-inferior" aria-label="{{ t('Navegação principal') }}">
+    {{ bi_item('/inicio', 'inicio', 'dashboard', 'Painel') }}
+    {{ bi_item('/chamados', 'chamados', 'lista', 'Chamados') }}
+    {{ bi_item('/painel', 'painel', 'fila', 'Fila', cont.grupo or cont.sem_dono) }}
+    {{ bi_item('/meus', 'meus', 'meus', 'Meus', cont.atendendo) }}
+    {{ bi_item('/chamados/novo', 'novo', 'novo', 'Novo') }}
+    <button type="button" class="bi-mais {{ 'ativo' if pagina and pagina not in na_barra }}" aria-controls="lateral" aria-expanded="false" onclick="abrirMais()"><i class="bi-ic"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></i><span>{{ t('Mais') }}</span></button>
+  </nav>
+</div>
+{% else %}
+<div class="cliente">
+  <header class="topbar">
+    <div class="esq">
+      <a href="/">{{ marca() }}</a>
+      <nav>{% if u and u.so_dashboards %}
+        <a href="/dashboards" class="{{ 'on' if pagina=='dashboards' }}">{{ ic('dashboard') }}<span>{{ t('Dashboards') }}</span></a>
+      {% else %}
+        <a href="/chamados" class="{{ 'on' if pagina=='chamados' }}">{{ ic('lista') }}<span>{{ t('Chamados da empresa' if u and u.ve_empresa_toda else 'Meus chamados') }}</span></a>
+        <a href="/chamados/novo" class="{{ 'on' if pagina=='novo' }}">{{ ic('novo') }}<span>{{ t('Abrir chamado') }}</span></a>
+        {% if u and u.relatorio_escopo %}<a href="/relatorio" class="{{ 'on' if pagina=='relatorio' }}">{{ ic('documento') }}<span>{{ t('Relatório') }}</span></a>{% endif %}
+      {% endif %}</nav>
+    </div>
+    <div class="dir">
+      <div class="quem"><div><div class="nome-u">{{ u.nome_pessoa }}</div><div class="perfil-u">{{ u.empresa.nome if u.empresa }}</div></div></div>
+      <span class="avatar">{{ avatar(u) }}</span>
+      <a href="/sair" class="sair" title="Sair" aria-label="Sair">{{ ic('sair') }}</a>
+      {{ botao_tema() }}
+    </div>
+    {% if u %}{{ topo_celular() }}{% endif %}
+  </header>
+  <main class="conteudo">{% if u and u.gestor_real and u.perfil_ativo and 'admin' not in u.perfil_ativo.lista %}<form method="post" action="/topo/perfil" class="aviso alerta aviso-teste"><span>{{ t('Testando o perfil') }} <b>{{ u.perfil_ativo.nome }}</b>: {{ t('você vê o sistema como esse perfil.') }}</span><button name="perfil_id" value="0" class="botao pequeno">{{ t('Voltar aos meus perfis') }}</button></form>{% endif %}
+    {% if so_leitura %}<div class="aviso so-leitura-aviso">{{ ic('olho') }} {{ t('Somente leitura: seu perfil pode consultar esta tela, mas não alterar.') }}</div>{% endif %}
+    {% block conteudo_cliente %}{{ self.conteudo() }}{% endblock %}</main>
+  <footer class="rodape">
+    <span>OneWay IT · {{ t('Tecnologia que impulsiona seu negócio') }}</span>
+    <span>{{ t('Atendimento também por suporte@onewayit.com.br') }}</span>
+  </footer>
+  {% if u %}
+  <nav class="barra-inferior barra-cliente" aria-label="{{ t('Navegação principal') }}">
+    {% if u.so_dashboards %}{{ bi_item('/dashboards', 'dashboards', 'dashboard', 'Dashboards') }}{% else %}
+    {{ bi_item('/chamados', 'chamados', 'lista', 'Chamados') }}
+    {{ bi_item('/chamados/novo', 'novo', 'novo', 'Abrir chamado') }}{% endif %}
+    {% if not u.so_dashboards and u.relatorio_escopo %}{{ bi_item('/relatorio', 'relatorio', 'documento', 'Relatório') }}{% endif %}
+  </nav>
+  {% endif %}
+</div>
+{% endif %}
+{% if u %}
+<dialog class="sobre" id="sobre" aria-labelledby="sobreTit">
+  <div class="sobre-topo">{{ marca() }}<button type="button" class="fantasma" onclick="this.closest('dialog').close()" aria-label="Fechar">✕</button></div>
+  <h2 id="sobreTit">{{ APP_NOME }}</h2>
+  <div class="sobre-versao">{{ t('Versão atual') }} <b>{{ APP_VERSAO }}</b> · {{ t('atualizada em') }} {{ APP_ATUALIZADA }}</div>
+  <p class="mini">{{ t('Sistema de chamados, inventário, acesso remoto e licenças da OneWay IT para o atendimento aos clientes.') }}</p>
+  <div class="sobre-novidades"><div class="topo-tit">{{ t('Novidades') }}</div>
+    {% for d, txt in NOVIDADES %}{% if loop.first or d != loop.previtem[0] %}<div class="sobre-ver">{{ t('Versão') }} {{ VERSOES[d] }} · {{ d }}{% if loop.first %} <span class="etiqueta ok">{{ t('atual') }}</span>{% endif %}</div>{% endif %}<div class="sobre-item"><span>{{ txt }}</span></div>{% endfor %}</div>
+  <p class="mini">{{ t('Suporte') }}: suporte@onewayit.com.br · OneWay IT</p>
+</dialog>
+{% if interno %}
+<div class="paleta" id="paleta" hidden>
+  <div class="paleta-caixa" role="dialog" aria-modal="true" aria-label="Paleta de comandos">
+    <div class="paleta-busca">{{ ic('busca') }}<input id="paletaIn" placeholder="{{ t('Buscar chamado, tela ou ação…') }}" autocomplete="off"><kbd>Esc</kbd></div>
+    <div class="paleta-lista" id="paletaLista">
+      {% set acoes = [('/chamados/novo','novo','Novo chamado'),('/inicio','dashboard','Painel'),('/chamados','lista','Chamados'),('/meus','meus','Meus chamados'),('/painel','fila','Fila')] + ([('/fechamento','relogio','Fechamento de horas')] if u.pode('fechamento.ler') else []) %}
+      {% if u.relatorio_escopo %}{% set acoes = acoes + [('/relatorio','documento','Relatório')] %}{% endif %}
+      {% if u.pode('entidades.ler') %}{% set acoes = acoes + [('/admin?aba=empresas','predio','Clientes')] %}{% endif %}{% if u.pode('usuarios.ler') %}{% set acoes = acoes + [('/admin?aba=usuarios','meus','Usuários')] %}{% endif %}{% if u.pode('formularios.ler') %}{% set acoes = acoes + [('/admin/formularios','documento','Formulários')] %}{% endif %}
+      {% set acoes = acoes + [('/conta','cadastros','Minhas configurações')] %}
+      {% for href, icone, rot in acoes %}<a href="{{ href }}" class="paleta-op" data-txt="{{ t(rot)|lower }}">{{ ic(icone) }}<span>{{ t(rot) }}</span><kbd>↵</kbd></a>{% endfor %}
+    </div>
+  </div>
+</div>
+{% endif %}
+{% if interno and fech_alertas and pagina != 'fechamento' %}
+<div class="guia-popup fech-popup" id="fechPopup" data-chave="{{ u.id }}:{{ fech_alertas|map(attribute='competencia')|join(',') }}:{{ agora.strftime('%Y-%m-%d') }}" data-intervalo-h="{{ fech_conf.intervalo_h }}" data-ini="{{ fech_conf.expediente_ini }}" data-fim="{{ fech_conf.expediente_fim }}" hidden>
+  <div class="guia-popup-caixa" role="dialog" aria-modal="true" aria-labelledby="fechTit">
+    <h2 id="fechTit">{{ ic('relogio') }} Fechamento de horas{% if fech_alertas[0].teste %} <span class="etiqueta">TESTE</span>{% endif %}</h2>
+    {% for a in fech_alertas %}
+    <div class="fech-aviso">
+      <b>{{ a.rotulo }}</b> · prazo {{ 'hoje' if a.faltam_dias == 0 else 'amanhã' if a.faltam_dias == 1 else 'em ' ~ a.faltam_dias ~ ' dias' }}, {{ a.prazo.strftime('%d/%m') }} às {{ a.prazo.strftime('%Hh') }}
+      <p>{% if a.tipo == 'extras' %}Lance as suas horas extras e clique em <b>Fechamento de horas extras OK</b>. O que não for lançado até {{ a.prazo.strftime('%Hh') }} será pago no mês seguinte.<br>{{ aviso_reembolso(fech_reembolso, a.rotulo, a.prazo) }}{% else %}Confira as horas do mês e clique em <b>Fechamento do mês OK</b> até {{ a.prazo.strftime('%Hh') }}.{% endif %}</p>
+    </div>
+    {% endfor %}
+    <div class="ferramentas"><a class="botao acao" href="/fechamento">Ir para o fechamento</a><button type="button" class="botao suave" data-fech-fechar>Lembrar depois</button></div>
+  </div>
+</div>
+{% endif %}
+{% if interno %}
+<div class="guia-popup" id="guiaPopup" data-usuario="{{ u.id }}" data-pagina="{{ pagina }}" hidden>
+  <div class="guia-popup-caixa" role="dialog" aria-modal="true" aria-labelledby="guiaPopupTit">
+    <h2 id="guiaPopupTit">{{ t('Primeira vez por aqui?') }}</h2>
+    <p>O guia mostra, em poucos minutos, onde fica cada coisa na {{ APP_NOME }} e o que olhar todo dia.</p>
+    <div class="ferramentas"><a class="botao acao" href="/guia" data-guia-fechar>{{ t('Me guie pela plataforma') }}</a><button type="button" class="botao suave" data-guia-fechar>{{ t('Agora não') }}</button></div>
+    <p class="mini">O guia fica sempre no botão <b>?</b> do topo.</p>
+  </div>
+</div>
+{% endif %}
+{% endif %}
+<script src="/static/app.js?v=20261202a"></script>
+{% block scripts %}{% endblock %}
+{% if so_leitura %}<script>
+document.querySelectorAll("main.conteudo form[method=post], main.conteudo form[method=POST]").forEach(f => {
+  const a = f.getAttribute("action") || "";
+  if (/^\/(topo|conta|sair)/.test(a)) return;
+  f.querySelectorAll("input, select, textarea, button").forEach(e => { e.disabled = true; if (e.matches("button, [type=submit]")) e.style.display = "none"; });
+  f.addEventListener("submit", e => e.preventDefault());
+});
+</script>{% endif %}
+</body>
+</html>

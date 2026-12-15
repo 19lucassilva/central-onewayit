@@ -1,0 +1,21 @@
+{% extends "base.html" %}{% set pagina='meus' %}
+{% block titulo %}Meus chamados{% endblock %}
+{% block cabeca %}<div class="rotulo">{{ agora|fmt(False) }}</div><h2>Meus chamados</h2>{% endblock %}
+{% block acoes %}{% from "_icones.html" import ic %}<a href="/chamados/novo" class="botao acao">{{ ic('novo') }}Novo chamado</a>{% endblock %}
+{% block conteudo %}{% from "_icones.html" import ic %}{% from "_tabela.html" import tabela %}
+<div class="kpis">
+  <a href="?aba=atendendo&encerrados={{ encerrados }}&empresa_id={{ empresa_id }}" class="kpi kpi-aba {{ 'on' if aba=='atendendo' }}"><div class="icone t-laranja">{{ ic('meus') }}</div><div class="val">{{ totais.atendendo }}</div><div class="rot">Estou atendendo</div><div class="sub">sou o técnico responsável</div></a>
+  <a href="?aba=envolvido&encerrados={{ encerrados }}&empresa_id={{ empresa_id }}" class="kpi kpi-aba {{ 'on' if aba=='envolvido' }}"><div class="icone t-azul">{{ ic('equipe') }}</div><div class="val">{{ totais.envolvido }}</div><div class="rot">Estou envolvido</div><div class="sub">observador, técnico adicional ou com tarefa minha</div></a>
+  <a href="?aba=grupos&encerrados={{ encerrados }}&empresa_id={{ empresa_id }}" class="kpi kpi-aba {{ 'on' if aba=='grupos' }}"><div class="icone t-ambar">{{ ic('fila') }}</div><div class="val">{{ totais.grupos }}</div><div class="rot">Fila dos meus grupos</div><div class="sub">{{ grupos|map(attribute='nome')|join(', ') or 'você não está em nenhum grupo' }}</div></a>
+  <a href="?aba=abertos&encerrados={{ encerrados }}&empresa_id={{ empresa_id }}" class="kpi kpi-aba {{ 'on' if aba=='abertos' }}"><div class="icone t-verde">{{ ic('novo') }}</div><div class="val">{{ totais.abertos }}</div><div class="rot">Abertos por mim</div><div class="sub">em que sou o requerente</div></a>
+</div>
+<div class="cartao">
+  <div class="barra-ferr">
+    <div class="abas"><a href="?aba=atendendo&encerrados={{ encerrados }}&empresa_id={{ empresa_id }}" class="{{ 'on' if aba=='atendendo' }}">Atendendo</a><a href="?aba=envolvido&encerrados={{ encerrados }}&empresa_id={{ empresa_id }}" class="{{ 'on' if aba=='envolvido' }}">Envolvido</a><a href="?aba=grupos&encerrados={{ encerrados }}&empresa_id={{ empresa_id }}" class="{{ 'on' if aba=='grupos' }}">Meus grupos</a><a href="?aba=abertos&encerrados={{ encerrados }}&empresa_id={{ empresa_id }}" class="{{ 'on' if aba=='abertos' }}">Abertos por mim</a></div>
+    <form method="get" style="margin-left:auto"><input type="hidden" name="aba" value="{{ aba }}"><input type="hidden" name="encerrados" value="{{ encerrados }}">
+      <select name="empresa_id" onchange="this.form.submit()" style="width:230px" aria-label="Cliente"><option value="0">Todos os clientes</option>{% for e in empresas %}<option value="{{ e.id }}" {{ 'selected' if empresa_id==e.id }}>{{ e.nome }}</option>{% endfor %}</select></form>
+    <a href="?aba={{ aba }}&encerrados={{ 0 if encerrados else 1 }}&empresa_id={{ empresa_id }}" class="botao pequeno suave">{{ 'Só os em aberto' if encerrados else 'Incluir solucionados e fechados' }}</a>
+  </div>
+  {{ tabela(lista, u, papel, 'Nada por aqui. ' ~ ('Assuma um chamado na Fila.' if aba=='atendendo' else ''), ordem=ordem) }}
+</div>
+{% endblock %}

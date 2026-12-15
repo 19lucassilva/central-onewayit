@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Escala de Almoço · OneWay IT</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23102830'/%3E%3Ccircle cx='32' cy='33' r='14' fill='%23F84800'/%3E%3Ccircle cx='32' cy='33' r='7.5' fill='none' stroke='%23fff' stroke-opacity='.55' stroke-width='2.5'/%3E%3Cpath d='M10 13v10a3.5 3.5 0 0 0 7 0V13M13.5 13v38' fill='none' stroke='%23fff' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M52 13c-5 4-5 15 0 18v20' fill='none' stroke='%23fff' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/dash.css?v=2">
+</head>
+<body>
+<div class="ondas" aria-hidden="true"><span class="o1"></span><span class="o2"></span><span class="o3"></span></div>
+
+<main class="janela">
+  <div class="barra">
+    <a class="redondo" href="/" title="Voltar à Central" aria-label="Voltar à Central"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></a>
+    <div class="titulo-janela">Escala de Almoço · OneWay IT</div>
+    <div class="barra-acoes">
+      <a class="redondo" href="/dashboards/pelinha" title="Planilha da Pelinha" aria-label="Planilha da Pelinha"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11a8 6 0 0 1 16 0z"/><path d="M3 14.5h18"/><path d="M4 17.5h16v.5a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 18z"/><path d="M9 7.5h.01M12 6.5h.01M15 7.5h.01"/></svg></a>
+      <button class="redondo" id="btnTema" title="Alternar tema" aria-label="Alternar tema claro/escuro">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="icoTema"></svg>
+      </button>
+    </div>
+  </div>
+
+  <div class="conteudo">
+    <div class="dobra">
+    <header class="topo">
+      <div class="marca">
+        <div class="logo"><img src="/static/ow-logo.png" alt="OneWay IT" style="height:54px;width:auto;display:block;background:#fff;border-radius:10px;padding:6px 10px"></div>
+        <div class="sep"></div>
+        <div class="saudacao">
+          <h1 id="saudacao">Boa tarde, equipe!</h1>
+          <p>Escala de almoço do time técnico · 1º horário 12h às 13h · 2º horário 13h às 14h</p>
+        </div>
+      </div>
+      <div class="relogio">
+        <div class="data" id="data">—</div>
+        <div class="hora" id="hora">--:--<span>:--</span></div>
+      </div>
+    </header>
+
+    <section class="grade">
+      <article class="cartao agora" aria-live="polite">
+        <div class="selo" id="selo"><span class="ponto"></span><span id="seloTxt">Carregando…</span></div>
+        <div class="nome" id="nomeAgora">—</div>
+        <div class="detalhe" id="detalheAgora"></div>
+        <div class="contagem">
+          <div><small id="rotuloContagem">Próximo aviso em</small><b id="contagem">--:--:--</b></div>
+          <div><small>Na sequência</small><b id="seguinte" style="font-size:1.15rem">—</b></div>
+        </div>
+        <div class="trilho" id="trilho">
+          <div class="faixa">
+            <div class="seg s1" id="seg1">1º horário <span id="seg1n"></span></div>
+            <div class="seg s2" id="seg2">2º horário <span id="seg2n"></span></div>
+            <div class="marcador" id="marcador" style="display:none"></div>
+          </div>
+          <div class="marcas"><span>12h</span><span>13h</span><span>14h</span></div>
+        </div>
+      </article>
+
+      <article class="cartao semana">
+        <h2><span class="tile t-azul"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></span>Escala de almoço por dia da semana</h2>
+        <div class="tabela-wrap">
+          <table>
+            <thead><tr><th>Dia</th><th>12h às 13h</th><th>13h às 14h</th></tr></thead>
+            <tbody id="corpoTabela"></tbody>
+          </table>
+        </div>
+      </article>
+    </section>
+    </div>
+
+    <section class="inferior">
+      <article class="cartao">
+        <h2><span class="tile t-verde"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><span id="tituloAvisos">Avisos de hoje</span></h2>
+        <div class="lista" id="listaAvisos"></div>
+      </article>
+      <article class="cartao som">
+        <h2><span class="tile t-laranja"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></svg></span>Aviso sonoro</h2>
+        <div class="estado off" id="estadoSom">O navegador só libera o som depois de um clique. Ative abaixo e deixe esta página aberta.</div>
+        <button class="btn btn-pri btn-largo" id="btnAtivar">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+          Ativar avisos sonoros
+        </button>
+        <div class="opcoes">
+          <label class="opcao"><span>Anúncio de aeroporto<small>Voz de aeromoça chamando o técnico</small></span><span class="chave"><input type="checkbox" id="optVoz" checked><i></i></span></label>
+          <label class="opcao"><span>Aviso 5 minutos antes<small>Às 11h55 e às 12h55</small></span><span class="chave"><input type="checkbox" id="optPre" checked><i></i></span></label>
+          <label class="opcao"><span>Aviso de retorno<small>Às 13h e às 14h</small></span><span class="chave"><input type="checkbox" id="optRet" checked><i></i></span></label>
+          <label class="opcao" style="display:block"><span>Voz do anúncio<small>Padrão: Thalita, gerada pela Central (igual em qualquer navegador)</small></span><select id="optVozNome" class="seletor" aria-label="Voz do anúncio"></select></label>
+          <div class="volume"><span>Volume</span><input type="range" id="optVol" min="0" max="100" value="80" aria-label="Volume"><b id="volTxt">80%</b></div>
+        </div>
+        <button class="btn btn-sec btn-largo" id="btnTestar">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 3 20 12 6 21 6 3"/></svg>
+          Testar aviso
+        </button>
+      </article>
+      <article class="cartao regras">
+        <h2><span class="tile t-amarelo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg></span>Combinado</h2>
+        <p>A escala garante a <strong>continuidade dos atendimentos</strong> e que sempre haja profissionais disponíveis durante o período de almoço.</p>
+        <p>Respeite o seu horário e <strong>evite trocas sem alinhamento prévio</strong> com a gestão.</p>
+        {% for d in escala.values() if d.nota %}<p>Na {{ d.dia|lower }} o 1º horário é do <strong>{{ d.a }}, em {{ d.nota|lower }}</strong> técnicos.</p>{% endfor %}
+      </article>
+    </section>
+
+    {% if pode_editar %}
+    <details class="cartao config" id="cfgAlmoco">
+      <summary><span class="tile t-laranja"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></span>Configurações da escala<svg class="seta-cfg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></summary>
+      <p class="mini-cfg">Troque quem almoça em cada horário. Vale na hora para esta tela, o Painel da TV e os anúncios.</p>
+      <div class="tabela-wrap">
+        <table class="cfg-tab">
+          <thead><tr><th>Dia</th><th>12h às 13h</th><th>13h às 14h</th><th>Observação do dia</th></tr></thead>
+          <tbody id="cfgDias"></tbody>
+        </table>
+      </div>
+      <datalist id="cfgNomes"></datalist>
+      <h2 style="margin-top:14px;font-size:.92rem">Cor de cada pessoa</h2>
+      <div class="cfg-cores" id="cfgCores"></div>
+      <div class="cfg-acoes">
+        <button class="btn btn-sec" type="button" id="cfgDesfazer">Desfazer</button>
+        <button class="btn btn-pri" type="button" id="cfgSalvar">Salvar escala</button>
+      </div>
+    </details>
+    {% endif %}
+  </div>
+  <footer>OneWay IT · Tecnologia que impulsiona seu negócio</footer>
+</main>
+
+<div class="alerta" id="alerta" role="alertdialog" aria-modal="true" aria-labelledby="alertaQuem">
+  <div class="caixa">
+    <div class="sino"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></div>
+    <h3 id="alertaTitulo">Hora do almoço</h3>
+    <div class="quem" id="alertaQuem">—</div>
+    <div class="painel-voo">
+      <div class="cab"><span>✈ PARTIDAS · ONEWAY</span><span id="pvHora">12:00</span></div>
+      <div class="linha-voo">
+        <div class="campo"><small>VOO</small><div class="flap" id="pvVoo"></div></div>
+        <div class="campo"><small>PORTÃO</small><div class="flap" id="pvPortao"></div></div>
+        <div class="campo grande"><small>DESTINO</small><div class="flap" id="pvDestino"></div></div>
+        <div class="campo"><small>HORÁRIO</small><div class="flap" id="pvHorario"></div></div>
+        <div class="campo status-voo" id="pvStatusBox"><small>STATUS</small><div class="flap" id="pvStatus"></div></div>
+      </div>
+    </div>
+    <div class="anuncio"><span class="ondas-som"><b></b><b></b><b></b><b></b></span><span>Anúncio</span></div>
+    <p class="msg" id="alertaMsg"></p>
+    <div class="acoes">
+      <button class="btn btn-pri" id="btnOk">Ok, entendido</button>
+      <button class="btn btn-sec" id="btnRepetir">Repetir áudio</button>
+    </div>
+  </div>
+</div>
+
+<script src="/static/voz.js?v=4"></script>
+<script>
+  // escala e cores vêm da Central (Config "almoco"); 1 = segunda ... 5 = sexta
+  var ESCALA = {{ escala|tojson }};
+  var FERIAS = {{ ferias|tojson }};
+  var CORES = {{ cores|tojson }};
+</script>
+<script>{% raw %}
+(function(){
+  "use strict";
+  var DIAS = ["Dom","Seg","Ter","Qua","Qui","Sex","Sáb"];
+  var DIAS_EXT = ["Domingo","Segunda-feira","Terça-feira","Quarta-feira","Quinta-feira","Sexta-feira","Sábado"];
+  var MESES = ["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"];
+
+  // ---------- Preferências (por navegador) ----------
+  var CHAVE = "ow-almoco-v1";
+  var pref = {voz:true, pre:true, ret:true, vol:80, tema:null, vozNome:""};
+  try{ var s = JSON.parse(localStorage.getItem(CHAVE)||"null"); if(s) for(var k in s) pref[k]=s[k]; }catch(e){}
+  if(pref.vozVer !== 3){ pref.vozNome = ""; pref.vozVer = 3; try{ localStorage.setItem(CHAVE, JSON.stringify(pref)); }catch(e){} }   // todos voltam para a Thalita
+  function salvar(){ try{ localStorage.setItem(CHAVE, JSON.stringify(pref)); }catch(e){} }
+
+  var $ = function(id){ return document.getElementById(id); };
+  var p2 = function(n){ return String(n).padStart(2,"0"); };
+  function iniciais(n){ return n.split(" ").map(function(x){return x[0];}).slice(0,2).join("").toUpperCase(); }
+  function chaveDia(d){ return d.getFullYear()+"-"+p2(d.getMonth()+1)+"-"+p2(d.getDate()); }
+
+  // ---------- Tema ----------
+  var SOL = '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>';
+  var LUA = '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>';
+  function temaAtual(){
+    if(pref.tema) return pref.tema;
+    return (window.matchMedia && matchMedia("(prefers-color-scheme: light)").matches) ? "claro" : "escuro";
+  }
+  function aplicarTema(){
+    var t = temaAtual();
+    document.documentElement.setAttribute("data-theme", t);
+    $("icoTema").innerHTML = t === "escuro" ? SOL : LUA;
+  }
+  $("btnTema").onclick = function(){ pref.tema = temaAtual()==="escuro" ? "claro" : "escuro"; salvar(); aplicarTema(); };
+  aplicarTema();
+
+  // ---------- Eventos de aviso do dia ----------
+
+  // Férias (Config "almoco" › ferias: [{nome, ate: "AAAA-MM-DD", de?}]): quem está de férias não tem aviso;
+  // nos avisos combinados (12h55 e 13h) fica só a outra pessoa. Sem o 2º horário, a escala encerra às 13h.
+  function deFerias(nome, isoDia){
+    var n = String(nome || "").trim().toLowerCase();
+    return (FERIAS || []).some(function(f){
+      return String(f.nome || "").trim().toLowerCase() === n && isoDia <= f.ate && (!f.de || isoDia >= f.de); });
+  }
+  function semFerias(evs, A, B, isoDia, FIM){
+    var fa = deFerias(A, isoDia), fb = deFerias(B, isoDia);
+    if(!fa && !fb) return evs;
+    if(fa && fb) return [];
+    var fim = function(id, s){ return id.slice(-s.length) === s; };
+    return evs.filter(function(ev){
+      return !(fa && (fim(ev.id, "pre1") || fim(ev.id, "sai1"))) && !(fb && fim(ev.id, "ret2")); }).map(function(ev){
+      if(fim(ev.id, "pre2")) return fa
+        ? Object.assign({}, ev, {quem: B, msg: "Seu almoço começa às 13h.", lista: "Pré-aviso para " + B,
+            fala: "Atenção, por favor. Colaborador " + B + ", seu horário de almoço terá início em cinco minutos. Pedimos que finalize os atendimentos em andamento." + FIM})
+        : Object.assign({}, ev, {quem: A, titulo: "Retorno em 5 minutos", destino: "Retorno", horario: "13:00", status: "Retorno em 5 min",
+            msg: "Seu retorno é às 13h.", lista: "Pré-aviso de retorno para " + A,
+            fala: "Atenção, por favor. Colaborador " + A + ", seu retorno está previsto para daqui a cinco minutos." + FIM});
+      if(fim(ev.id, "sai2")) return fa
+        ? Object.assign({}, ev, {quem: B, msg: "2º horário · 13h às 14h. Bom almoço!", lista: B + " sai para o almoço",
+            fala: "Senhoras e senhores, atenção. Colaborador " + B + ", seu horário de almoço está confirmado, das treze às catorze horas. Almoço imediato pelo portão dois. Desejamos a você um ótimo almoço." + FIM})
+        : Object.assign({}, ev, {tipo: "ret", quem: A, destino: "Retorno", horario: "13:00", status: "Retorno do almoço", titulo: "Retorno do almoço",
+            msg: "Fim do 1º horário. Escala de almoço de hoje concluída.", lista: A + " retorna · escala concluída",
+            fala: "Atenção, por favor. Colaborador " + A + ", informamos o seu horário de retorno do almoço. A escala de almoço de hoje está encerrada." + FIM});
+      return ev;
+    });
+  }
+  function diaDoDow(dow){   // a próxima data (hoje inclusive) com esse dia da semana
+    var d = new Date(); for(var i=0;i<7 && d.getDay()!==dow;i++) d.setDate(d.getDate()+1);
+    return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+  }
+  function eventosDoDia(dow){
+    var e = ESCALA[dow]; if(!e) return [];
+    var A=e.a, B=e.b, FIM=" A OneWay IT agradece a sua atenção.";
+    return semFerias([
+      {id:"pre1", h:11, m:55, tipo:"pre", voo:"V3 1155", portao:"1", destino:"Almoço", horario:"12:00-13:00", status:"Embarque em 5 min",
+        titulo:"Última chamada · faltam 5 minutos", quem:A, msg:"Seu almoço começa às 12h. Finalize o atendimento em andamento.",
+        fala:"Atenção, por favor. Colaborador "+A+", seu horário de almoço terá início em cinco minutos. Pedimos que finalize os atendimentos em andamento."+FIM, lista:"Pré-aviso para "+A},
+      {id:"sai1", h:12, m:0, tipo:"sai", voo:"V3 1200", portao:"1", destino:"Almoço", horario:"12:00-13:00", status:"Almoço imediato",
+        titulo:"Almoço imediato · hora do almoço", quem:A, msg:"1º horário · 12h às 13h. Bom almoço!",
+        fala:"Senhoras e senhores, boa tarde. Colaborador "+A+", seu horário de almoço está confirmado, das doze às treze horas. Almoço imediato pelo portão um. Desejamos a você um ótimo almoço."+FIM, lista:A+" sai para o almoço"},
+      {id:"pre2", h:12, m:55, tipo:"pre", voo:"V3 1255", portao:"2", destino:"Almoço", horario:"13:00-14:00", status:"Embarque em 5 min",
+        titulo:"Última chamada · faltam 5 minutos", quem:B, msg:"Seu almoço começa às 13h. "+A+" retorna em 5 minutos.",
+        fala:"Atenção, por favor. Colaborador "+B+", seu horário de almoço terá início em cinco minutos. Colaborador "+A+", seu retorno está previsto para daqui a cinco minutos."+FIM, lista:"Pré-aviso para "+B+" e "+A},
+      {id:"sai2", h:13, m:0, tipo:"sai", voo:"V3 1300", portao:"2", destino:"Almoço", horario:"13:00-14:00", status:"Almoço imediato",
+        titulo:"Almoço imediato · hora do almoço", quem:B, msg:"2º horário · 13h às 14h. Bom almoço! "+A+", horário de retorno.",
+        fala:"Senhoras e senhores, atenção. Colaborador "+A+", informamos o seu horário de retorno. Colaborador "+B+", seu horário de almoço está confirmado, das treze às catorze horas. Almoço imediato pelo portão dois. Desejamos a você um ótimo almoço."+FIM, lista:B+" sai · "+A+" retorna"},
+      {id:"ret2", h:14, m:0, tipo:"ret", voo:"V3 1400", portao:"2", destino:"Retorno", horario:"14:00", status:"Retorno do almoço",
+        titulo:"Retorno do almoço", quem:B, msg:"Fim do 2º horário. Escala de almoço de hoje concluída.",
+        fala:"Atenção, por favor. Colaborador "+B+", informamos o seu horário de retorno do almoço. A escala de almoço de hoje está encerrada."+FIM, lista:B+" retorna · escala concluída"}
+    ], A, B, diaDoDow(+dow), FIM);
+  }
+  function ativo(ev){
+    if(ev.tipo==="pre") return pref.pre;
+    if(ev.tipo==="ret") return pref.ret;
+    return true;
+  }
+
+  // ---------- Áudio ----------
+  var ctx = null, somLiberado = false, vozPt = null, vozesPt = [], falaSeq = 0;
+  var FEM = /francisca|thalita|luciana|maria|fernanda|vit[oó]ria|helo[ií]sa|raquel|leila|let[ií]cia|yara|manuela|brenda|giovanna|elza|female|feminin|google portugu[eê]s/i;
+  var MASC = /ant[oô]nio|daniel|felipe|donato|f[aá]bio|j[uú]lio|nicolau|val[eé]rio|humberto|\bmale\b|masculin/i;
+  function pontua(v){
+    var p = 0;
+    if(/pt[-_]BR/i.test(v.lang)) p += 10;
+    if(FEM.test(v.name)) p += 6;
+    if(MASC.test(v.name)) p -= 8;
+    if(/natural|online|neural/i.test(v.name)) p += 3;
+    if(/thalita/i.test(v.name)) p += 40;   // voz padrão de todos os avisos dos dashboards
+    return p;
+  }
+  function carregarVoz(){
+    if(!("speechSynthesis" in window)) return;
+    vozesPt = speechSynthesis.getVoices().filter(function(v){ return /^pt/i.test(v.lang); });
+    vozesPt.sort(function(a,b){ return pontua(b)-pontua(a); });
+    vozPt = vozesPt.find(function(v){ return v.name===pref.vozNome; }) || vozesPt[0] || null;
+    var sel = $("optVozNome");
+    if(!sel) return;
+    sel.innerHTML = '<option value="">Thalita (Central) · padrão</option>';   // gerada pela Central: igual em qualquer navegador
+    vozesPt.forEach(function(v){
+      var o=document.createElement("option"); o.value=v.name; o.textContent=v.name+" ("+v.lang+") · do navegador";
+      if(pref.vozNome && v.name===pref.vozNome) o.selected=true; sel.appendChild(o);
+    });
+  }
+  $("optVozNome").onchange = function(){
+    pref.vozNome = this.value; salvar(); carregarVoz();
+    falar("Atenção, por favor. Teste de anúncio da OneWay IT.");
+  };
+  if("speechSynthesis" in window){ carregarVoz(); speechSynthesis.onvoiceschanged = carregarVoz; }
+
+  function liberarSom(){
+    try{
+      if(!ctx){ var AC = window.AudioContext || window.webkitAudioContext; ctx = new AC(); }
+      if(ctx.state === "suspended") ctx.resume();
+      somLiberado = true;
+    }catch(e){ somLiberado = false; }
+    atualizarEstadoSom();
+  }
+  function atualizarEstadoSom(){
+    var el = $("estadoSom");
+    if(somLiberado){
+      el.className = "estado on"; el.textContent = "Som ativo. Deixe esta página aberta para tocar os avisos no horário.";
+      $("btnAtivar").style.display = "none";
+    }else{
+      el.className = "estado off"; el.textContent = "O navegador só libera o som depois de um clique. Ative abaixo e deixe esta página aberta.";
+      $("btnAtivar").style.display = "";
+    }
+  }
+  // sino com harmônicos, timbre de carrilhão de aeroporto
+  function sino(freq, inicio, dur, vol){
+    var g = ctx.createGain(); g.connect(ctx.destination);
+    g.gain.setValueAtTime(0.0001, inicio);
+    g.gain.exponentialRampToValueAtTime(vol, inicio+0.015);
+    g.gain.exponentialRampToValueAtTime(0.0001, inicio+dur);
+    [[1,1],[2,.32],[3.01,.12],[4.2,.05]].forEach(function(p){
+      var o = ctx.createOscillator(), gp = ctx.createGain();
+      o.type = "sine"; o.frequency.value = freq*p[0]; gp.gain.value = p[1];
+      o.connect(gp); gp.connect(g); o.start(inicio); o.stop(inicio+dur+.05);
+    });
+  }
+  function campainha(){
+    if(!ctx) return 0;
+    var v = Math.max(0.0002, pref.vol/100*.5), t = ctx.currentTime+.05;
+    [392, 523.25, 659.25, 783.99].forEach(function(f,i){ sino(f, t+i*.42, 2.2, v); });
+    return 2700;
+  }
+  function campainhaFinal(){
+    if(!ctx) return;
+    var v = Math.max(0.0002, pref.vol/100*.45), t = ctx.currentTime+.15;
+    [783.99, 659.25, 523.25].forEach(function(f,i){ sino(f, t+i*.42, 2, v); });
+  }
+  function falar(txt, aoFim){   // 1º a Thalita gerada pela Central (qualquer navegador); sem ela, a voz do navegador
+    if(!pref.voz || pref.vol===0){ if(aoFim) aoFim(); return; }
+    if(window.VozCentral && !pref.vozNome){   // vozNome vazio = Thalita da Central (padrão); escolheu uma do navegador: usa ela
+      var minha = ++falaSeq;
+      VozCentral.falar(txt, pref.vol/100, function(){ $("alerta").classList.add("falando"); }, function(ok){
+        if(minha !== falaSeq) return;
+        $("alerta").classList.remove("falando");
+        if(ok){ if(aoFim) aoFim(); } else falarNavegador(txt, aoFim);
+      });
+      return;
+    }
+    falarNavegador(txt, aoFim);
+  }
+  function falarNavegador(txt, aoFim){
+    if(!("speechSynthesis" in window)){ if(aoFim) aoFim(); return; }
+    try{
+      speechSynthesis.cancel();
+      var meu = ++falaSeq;
+      var u = new SpeechSynthesisUtterance(txt);
+      u.lang = vozPt ? vozPt.lang : "pt-BR"; if(vozPt) u.voice = vozPt;
+      u.rate = .88; u.pitch = 1.12; u.volume = pref.vol/100;
+      u.onstart = function(){ $("alerta").classList.add("falando"); };
+      u.onend = u.onerror = function(){
+        if(meu !== falaSeq) return;
+        $("alerta").classList.remove("falando");
+        if(aoFim) aoFim();
+      };
+      speechSynthesis.speak(u);
+    }catch(e){ if(aoFim) aoFim(); }
+  }
+  var vezesFaladas = 0, tocSeq = 0;
+  function tocar(ev){   // em sequência, cada etapa espera a anterior: sino → fala → reforço → sino final → fecha
+    if(!somLiberado) liberarSom();
+    var meu = ++tocSeq, vale = function(){ return evAberto === ev && meu === tocSeq; };
+    falaSeq++; if("speechSynthesis" in window) speechSynthesis.cancel(); if(window.VozCentral) VozCentral.parar();   // "Repetir": recomeça do zero
+    setTimeout(function(){
+      if(!vale()) return;
+      falar(ev.fala, function(){
+        if(!vale()) return;
+        setTimeout(function(){
+          if(!vale()) return;
+          falar(ev.fala, function(){   // reforço
+            if(!vale()) return;
+            campainhaFinal();
+            setTimeout(function(){ if(vale()) fecharAlerta(); }, 4500);
+          });
+        }, 1200);
+      });
+    }, campainha());
+  }
+
+  // ---------- Alerta ----------
+  var evAberto = null, repeticao = null, fecharAuto = null;
+  function flap(id, txt){
+    var el = $(id); el.innerHTML = "";
+    String(txt).toUpperCase().split("").forEach(function(ch, i){
+      var s = document.createElement("i");
+      if(ch === " "){ s.className = "esp"; s.innerHTML = "&nbsp;"; } else s.textContent = ch;
+      s.style.animationDelay = (i*0.06)+"s"; el.appendChild(s);
+    });
+  }
+  function abrirAlerta(ev){
+    evAberto = ev;
+    $("alertaTitulo").textContent = ev.titulo;
+    $("alertaQuem").textContent = ev.quem;
+    $("alertaMsg").textContent = ev.msg;
+    flap("pvVoo", ev.voo); flap("pvPortao", ev.portao); flap("pvDestino", ev.destino);
+    flap("pvHorario", ev.horario); flap("pvStatus", ev.status);
+    $("pvStatusBox").setAttribute("data-tipo", ev.tipo);
+    $("pvStatusBox").classList.toggle("pisca", ev.tipo !== "ret");
+    var agoraH = new Date(); $("pvHora").textContent = p2(agoraH.getHours())+":"+p2(agoraH.getMinutes());
+    $("alerta").classList.add("aberto");
+    $("btnOk").focus();
+    vezesFaladas = 0;
+    clearTimeout(repeticao); clearTimeout(fecharAuto);
+    if(window.AtencaoCentral && !/^Teste/.test(ev.titulo)) AtencaoCentral.chamar("almoco", "Almoço: " + ev.quem, ev.msg);
+    tocar(ev);   // o reforço vem dentro da sequência (não mais por relógio, que falava por cima)
+    fecharAuto = setTimeout(fecharAlerta, 5*60*1000);
+  }
+  function fecharAlerta(){
+    if(evAberto && !/^Teste/.test(evAberto.titulo) && window.AnuncioCentral) AnuncioCentral.liberar();
+    $("alerta").classList.remove("aberto");
+    evAberto = null; clearTimeout(repeticao); clearTimeout(fecharAuto);
+    falaSeq++; $("alerta").classList.remove("falando");
+    if("speechSynthesis" in window) speechSynthesis.cancel();
+    if(window.VozCentral) VozCentral.parar();
+  }
+  $("btnOk").onclick = fecharAlerta;
+  $("btnRepetir").onclick = function(){ if(evAberto) tocar(evAberto); };
+  document.addEventListener("keydown", function(e){ if(e.key==="Escape" && evAberto) fecharAlerta(); });
+
+  // ---------- Controle de disparos ----------
+  var DISP = "ow-almoco-disparos";
+  function lerDisparos(dia){
+    try{ var d = JSON.parse(localStorage.getItem(DISP)||"null"); if(d && d.dia===dia) return d.ids; }catch(e){}
+    return [];
+  }
+  var disparados = [];
+  function marcarDisparo(dia, id){
+    disparados.push(id);
+    try{ localStorage.setItem(DISP, JSON.stringify({dia:dia, ids:disparados})); }catch(e){}
+  }
+
+  // ---------- Controles ----------
+  $("optVoz").checked = pref.voz; $("optPre").checked = pref.pre; $("optRet").checked = pref.ret;
+  $("optVol").value = pref.vol; $("volTxt").textContent = pref.vol+"%";
+  $("optVoz").onchange = function(){ pref.voz=this.checked; salvar(); };
+  $("optPre").onchange = function(){ pref.pre=this.checked; salvar(); render(new Date()); };
+  $("optRet").onchange = function(){ pref.ret=this.checked; salvar(); render(new Date()); };
+  $("optVol").oninput = function(){ pref.vol=+this.value; $("volTxt").textContent=pref.vol+"%"; salvar(); };
+  $("btnAtivar").onclick = function(){
+    if(window.AtencaoCentral) AtencaoCentral.pedir();
+    liberarSom(); campainha();
+    setTimeout(function(){ falar("Atenção, por favor. O sistema de anúncios de almoço da OneWay IT está ativado.", campainhaFinal); }, 2900);
+  };
+  $("btnTestar").onclick = function(){
+    var d = new Date(), dow = d.getDay();
+    if(!ESCALA[dow]) dow = 1;
+    var evs = eventosDoDia(dow).filter(ativo);
+    var agoraMin = d.getHours()*60+d.getMinutes();
+    var ev = evs.find(function(x){ return x.h*60+x.m >= agoraMin && x.tipo==="sai"; }) || evs[1];
+    abrirAlerta(Object.assign({}, ev, {titulo:"Teste · "+ev.titulo}));
+  };
+  document.addEventListener("pointerdown", function(){ if(!somLiberado) liberarSom(); }, {once:true});
+
+  // ---------- Tabela ----------
+  function celPessoa(nome, nota){
+    var c = CORES[nome] || "#64748B";
+    return '<div class="pessoa"><span class="avatar" style="background:'+c+'">'+iniciais(nome)+'</span><span>'+nome+(nota?'<span class="nota">'+nota+'</span>':'')+'</span></div>';
+  }
+  function renderTabela(d){
+    var dow = d.getDay(), min = d.getHours()*60+d.getMinutes(), html = "";
+    for(var i=1;i<=5;i++){
+      var e = ESCALA[i]; if(!e) continue;
+      var hoje = i===dow, c1 = "", c2 = "";
+      if(hoje){
+        if(min>=720 && min<780) c1="agora-cel"; else if(min>=780) c1="passou";
+        if(min>=780 && min<840) c2="agora-cel"; else if(min>=840) c2="passou";
+      }
+      html += '<tr class="'+(hoje?"hoje":"")+'"><td>'+e.dia+'</td><td class="'+c1+'">'+celPessoa(e.a,e.nota)+'</td><td class="'+c2+'">'+celPessoa(e.b)+'</td></tr>';
+    }
+    $("corpoTabela").innerHTML = html;
+  }
+
+  // ---------- Próximo dia útil ----------
+  function proximoDiaUtil(d){
+    var n = new Date(d); n.setHours(0,0,0,0);
+    do{ n.setDate(n.getDate()+1); }while(!ESCALA[n.getDay()]);
+    return n;
+  }
+  function fmtDur(ms){
+    if(ms<0) ms=0;
+    var s=Math.floor(ms/1000), h=Math.floor(s/3600), m=Math.floor(s%3600/60), x=s%60;
+    return p2(h)+":"+p2(m)+":"+p2(x);
+  }
+  function emHora(d,h,m){ var x=new Date(d); x.setHours(h,m,0,0); return x; }
+
+  // ---------- Painel "agora" ----------
+  var ultimaTabela = "";
+  function render(d){
+    var dow = d.getDay(), e = ESCALA[dow], min = d.getHours()*60+d.getMinutes();
+    $("hora").innerHTML = p2(d.getHours())+":"+p2(d.getMinutes())+"<span>:"+p2(d.getSeconds())+"</span>";
+    $("data").textContent = DIAS[dow]+", "+d.getDate()+" de "+MESES[d.getMonth()]+" de "+d.getFullYear();
+    var hr = d.getHours();
+    $("saudacao").textContent = (hr<12?"Bom dia":hr<18?"Boa tarde":"Boa noite")+", equipe!";
+
+    var marcaTabela = chaveDia(d)+"-"+(min<720?0:min<780?1:min<840?2:3);
+    if(marcaTabela!==ultimaTabela){ renderTabela(d); ultimaTabela = marcaTabela; }
+
+    var selo=$("selo"), alvo=null, rotulo="Próximo aviso em", nome="—", det="", seg="—";
+    selo.classList.remove("ativo");
+    $("trilho").style.display = e ? "" : "none";
+
+    if(!e){
+      var nd = proximoDiaUtil(d), ne = ESCALA[nd.getDay()];
+      $("seloTxt").textContent = "Sem escala hoje";
+      nome = "Fim de semana";
+      det = "A escala volta na <strong>"+DIAS_EXT[nd.getDay()].toLowerCase()+"</strong>, com <strong>"+ne.a+"</strong> no 1º horário.";
+      alvo = emHora(nd,12,0); rotulo = "Próximo almoço em"; seg = ne.a+" · 12h";
+    }else{
+      $("seg1n").textContent = "· "+e.a; $("seg2n").textContent = "· "+e.b;
+      if(min<720){
+        $("seloTxt").textContent = "Próximo almoço · 1º horário";
+        nome = e.a; det = "Sai para o almoço às <strong>12h</strong> e retorna às <strong>13h</strong>.";
+        alvo = emHora(d,12,0); rotulo = "Começa em"; seg = e.b+" · 13h";
+      }else if(min<780){
+        selo.classList.add("ativo");
+        $("seloTxt").textContent = "Em almoço agora · 1º horário";
+        nome = e.a; det = "Retorna às <strong>13h</strong>. Em seguida sai <strong>"+e.b+"</strong>.";
+        alvo = emHora(d,13,0); rotulo = "Retorno em"; seg = e.b+" · 13h";
+      }else if(min<840){
+        selo.classList.add("ativo");
+        $("seloTxt").textContent = "Em almoço agora · 2º horário";
+        nome = e.b; det = "Retorna às <strong>14h</strong>. "+e.a+" já está de volta.";
+        alvo = emHora(d,14,0); rotulo = "Retorno em"; seg = "Fim da escala · 14h";
+      }else{
+        var nd2 = proximoDiaUtil(d), ne2 = ESCALA[nd2.getDay()];
+        $("seloTxt").textContent = "Escala de hoje concluída";
+        nome = "Todos de volta";
+        det = "Próximo almoço: <strong>"+ne2.a+"</strong> na "+DIAS_EXT[nd2.getDay()].toLowerCase()+", às 12h.";
+        alvo = emHora(nd2,12,0); rotulo = "Próximo almoço em"; seg = ne2.a+" · 12h";
+      }
+      var mk = $("marcador");
+      if(min>=720 && min<840){
+        var frac = (min*60+d.getSeconds()-43200)/7200;
+        mk.style.display=""; mk.style.left = "calc("+(frac*100).toFixed(3)+"% - 1.5px)";
+      }else mk.style.display="none";
+    }
+    $("nomeAgora").textContent = nome;
+    $("detalheAgora").innerHTML = det;
+    $("rotuloContagem").textContent = rotulo;
+    $("contagem").textContent = alvo ? fmtDur(alvo-d) : "--:--:--";
+    $("seguinte").textContent = seg;
+
+    renderAvisos(d);
+  }
+
+  function renderAvisos(d){
+    var dow = d.getDay(), base = d, titulo = "Avisos de hoje";
+    if(!ESCALA[dow] || d.getHours()*60+d.getMinutes()>=845){
+      base = proximoDiaUtil(d); dow = base.getDay();
+      titulo = "Avisos de "+DIAS_EXT[dow].toLowerCase();
+    }
+    $("tituloAvisos").textContent = titulo;
+    var evs = eventosDoDia(dow), agora = d.getTime(), proxMarcado = false, html = "";
+    evs.forEach(function(ev){
+      var t = emHora(base, ev.h, ev.m).getTime(), chip;
+      if(!ativo(ev)) chip = '<span class="chip c-off">Desligado</span>';
+      else if(t <= agora) chip = '<span class="chip c-ok">Avisado</span>';
+      else if(!proxMarcado){ chip = '<span class="chip c-prox">Próximo</span>'; proxMarcado = true; }
+      else chip = '<span class="chip c-pend">Agendado</span>';
+      html += '<div class="item"><span class="h">'+p2(ev.h)+":"+p2(ev.m)+'</span><span class="t">'+ev.lista+'<small>'+ev.titulo+'</small></span>'+chip+'</div>';
+    });
+    $("listaAvisos").innerHTML = html;
+  }
+
+  // ---------- Verificação dos horários ----------
+  var diaAtual = "";
+  function verificar(d){
+    var dia = chaveDia(d);
+    if(dia !== diaAtual){ diaAtual = dia; disparados = lerDisparos(dia); }
+    var dow = d.getDay(); if(!ESCALA[dow]) return;
+    var agora = d.getTime();
+    if(evAberto) return;   // um anúncio por vez: o próximo espera este terminar
+    eventosDoDia(dow).some(function(ev){
+      if(!ativo(ev) || disparados.indexOf(ev.id) > -1) return false;
+      var t = emHora(d, ev.h, ev.m).getTime();
+      if(agora >= t && agora < t + 3*60*1000){
+        var r = window.AnuncioCentral ? AnuncioCentral.reservar("almoco-" + ev.id) : "ok";
+        if(r === "espera") return true;   // outra aba (Painel da TV…) está anunciando: tenta no próximo segundo
+        marcarDisparo(dia, ev.id);
+        if(r === "feito") return false;   // outra aba já anunciou este aviso
+        abrirAlerta(ev); return true;
+      }
+      return false;
+    });
+  }
+
+  (function(){
+    var d = new Date(); diaAtual = chaveDia(d); disparados = lerDisparos(diaAtual);
+  })();
+
+  window.redesenharEscala = function(){ ultimaTabela = null; render(new Date()); };   // configurações salvas na própria tela
+  if(window.VozCentral){   // falas de hoje e do próximo dia útil já geradas na Central
+    var pv = function(){ var d = new Date(), l = []; for(var i=0;i<4;i++){ var w = (d.getDay()+i)%7; if(ESCALA[w]) l = l.concat(eventosDoDia(w).map(function(e){ return e.fala; })); } VozCentral.preparar(l); };
+    pv(); setInterval(pv, 3*3600*1000);
+  }
+  atualizarEstadoSom();
+  function tick(){ var d = new Date(); render(d); verificar(d); }
+  tick();
+  setInterval(tick, 1000);
+})();
+{% endraw %}</script>
+{% if pode_editar %}<script>{% raw %}
+// ---------- Configurações da escala (POST /dashboards/almoco/config) ----------
+(function(){
+  "use strict";
+  var $ = function(id){ return document.getElementById(id); };
+  function esc(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+  var corTemp = {};
+  function nomes(){
+    var vs = {}; Array.prototype.forEach.call(document.querySelectorAll("#cfgDias input[data-campo=a], #cfgDias input[data-campo=b]"), function(i){ var v = i.value.trim(); if(v) vs[v] = 1; });
+    return Object.keys(vs).sort(function(a, b){ return a.localeCompare(b, "pt-BR"); });
+  }
+  function montarCores(){
+    $("cfgCores").innerHTML = nomes().map(function(n){
+      var c = corTemp[n] || CORES[n] || "#64748B";
+      return '<label><input type="color" class="entrada" data-nome="' + esc(n) + '" value="' + c + '">' + esc(n) + "</label>";
+    }).join("");
+    var todos = {}; Object.keys(CORES).concat(nomes()).forEach(function(n){ todos[n] = 1; });
+    $("cfgNomes").innerHTML = Object.keys(todos).map(function(n){ return '<option value="' + esc(n) + '">'; }).join("");
+  }
+  function montar(){
+    var html = "";
+    for(var i = 1; i <= 5; i++){
+      var e = ESCALA[i] || {};
+      html += '<tr data-dia="' + i + '"><td>' + esc(e.dia) + "</td>"
+        + '<td><input class="entrada" list="cfgNomes" maxlength="40" data-campo="a" value="' + esc(e.a) + '" aria-label="' + esc(e.dia) + ', 12h às 13h"></td>'
+        + '<td><input class="entrada" list="cfgNomes" maxlength="40" data-campo="b" value="' + esc(e.b) + '" aria-label="' + esc(e.dia) + ', 13h às 14h"></td>'
+        + '<td><input class="entrada" maxlength="60" data-campo="nota" value="' + esc(e.nota) + '" placeholder="Ex.: Rodízio entre outros" aria-label="' + esc(e.dia) + ', observação"></td></tr>';
+    }
+    $("cfgDias").innerHTML = html; corTemp = {}; montarCores();
+  }
+  $("cfgDias").addEventListener("change", montarCores);
+  $("cfgCores").addEventListener("input", function(e){ if(e.target.dataset.nome) corTemp[e.target.dataset.nome] = e.target.value; });
+  $("cfgDesfazer").onclick = montar;
+  $("cfgSalvar").onclick = function(){
+    var escala = {}, cores = {};
+    Array.prototype.forEach.call(document.querySelectorAll("#cfgDias tr"), function(tr){
+      var r = {}; Array.prototype.forEach.call(tr.querySelectorAll("input"), function(i){ r[i.dataset.campo] = i.value.trim(); });
+      escala[tr.dataset.dia] = r;
+    });
+    Array.prototype.forEach.call(document.querySelectorAll("#cfgCores input"), function(i){ cores[i.dataset.nome] = i.value; });
+    var b = this; b.disabled = true;
+    fetch("/dashboards/almoco/config", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({escala: escala, cores: cores})})
+      .then(function(r){ return r.json().then(function(j){ if(!r.ok) throw new Error(j.detail || r.status); return j; }); })
+      .then(function(j){
+        Object.keys(ESCALA).forEach(function(k){ delete ESCALA[k]; }); Object.assign(ESCALA, j.escala);
+        Object.keys(CORES).forEach(function(k){ delete CORES[k]; }); Object.assign(CORES, j.cores);
+        montar(); if(window.redesenharEscala) window.redesenharEscala(); alert("Escala salva.");
+      })
+      .catch(function(e){ alert("Não salvou: " + e.message); })
+      .then(function(){ b.disabled = false; });
+  };
+  montar();
+})();
+{% endraw %}</script>{% endif %}
+</body>
+</html>

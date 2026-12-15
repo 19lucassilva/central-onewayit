@@ -1,0 +1,102 @@
+{% extends "base.html" %}{% set pagina='novo' %}
+{% block titulo %}Abrir chamado{% endblock %}
+{% block cabeca %}<h2>Abrir chamado</h2>{% endblock %}
+{% block conteudo %}{% from "_icones.html" import ic %}
+{% if u.interno and not emp_id %}
+<form method="get" class="cartao bloco" style="max-width:560px">
+  <h3>Para qual cliente?</h3>
+  <div class="campo"><label>Empresa</label><select name="empresa_id" required onchange="this.form.submit()"><option value="">Escolha…</option>{% for e in empresas %}<option value="{{ e.id }}">{{ e.nome }}</option>{% endfor %}</select></div>
+  <div class="mini">Ao escolher, carregamos os locais e os computadores desse cliente.</div>
+</form>
+{% else %}
+<div class="duas">
+<form method="post" enctype="multipart/form-data" id="fNovo" class="form-novo">
+  {% if not u.interno %}<div><a href="/chamados" class="voltar">← Meus chamados</a><h1>Como podemos ajudar?</h1></div>{% endif %}
+
+  {% if u.interno %}
+  <div class="cartao bloco">
+    <h3>Requerente e origem</h3>
+    <div class="grade2">
+      <div class="campo"><label>Empresa</label><select name="empresa_id" onchange="location.href='/chamados/novo?empresa_id='+this.value">{% for e in empresas %}<option value="{{ e.id }}" {{ 'selected' if e.id==emp_id }}>{{ e.nome }}</option>{% endfor %}</select></div>
+      <div class="campo"><label>E-mail do requerente</label><input name="solicitante_email" type="email" placeholder="vazio = você mesmo"></div>
+      <div class="campo"><label>Origem da solicitação</label><select name="origem">{% for k, v in ORIGENS_CANAIS.items() %}<option value="{{ k }}" {{ 'selected' if k=='telefone' }}>{{ v }}</option>{% endfor %}</select></div>
+      <div class="campo"><label>Técnico responsável</label><select name="tecnico_id"><option value="0">— deixar na fila —</option>{% for t in tecnicos %}<option value="{{ t.id }}" {{ 'selected' if t.id==u.id }}>{{ t.nome }}</option>{% endfor %}</select></div>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if formularios %}
+  <div class="cartao bloco">
+    <div class="passo"><span>{{ ic('tarefa') }}</span><h3>Formulários prontos</h3></div>
+    <div class="grade-forms">{% for f in formularios %}<a href="/formularios/{{ f.id }}" class="form-card mini-card"><b>{{ f.nome }}</b><span class="mini">{{ f.perguntas|length }} perguntas</span></a>{% endfor %}</div>
+    <div class="mini">Admissão, desligamento e pedidos padronizados. Para outros assuntos, siga abaixo.</div>
+  </div>
+  {% endif %}
+  <div class="cartao bloco">
+    <div class="passo"><span>1</span><h3>O que você precisa?</h3></div>
+    <div class="escolha duas-op">
+      <label><input type="radio" name="tipo" value="incidente" checked><span class="op-ic t-erro">{{ ic('alerta') }}</span><b>Algo não está funcionando</b><span>Erro, lentidão, falha, sem acesso — um <em>incidente</em></span></label>
+      <label><input type="radio" name="tipo" value="requisicao"><span class="op-ic t-azul">{{ ic('novo') }}</span><b>Preciso de algo</b><span>Instalação, acesso, equipamento, orientação — uma <em>requisição</em></span></label>
+    </div>
+  </div>
+
+  <div class="cartao bloco">
+    <div class="passo"><span>2</span><h3>Sobre o quê?</h3></div>
+    <div class="busca-cat">{{ ic('busca') }}<input id="buscaCat" placeholder="Procure pelo assunto: senha, impressora, VPN, Outlook…" autocomplete="off"></div>
+    <div class="servicos" id="servicos"></div>
+    <div class="itens" id="itens" hidden></div>
+    <input type="hidden" name="categoria_id" id="categoria_id" value="0">
+    <div class="mini" id="catEscolhida">Se não encontrar, siga em frente: a equipe classifica para você.</div>
+  </div>
+
+  <div class="cartao bloco">
+    <div class="passo"><span>3</span><h3>Detalhes</h3></div>
+    <div class="campo"><label for="titulo">Assunto</label><input id="titulo" name="titulo" required maxlength="200" placeholder="Resuma em uma frase"></div>
+    <div class="campo"><label for="descricao">O que está acontecendo?</label><textarea id="descricao" name="descricao" rows="5" placeholder="Conte quando começou, o que você já tentou e quem mais está afetado."></textarea></div>
+    {% if u.interno %}
+    <div class="grade2">
+      <div class="campo"><label>Urgência</label><select name="urgencia">{% for n in NIVEIS %}<option value="{{ n }}" {{ 'selected' if n=='media' }}>{{ PRIORIDADE_LABEL[n] }} — {{ URGENCIA_CLIENTE[n] }}</option>{% endfor %}</select></div>
+      <div class="campo"><label>Impacto</label><select name="impacto">{% for n in NIVEIS %}<option value="{{ n }}">{{ PRIORIDADE_LABEL[n] }} — {{ IMPACTO_LABEL[n] }}</option>{% endfor %}</select></div>
+    </div>
+    <div class="mini">A prioridade sai da matriz urgência × impacto (ITIL) e define o SLA.</div>
+    {% else %}
+    <div class="campo"><label>Quanto isso atrapalha o seu trabalho?</label>
+      <div class="urgencias">{% for n in NIVEIS %}<label class="u-{{ n }}"><input type="radio" name="urgencia" value="{{ n }}" {{ 'checked' if n=='media' }}><b>{{ URGENCIA_CLIENTE[n] }}</b></label>{% endfor %}</div></div>
+    {% endif %}
+  </div>
+
+  <div class="cartao bloco">
+    <div class="passo"><span>4</span><h3>Onde você está?</h3></div>
+    <div class="grade2">
+      {% if locais %}<div class="campo"><label>Local</label><select name="local_id"><option value="0">—</option>{% for l in locais %}<option value="{{ l.id }}">{{ l.nome }}</option>{% endfor %}</select></div>{% endif %}
+      <div class="campo"><label>Sala, andar ou setor</label><input name="local_texto" maxlength="200" placeholder="Ex.: 3º andar, financeiro, sala 302"></div>
+      <div class="campo"><label>Computador {{ '(se for o caso)' if not u.interno }}</label><input name="maquina" list="maquinasEmp" value="{{ sugerida.nome if sugerida else '' }}" placeholder="Nome do computador"><datalist id="maquinasEmp">{% for m in maquinas %}<option value="{{ m.nome }}">{{ m.usuario or '' }}</option>{% endfor %}</datalist>
+        {% if sugerida %}<span class="mini">Sugerimos <b>{{ sugerida.nome }}</b>, o último computador em que você entrou.</span>{% endif %}</div>
+      <div class="campo"><label>Avisar também (e-mails, opcional)</label><input name="observadores" placeholder="colega@empresa.com.br"></div>
+    </div>
+    {% if not u.interno %}
+    <label class="check-geo"><input type="checkbox" id="enviarGeo" checked> {{ ic('local') }} Enviar minha localização aproximada junto com o chamado (ajuda no atendimento presencial; o navegador pede sua permissão)</label>
+    <input type="hidden" name="geo_lat"><input type="hidden" name="geo_lon"><input type="hidden" name="geo_prec">
+    {% endif %}
+  </div>
+
+  <div class="ferramentas">
+    <label class="botao" style="cursor:pointer">{{ ic('documento') }} Anexar arquivo ou imagem<input id="arq" name="arquivos" type="file" multiple style="display:none" onchange="listarArquivos(this,'info')"></label>
+    <button type="button" class="botao" data-ditar hidden title="Fale e o texto aparece no campo (Chrome ou Edge)">🎤 Ditar a informação a ser registrada</button>
+    <span id="info" class="mini"></span>
+  </div>
+  <div class="enviar">
+    <span class="mini">Você recebe a confirmação por e-mail, e a cada novidade no chamado.</span>
+    <button class="botao acao grande" id="btEnviar">Enviar chamado</button>
+  </div>
+</form>
+<aside class="lado">
+  <div class="cartao"><h3>Prazos de atendimento</h3>
+    {% for n in ['critica','alta','media','baixa'] %}<div class="kv"><span><span class="prio p-{{ n }}">{{ PRIORIDADE_LABEL[n] }}</span></span><span>{{ sla[n][0]|horas }} / {{ sla[n][1]|horas }}</span></div>{% endfor %}
+    <div class="mini">primeira resposta / solução. A prioridade combina a urgência que você informa com o impacto avaliado pela equipe.</div></div>
+  <div class="cartao"><h3>Prefere outro canal?</h3><div><b>E-mail</b><br><span class="mini">suporte@onewayit.com.br</span></div><div class="mini">Seja qual for o canal, o chamado aparece aqui com o mesmo número.</div></div>
+</aside>
+</div>
+<script>window.SERVICOS = {{ servicos|tojson }};</script>
+{% endif %}
+{% endblock %}

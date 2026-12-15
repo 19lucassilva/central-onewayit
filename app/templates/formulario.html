@@ -1,0 +1,20 @@
+{% extends "base.html" %}{% set pagina = 'adm-formularios' if u and u.interno else 'formularios' %}
+{% block titulo %}{{ f.nome }}{% endblock %}
+{% block cabeca %}<div class="rotulo">Formulário</div><h2>{{ f.nome }}</h2>{% endblock %}
+{% block conteudo %}{% from "_icones.html" import ic %}{% from "_perguntas.html" import campos, script_condicoes %}
+{% if previa %}<div class="aviso alerta">Pré-visualização: é assim que {{ f.empresa.nome if f.empresa else 'o cliente' }} vê este formulário. O botão de enviar está desligado.</div>
+{% else %}<a href="/formularios{{ '?empresa_id=' ~ f.empresa_id if u.interno and f.empresa_id }}" class="voltar">← Formulários</a>{% endif %}
+{% if not u.interno %}<h1>{{ f.nome }}</h1>{% endif %}
+{% if erro %}<div class="aviso erro">{{ erro }}</div>{% endif %}
+{% if f.descricao %}<div class="aviso">{{ f.descricao }}</div>{% endif %}
+<form method="post" class="form-novo form-glpi" data-condicoes{% if previa %} onsubmit="return false"{% endif %}>
+  {% for secao, perguntas in f.secoes %}
+  <div class="cartao bloco">
+    {% if secao %}<div class="passo"><span>{{ loop.index }}</span><h3>{{ secao }}</h3></div>{% endif %}
+    {{ campos(perguntas, valores) }}
+  </div>
+  {% endfor %}
+  <div class="enviar"><span class="mini">O formulário vira um chamado e você acompanha tudo por ele.</span><button class="botao acao grande"{% if previa %} disabled title="Pré-visualização: nada é enviado"{% endif %}>Enviar formulário</button></div>
+</form>
+{{ script_condicoes() }}
+{% endblock %}

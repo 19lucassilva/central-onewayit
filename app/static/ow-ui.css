@@ -1,0 +1,251 @@
+/* ===========================================================================
+   ONEWAY UI — sistema visual compartilhado
+   Use este arquivo em todos os sistemas da OneWay IT. Ele define
+   apenas os fundamentos: cores, tipografia, superfícies e componentes base.
+   O CSS específico de cada sistema vem depois e só usa os tokens daqui.
+
+   Temas: data-theme="escuro" (padrão) e data-theme="claro" no <html>.
+   =========================================================================== */
+
+/* ------------------------------- tipografia ------------------------------ */
+/* Poppins e Epilogue vêm do Google Fonts (link no <head> de cada tela). */
+
+:root {
+  --fonte: "Epilogue", "Poppins", "Century Gothic", "Segoe UI Variable Display", system-ui,
+           -apple-system, "Segoe UI", Roboto, sans-serif;
+  --fonte-num: "Poppins", system-ui, sans-serif;
+  --fonte-titulo: "Poppins", "Century Gothic", "Segoe UI Variable Display", system-ui, "Segoe UI", Roboto, sans-serif;
+
+  --raio-sm: 8px;
+  --raio: 12px;
+  --raio-lg: 16px;
+  --sombra: 0 18px 40px rgba(0, 0, 0, .28);
+  --sombra-sutil: 0 2px 10px rgba(0, 0, 0, .18);
+  --transicao: .18s ease;
+}
+
+/* ------------------------------ tema escuro ------------------------------ */
+:root,
+html[data-theme="escuro"],
+html[data-theme="dark"] {
+  color-scheme: dark;
+
+  --fundo:        #0e1a24;   /* página */
+  --fundo-brilho: #16273a;   /* clarão do gradiente, no topo */
+  --superficie:   #1a2c3b;   /* cards, painéis, cabeçalho de tabela */
+  --superficie-2: #16465f2e; /* faixas e hover (translúcido, funde com o fundo) */
+  --campo:        #101e29;   /* inputs */
+  --linha:        rgba(255, 255, 255, .08);
+  --linha-forte:  #263d4f;
+
+  --tinta:        #e9eef2;   /* texto principal */
+  --tinta-2:      #a9b4bd;   /* texto de apoio */
+  --tinta-fraca:  #7c8c99;   /* rótulos, legendas */
+
+  --acao:         #0076ce;   /* laranja da marca — o "3" da logo */
+  --acao-forte:   #005fa8;   /* fundo de botão (contraste com texto branco) */
+  --acao-suave:   rgba(0, 118, 206, .14);
+  --acao-tinta:   #ffffff;
+
+  --serie-1:      #4a90d9;   /* estimado / planejado */
+  --serie-2:      #a3a3a3;   /* realizado */
+  --roxo:         #a08cf2;   /* status Em atendimento (planejado) */
+
+  --ok:           #2eb872;
+  --atencao:      #e8b33c;
+  --alerta:       #e8833c;
+  --erro:         #e2574c;
+
+  /* texto dentro das caixas de aviso — tom ajustado para manter contraste AA */
+  --ok-tinta:     #2eb872;
+  --erro-tinta:   #f58b82;
+}
+
+/* ------------------------------- tema claro ------------------------------ */
+html[data-theme="claro"],
+html[data-theme="light"] {
+  color-scheme: light;
+
+  --fundo:        #f2f5f8;
+  --fundo-brilho: #ffffff;
+  --superficie:   #ffffff;
+  --superficie-2: #eef2f6;
+  --campo:        #f7f9fb;
+  --linha:        rgba(14, 26, 36, .10);
+  --linha-forte:  #cdd8e1;
+
+  --tinta:        #12212c;
+  --tinta-2:      #4a5b68;
+  --tinta-fraca:  #6b7c89;
+
+  --acao:         #0076ce;
+  --acao-forte:   #004f8c;
+  --acao-suave:   rgba(0, 118, 206, .10);
+  --acao-tinta:   #ffffff;
+
+  --serie-1:      #2f6fb5;
+  --serie-2:      #6b6b6b;
+  --roxo:         #6d5bd0;
+
+  --ok:           #1f8f57;
+  --atencao:      #b07d10;
+  --alerta:       #c2661f;
+  --erro:         #c23b32;
+
+  --ok-tinta:     #177a49;
+  --erro-tinta:   #ad342c;
+
+  --sombra:       0 14px 34px rgba(18, 33, 44, .10);
+  --sombra-sutil: 0 1px 4px rgba(18, 33, 44, .08);
+}
+
+/* -------------------------------- base ---------------------------------- */
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--fundo);
+  /* clarão suave no topo, como na tela de acesso do DP */
+  background-image:
+    radial-gradient(1200px 520px at 12% -8%, var(--fundo-brilho) 0%, transparent 62%),
+    radial-gradient(900px 420px at 92% -12%, color-mix(in srgb, var(--fundo-brilho) 70%, transparent) 0%, transparent 60%);
+  background-attachment: fixed;
+  color: var(--tinta);
+  font-family: var(--fonte);
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, h4, .marca-ow { font-family: var(--fonte-titulo); }
+h1, h2, h3, h4 { font-weight: 700; letter-spacing: -.015em; margin: 0; }
+a { color: var(--acao); }
+
+/* ------------------------------ formulários ------------------------------ */
+button, select, input, textarea { font-family: inherit; font-size: inherit; color: var(--tinta); }
+
+input, select, textarea {
+  background: var(--campo);
+  border: 1px solid var(--linha);
+  border-radius: var(--raio-sm);
+  padding: 10px 12px;
+  transition: border-color var(--transicao), box-shadow var(--transicao);
+}
+input:focus, select:focus, textarea:focus {
+  outline: none;
+  border-color: var(--acao);
+  box-shadow: 0 0 0 3px var(--acao-suave);
+}
+input::placeholder { color: var(--tinta-fraca); }
+
+button {
+  cursor: pointer;
+  background: var(--superficie);
+  border: 1px solid var(--linha);
+  border-radius: var(--raio-sm);
+  padding: 8px 14px;
+  font-weight: 500;
+  transition: background var(--transicao), border-color var(--transicao), filter var(--transicao);
+}
+button:hover { border-color: var(--linha-forte); }
+button:disabled { opacity: .5; cursor: default; }
+
+/* botão de ação — laranja da marca */
+button.acao, .botao-acao {
+  background: var(--acao-forte);
+  border-color: transparent;
+  color: var(--acao-tinta);
+  font-weight: 700;
+  padding: 14px 18px;
+}
+button.acao:hover, .botao-acao:hover { filter: brightness(1.07); }
+button.fantasma { background: transparent; }
+button.perigo { color: var(--erro); border-color: color-mix(in srgb, var(--erro) 42%, transparent); }
+button.perigo:hover { background: color-mix(in srgb, var(--erro) 12%, transparent); }
+
+/* --------------------------------- marca -------------------------------- */
+.marca-ow { display: inline-block; line-height: 1; }
+.marca-ow .nome {
+  font-size: 24px; font-weight: 700; letter-spacing: .02em; color: var(--tinta);
+}
+.marca-ow .nome i { font-style: normal; color: var(--acao); }
+.marca-ow .sub {
+  display: block; margin-top: 4px;
+  font-size: 10px; font-weight: 500; letter-spacing: .34em; text-transform: uppercase;
+  color: var(--tinta-fraca);
+}
+/* logo oficial da OneWay (onewayit.com.br/logo.png). No tema escuro vai sobre uma placa branca: não há versão negativa oficial. */
+.marca-ow img { display: block; height: 44px; width: auto; max-width: 210px; }
+.marca-ow img[hidden], .marca-ow .logo-escura, [data-theme="escuro"] .marca-ow .logo-clara { display: none; }
+[data-theme="escuro"] .marca-ow .logo-escura { display: block; background: #fff; border-radius: 10px; padding: 4px 8px; box-sizing: content-box; }
+.topbar .marca-ow img { height: 36px; }
+.inicio-apresentacao .marca-ow img { height: 60px; }
+
+/* ------------------------------ superfícies ------------------------------ */
+.cartao {
+  background: var(--superficie);
+  border: 1px solid var(--linha);
+  border-radius: var(--raio);
+  box-shadow: var(--sombra-sutil);
+}
+.cartao-flutuante {
+  background: var(--superficie);
+  border: 1px solid var(--linha);
+  border-radius: var(--raio-lg);
+  box-shadow: var(--sombra);
+}
+
+/* -------------------------------- avisos --------------------------------
+   Caixa de retorno de uma ação: verde quando deu certo, vermelha quando não.
+   É o mesmo bloco usado no Relatório GLPI e no DP OneWay IT. */
+.aviso {
+  border-radius: var(--raio-sm);
+  padding: 12px 14px;
+  font-size: 13.5px;
+  line-height: 1.5;
+  margin-bottom: 16px;
+}
+.aviso strong { font-weight: 700; }
+.aviso.ok {
+  background: color-mix(in srgb, var(--ok) 13%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ok) 42%, transparent);
+  color: var(--ok-tinta);
+}
+.aviso.erro {
+  background: color-mix(in srgb, var(--erro) 13%, transparent);
+  border: 1px solid color-mix(in srgb, var(--erro) 42%, transparent);
+  color: var(--erro-tinta);
+}
+
+/* ------------------------------ tela de acesso --------------------------- */
+.acesso { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; }
+.acesso .caixa { width: 100%; max-width: 460px; padding: 38px 34px 28px; }
+.acesso .marca-ow { margin-bottom: 30px; }
+.acesso h1 { font-size: 22px; margin-bottom: 12px; }
+.acesso .apoio { color: var(--tinta-2); font-size: 13.5px; margin: 0 0 22px; }
+.acesso .aviso { margin: 0 0 20px; }
+.acesso label { display: block; font-size: 12.5px; color: var(--tinta-2); margin-bottom: 8px; }
+.acesso input {
+  width: 100%; margin-bottom: 16px;
+  border-radius: var(--raio); padding: 13px 14px;
+}
+.acesso .botao-acao, .acesso button.acao { width: 100%; }
+.acesso .rodape {
+  margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--linha);
+  font-size: 11.5px; color: var(--tinta-fraca); text-align: center;
+}
+
+/* ------------------------------- utilidades ------------------------------ */
+.rotulo {
+  font-size: 11px; font-weight: 600; letter-spacing: .09em; text-transform: uppercase;
+  color: var(--tinta-fraca);
+}
+.num { font-variant-numeric: tabular-nums; }
+.oculto { display: none !important; }
+
+/* faixa superior da marca: laranja com queda para o azul do fundo */
+.faixa-marca {
+  height: 3px; border: 0; margin: 0;
+  background: linear-gradient(90deg, var(--acao) 0%, color-mix(in srgb, var(--acao) 45%, transparent) 42%, transparent 100%);
+}

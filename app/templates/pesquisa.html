@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="claro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Pesquisa de satisfação · OneWay IT</title>
+{% include "_cabeca.html" %}
+<style>
+  body.pesq{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;background:var(--fundo,#f4f6f8)}
+  .pesq-caixa{max-width:520px;width:100%;background:var(--cartao,#fff);border:1px solid var(--linha,#e3e7eb);border-radius:16px;padding:28px 28px 22px;box-shadow:0 10px 30px rgba(0,0,0,.06)}
+  .pesq-marca{font:700 22px Poppins,sans-serif;letter-spacing:.02em;color:#0e1a24}.pesq-marca span{color:#0076ce}
+  .pesq-caixa h1{font:700 20px/1.3 Poppins,sans-serif;margin:16px 0 6px}
+  .pesq-opcoes{display:flex;gap:10px;margin:16px 0 6px;flex-wrap:wrap}
+  .pesq-op{flex:1;min-width:92px;border:1px solid var(--linha,#dfe3e8);border-radius:12px;padding:10px 6px;text-align:center;background:transparent;cursor:pointer;font:600 12px Poppins,sans-serif;color:inherit}
+  .pesq-op .em{font-size:30px;display:block;line-height:1.2}
+  .pesq-op.on{border-color:#0076ce;box-shadow:0 0 0 2px #0076ce33}
+  .pesq-nps{display:flex;gap:4px;flex-wrap:wrap;margin:14px 0 4px}
+  .pesq-nps button{width:38px;height:38px;border-radius:8px;border:1px solid var(--linha,#dfe3e8);background:transparent;font:700 14px Poppins,sans-serif;cursor:pointer;color:inherit}
+  .pesq-nps button.on{background:#0076ce;border-color:#0076ce;color:#fff}
+  .pesq-caixa textarea{width:100%;min-height:96px;margin-top:6px}
+  .pesq-ok{color:#1f8f57;font-weight:600}
+</style>
+</head>
+<body class="pesq">
+<div class="pesq-caixa">
+  <div class="pesq-marca"><img src="/static/ow-logo.png" alt="OneWay IT" style="height:56px;width:auto;display:block"></div>
+  {% if tipo == 'invalido' %}
+    <h1>Link de pesquisa inválido</h1>
+    <p>Este link não está mais válido ou foi copiado pela metade. Se quiser falar sobre o atendimento, chame a OneWay IT no WhatsApp.</p>
+  {% else %}
+  <form method="post" action="{{ acao }}" id="pesqForm">
+    <input type="hidden" name="nota" value="{{ nota }}" id="pesqNota">
+    {% if tipo == 'csat' %}
+      <h1>Obrigado pela avaliação!</h1>
+      <p class="mini">Chamado <b>#{{ ch.id }}</b> · {{ ch.titulo }}</p>
+      <div class="pesq-opcoes">{% for n, e, r in CARAS %}<button type="button" class="pesq-op {{ 'on' if n == nota }}" data-nota="{{ n }}"><span class="em">{{ e }}</span>{{ r }}</button>{% endfor %}</div>
+      <p class="mini">Se clicou errado, é só escolher outra opção.</p>
+      <label for="pesqCom"><b>{{ 'O que faltou para ficar bom?' if nota <= 2 else 'Quer deixar um comentário?' }}</b> <span class="mini">(opcional)</span></label>
+    {% else %}
+      <h1>Obrigado pela resposta!</h1>
+      <p class="mini">De 0 a 10, quanto você recomendaria a OneWay IT?</p>
+      <div class="pesq-nps">{% for n in range(11) %}<button type="button" class="{{ 'on' if n == nota }}" data-nota="{{ n }}">{{ n }}</button>{% endfor %}</div>
+      <label for="pesqCom"><b>{{ 'O que podemos melhorar?' if nota <= 6 else 'O que mais pesou na sua nota?' }}</b> <span class="mini">(opcional)</span></label>
+    {% endif %}
+    <textarea id="pesqCom" name="comentario" maxlength="{{ 500 if tipo == 'csat' else 1000 }}" placeholder="Escreva aqui…"></textarea>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;gap:10px">
+      <span class="mini" id="pesqEstado">{% if enviado %}<span class="pesq-ok">Comentário enviado. Obrigado!</span>{% else %}Gravando sua nota…{% endif %}</span>
+      <button class="botao acao">Enviar comentário</button>
+    </div>
+  </form>
+  <script>
+  (function(){
+    /* grava a nota assim que a página abre no navegador (leitores de link dos e-mails não executam isto) */
+    const f=document.getElementById('pesqForm'), nota=document.getElementById('pesqNota'), est=document.getElementById('pesqEstado');
+    function gravar(){
+      const d=new FormData(); d.append('nota',nota.value); d.append('js','1');
+      fetch(f.action,{method:'POST',body:d}).then(r=>{ if(!{{ 'true' if enviado else 'false' }}) est.innerHTML=r.ok?'<span class="pesq-ok">Nota registrada ✓</span>':'Não consegui registrar. Tente de novo.'; });
+    }
+    f.querySelectorAll('[data-nota]').forEach(b=>b.onclick=()=>{
+      f.querySelectorAll('[data-nota]').forEach(x=>x.classList.remove('on')); b.classList.add('on'); nota.value=b.dataset.nota; gravar();
+    });
+    {% if not enviado %}gravar();{% endif %}
+  })();
+  </script>
+  {% endif %}
+</div>
+</body>
+</html>

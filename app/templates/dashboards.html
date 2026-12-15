@@ -1,0 +1,10 @@
+{% extends "base.html" %}{% set pagina='dashboards' %}
+{% block titulo %}{{ t('Dashboards') }}{% endblock %}
+{% block cabeca %}<h2>{{ t('Dashboards') }}</h2><div class="sub-cab"><span class="ponto"></span>{{ u.nome_pessoa }}</div>{% endblock %}
+{% block conteudo %}{% from "_icones.html" import ic %}
+<div class="kpis">
+  {% if u.pode('painel_tv.ler') %}<a href="/tv" target="_blank" rel="noopener" class="kpi"><div class="icone t-azul">{{ ic('tv') }}</div><div class="rot">{{ t('Painel da TV') }}</div><div class="sub">{{ t('abre em tela cheia, em outra aba') }}</div></a>{% endif %}
+  {% if u.pode('escala_almoco.ler') %}<a href="/dashboards/almoco" target="_blank" rel="noopener" class="kpi"><div class="icone t-laranja">{{ ic('relogio') }}</div><div class="rot">{{ t('Escala de almoço') }}</div></a>{% endif %}
+  {% if u.pode('pelinha.ler') %}<a href="/dashboards/pelinha" target="_blank" rel="noopener" class="kpi"><div class="icone t-verde">{{ ic('lanche') }}</div><div class="rot">{{ t('Planilha da Pelinha') }}</div></a>{% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,52 @@
+# Central de Atendimento · OneWay IT — Docker Compose (Postgres + app + Caddy com HTTPS automático).
+# O app não publica porta: só o Caddy (80/443) fica exposto.
+name: oneway-central
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: oneway-central-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: central
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: central
+    volumes:
+      - ./data/postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U central"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  app:
+    build: ./app
+    image: oneway-central:1.0
+    container_name: oneway-central
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://central:${POSTGRES_PASSWORD}@postgres:5432/central
+      ANEXOS_DIR: /data/anexos
+    volumes:
+      - ./data/anexos:/data/anexos
+      - ./data/whisper:/data/whisper
+    command: ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8070", "--proxy-headers", "--forwarded-allow-ips=*"]
+    expose:
+      - "8070"
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: oneway-central-caddy
+    restart: unless-stopped
+    depends_on: [app]
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./data/caddy:/data
+      - ./data/caddy-config:/config

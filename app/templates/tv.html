@@ -1,0 +1,378 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="escuro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Painel da TV · OneWay IT</title>
+<link rel="icon" href="/static/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Poppins:wght@500;700&display=swap" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/remixicon@4.5.0/fonts/remixicon.css" rel="stylesheet">
+<style>
+  /* Nova OS (tema macOS / vidro fosco da OneWay IT) */
+  [data-theme="escuro"] {
+    --fundo:#0B0F14; --fundo-2:#020617; --primaria:#102830; --secundaria:#102838;
+    --vidro:rgba(16,40,56,.55); --vidro-2:rgba(15,23,42,.45); --borda:rgba(255,255,255,.10); --linha:rgba(255,255,255,.07);
+    --tinta:#F1F5F9; --tinta-suave:#94A3B8; --acao:#0076ce; --acao-hover:#005fa8;
+    --azul:#3B82F6; --verde:#22C55E; --amarelo:#F5B027; --vermelho:#EF4444;
+    --sombra-suave:0 10px 30px rgba(2,6,23,.10); --sombra-glow:0 0 0 1px rgba(0,118,206,.18), 0 14px 40px rgba(16,40,48,.20);
+    --sombra:0 20px 60px rgba(0,0,0,.45); --onda:.45; --cab:rgba(255,255,255,.04);
+  }
+  [data-theme="claro"] {
+    --fundo:#F8F8F8; --fundo-2:#FFFFFF; --primaria:#102830; --secundaria:#102838;
+    --vidro:rgba(255,255,255,.72); --vidro-2:rgba(255,255,255,.60); --borda:rgba(16,40,48,.08); --linha:rgba(16,40,48,.07);
+    --tinta:#102830; --tinta-suave:#5B6F80; --acao:#0076ce; --acao-hover:#005fa8;
+    --azul:#2563EB; --verde:#16A34A; --amarelo:#D99A16; --vermelho:#DC2626;
+    --sombra-suave:0 10px 30px rgba(2,6,23,.10); --sombra-glow:0 0 0 1px rgba(0,118,206,.18), 0 14px 40px rgba(16,40,48,.12);
+    --sombra:0 20px 60px rgba(16,40,48,.14); --onda:.3; --cab:rgba(16,40,48,.03);
+  }
+  * { box-sizing:border-box; }
+  html, body { margin:0; height:100%; overflow:hidden; }
+  body { background:var(--fundo); color:var(--tinta); font-family:Manrope, ui-sans-serif, system-ui, sans-serif; }
+  [data-theme="escuro"] body { background:radial-gradient(1200px 600px at 20% 0%, rgba(0,118,206,.10), transparent 55%),
+      radial-gradient(900px 420px at 85% 10%, rgba(16,40,56,.45), transparent 60%), linear-gradient(120deg, #102830 0%, #102838 55%, #0B0F14 100%); }
+  .ondas { position:fixed; inset:0; z-index:0; pointer-events:none; overflow:hidden; }
+  .ondas i { position:absolute; border-radius:50%; filter:blur(100px); opacity:var(--onda); animation:blob 10s ease-in-out infinite alternate; }
+  .ondas i:nth-child(1) { width:55vw; height:55vh; right:-12vw; top:-18vh; background:#1d6d8a; }
+  .ondas i:nth-child(2) { width:42vw; height:46vh; right:4vw; bottom:-22vh; background:#0076ce; animation-delay:-4s; }
+  .ondas i:nth-child(3) { width:40vw; height:50vh; left:-14vw; top:30vh; background:#3B82F6; opacity:calc(var(--onda) * .7); animation-delay:-7s; }
+  @keyframes blob { to { transform:translate(3vw,-2vh) scale(1.08); } }
+  .vidro { background:var(--vidro-2); border:1px solid var(--borda); backdrop-filter:blur(22px) saturate(140%); -webkit-backdrop-filter:blur(22px) saturate(140%); box-shadow:var(--sombra-suave); }
+
+  /* janela */
+  .janela { position:fixed; inset:2.2vh 1.6vw; z-index:1; display:flex; flex-direction:column; border-radius:22px; background:var(--vidro);
+            border:1px solid var(--borda); backdrop-filter:blur(24px) saturate(140%); -webkit-backdrop-filter:blur(24px) saturate(140%); box-shadow:var(--sombra); overflow:hidden; }
+  .barra { display:flex; align-items:center; gap:1.2vw; padding:1.3vh 1.4vw; border-bottom:1px solid var(--borda); }
+  .marca { display:flex; align-items:center; gap:1.2vw; }
+  /* mesma marca da Central (macro marca() de _icones.html) */
+  .marca-ow { display:inline-block; line-height:1; font-family:Poppins, "Century Gothic", system-ui, sans-serif; }
+  .marca-ow .nome { font-size:3.6vh; font-weight:700; letter-spacing:.02em; color:var(--tinta); }
+  .marca-ow .nome i { font-style:normal; color:var(--acao); }
+  .marca-ow .sub { display:block; margin-top:.5vh; font-size:1.3vh; font-weight:500; letter-spacing:.34em; text-transform:uppercase; color:var(--tinta-suave); }
+  .marca small { font-size:1.5vh; font-weight:600; color:var(--tinta-suave); letter-spacing:.28em; text-transform:uppercase; padding-left:1.2vw; border-left:1px solid var(--borda); }
+  .selo { margin-left:auto; display:inline-flex; align-items:center; gap:.6vw; padding:.5vh 1vw; border-radius:999px; font-size:1.6vh; font-weight:600;
+          background:rgba(255,255,255,.10); border:1px solid rgba(255,255,255,.15); }
+  [data-theme="claro"] .selo { background:#fff; border-color:var(--borda); }
+  .selo .ponto { width:9px; height:9px; border-radius:50%; background:var(--verde); box-shadow:0 0 0 5px rgba(34,197,94,.15); animation:pulso 2s ease-in-out infinite; }
+  .selo.erro .ponto { background:var(--vermelho); box-shadow:0 0 0 5px rgba(239,68,68,.18); }
+  @keyframes pulso { 50% { opacity:.4; } }
+
+  /* topo: título e KPIs */
+  .topo { display:grid; grid-template-columns:auto 1fr; gap:1.6vw; align-items:center; padding:2vh 1.6vw 1.6vh; }
+  .titulo h1 { margin:.3vh 0 0; font-size:4.4vh; font-weight:800; line-height:1.05; }
+  .kpis { display:grid; grid-template-columns:repeat(4, 1fr); gap:1vw; }
+  .kpi { display:flex; align-items:center; gap:1vw; padding:1.4vh 1.1vw; border-radius:18px; }
+  .kpi .ico { flex:none; width:6vh; height:6vh; border-radius:14px; display:grid; place-items:center; color:#fff; font-size:3.2vh; }
+  .kpi b { display:block; font-size:5vh; font-weight:800; line-height:1; font-variant-numeric:tabular-nums; }
+  .kpi span { white-space:nowrap; font-size:1.5vh; font-weight:600; color:var(--tinta-suave); text-transform:uppercase; letter-spacing:.08em; }
+  .t-laranja { background:var(--acao); } .t-azul { background:var(--azul); } .t-amarelo { background:var(--amarelo); } .t-vermelho { background:var(--vermelho); } .t-verde { background:var(--verde); }
+  .kpi.alerta { box-shadow:0 0 0 1px rgba(239,68,68,.35), var(--sombra-suave); }
+
+  /* tabela */
+  main { flex:1; min-height:0; margin:0 1.6vw 1.8vh; border-radius:20px; padding:.6vh .8vw; }
+  #rolagem { height:100%; overflow:hidden; position:relative; }
+  table { width:100%; border-collapse:collapse; font-size:2.3vh; table-layout:fixed; }
+  thead th { background:var(--cab); color:var(--tinta-suave); font-size:1.6vh; font-weight:700; text-transform:uppercase; letter-spacing:.12em;
+             padding:1.4vh .8vw; text-align:left; border-bottom:1px solid var(--borda); }
+  tbody td { padding:1.05vh .8vw; border-bottom:1px solid var(--linha); vertical-align:middle; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  tbody tr:last-child td { border-bottom:0; }
+  td.id a { color:var(--acao); font-weight:800; text-decoration:none; font-variant-numeric:tabular-nums; }
+  td.titulo { font-weight:600; }
+  td.aberto { white-space:nowrap; font-variant-numeric:tabular-nums; text-overflow:clip; color:var(--tinta-suave); font-weight:500; }
+  .st, .pil { display:inline-flex; align-items:center; gap:.5vw; padding:.45vh .9vw; border-radius:999px; font-size:2vh; font-weight:700; white-space:nowrap; }
+  .st::before { content:""; width:1vh; height:1vh; border-radius:50%; background:currentColor; }
+  .st.novo { color:var(--acao); background:rgba(0,118,206,.15); }
+  .st.em_atendimento { color:var(--azul); background:rgba(59,130,246,.15); }
+  .st.planejado { color:#8b7cf0; background:rgba(139,124,240,.16); }
+  .st.aguardando_cliente { color:var(--amarelo); background:rgba(245,176,39,.16); }
+  td.sla { text-align:left; }
+  td.sla small { margin-left:.6vw; font-size:1.7vh; color:var(--tinta-suave); font-weight:500; font-variant-numeric:tabular-nums; }
+  .s-ok { color:var(--verde); background:rgba(34,197,94,.15); } .s-perto { color:var(--amarelo); background:rgba(245,176,39,.18); }
+  .s-estourado { color:#fff; background:var(--vermelho); } .s-sem { color:var(--tinta-suave); }
+  .sem { color:var(--tinta-suave); font-style:italic; opacity:.8; }
+  tr.recente td { animation:pisca 1.2s ease-in-out 12; }
+  tr.recente td.id { box-shadow:inset .45vw 0 0 var(--acao); }
+  @keyframes pisca { 50% { background:rgba(0,118,206,.18); } }
+  .vazio { text-align:center; color:var(--tinta-suave); padding:12vh 0; font-size:3vh; font-weight:600; }
+
+  /* alerta de chamado novo */
+  #alerta { position:fixed; inset:0; display:none; align-items:center; justify-content:center; z-index:10;
+            background:rgba(2,6,23,.55); backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px); }
+  #alerta.on { display:flex; }
+  #alerta .caixa { position:relative; overflow:hidden; width:72vw; text-align:center; color:#fff; border-radius:28px; padding:5vh 4vw;
+                   background:linear-gradient(135deg, #0076ce 0%, #4da3e0 60%, #005fa8 100%); border:1px solid rgba(255,255,255,.25);
+                   box-shadow:0 0 0 1.4vh rgba(0,118,206,.25), 0 30px 80px rgba(0,0,0,.45); animation:pulsa 1s ease-in-out infinite alternate; }
+  #alerta .caixa::after { content:""; position:absolute; inset:0; background:linear-gradient(110deg, transparent 35%, rgba(255,255,255,.28) 50%, transparent 65%);
+                          transform:translateX(-100%); animation:sheen 2.4s ease-in-out infinite; }
+  #alerta .rot { display:inline-flex; align-items:center; gap:.8vw; font-size:3vh; font-weight:800; letter-spacing:.24em; text-transform:uppercase;
+                 background:rgba(255,255,255,.18); border-radius:999px; padding:.6vh 1.6vw; }
+  #alerta h1 { font-size:8vh; font-weight:800; margin:2vh 0 1vh; letter-spacing:-.02em; }
+  #alerta .tit { font-size:4.2vh; font-weight:700; }
+  #alerta .sub { font-size:2.8vh; margin-top:1.6vh; opacity:.92; font-weight:500; }
+  @keyframes pulsa { to { box-shadow:0 0 0 3.2vh rgba(0,118,206,.10), 0 30px 80px rgba(0,0,0,.45); } }
+  @keyframes sheen { to { transform:translateX(100%); } }
+
+  /* ativar som */
+  #som { position:fixed; inset:0; z-index:20; display:none; align-items:center; justify-content:center; cursor:pointer;
+         background:rgba(2,6,23,.6); backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px); }
+  #som.on { display:flex; }
+  #som .caixa { text-align:center; max-width:62vw; padding:5vh 4vw; border-radius:24px; }
+  #som .caixa i { font-size:8vh; color:var(--acao); }
+  #som b { display:block; font-size:4.4vh; font-weight:800; margin:1vh 0 2vh; }
+  #som p { color:var(--tinta-suave); font-size:2.1vh; line-height:1.5; }
+  #som code { background:rgba(0,118,206,.12); color:var(--acao); padding:.2vh .5vw; border-radius:6px; }
+
+  #ferramentas { position:fixed; right:2.6vw; bottom:3vh; display:flex; gap:.6vw; opacity:0; transition:opacity .25s; z-index:5; }
+  #ferramentas:hover, #ferramentas:focus-within { opacity:1; }
+  #ferramentas button, #link button { font-family:inherit; font-weight:700; font-size:1.5vh; border-radius:12px; padding:.7vh 1vw; cursor:pointer;
+                                      border:1px solid var(--borda); background:var(--vidro); color:var(--tinta); backdrop-filter:blur(16px); }
+  #ferramentas button:focus-visible, #link button:focus-visible { outline:3px solid rgba(0,118,206,.55); outline-offset:3px; }
+  #link { position:fixed; top:0; left:50%; transform:translateX(-50%); z-index:6; display:flex; gap:.8vw; align-items:center; max-width:94vw;
+          padding:1vh 1.2vw; font-size:1.6vh; border-radius:0 0 16px 16px; border-top:0; }
+  #link code { background:rgba(0,118,206,.10); padding:.3vh .5vw; border-radius:6px; user-select:all; overflow-wrap:anywhere; }
+  #link button.pri { background:var(--acao); color:#fff; border-color:transparent; box-shadow:var(--sombra-glow); }
+  #link form { margin:0; }
+  /* celular e tablet (14/10/2026): a TV é feita para tela grande; no celular a página rola e os blocos empilham */
+  @media (max-width: 900px), (orientation: portrait) and (max-width: 1100px) {
+    html, body { height:auto !important; overflow:auto !important; }
+    .janela { position:relative !important; inset:auto !important; height:auto !important; min-height:calc(100dvh - 16px); margin:8px; }
+    .barra { flex-wrap:wrap; gap:8px; padding:12px 14px; }
+    .marca small { display:none; }
+    .selo { font-size:12px; padding:5px 10px; }
+    .topo { grid-template-columns:1fr; gap:12px; padding:12px 14px; }
+    .titulo h1 { font-size:24px; }
+    .titulo h1 br { display:none; }
+    .kpis { grid-template-columns:repeat(2, minmax(0, 1fr)); gap:10px; }
+    .kpi { padding:10px 12px; gap:10px; }
+    .kpi .ico { width:36px; height:36px; font-size:18px; border-radius:10px; }
+    .kpi b { font-size:24px; }
+    .kpi span { font-size:10.5px; white-space:normal; }
+    main { margin:0 14px 14px; padding:6px; overflow-x:auto; }
+    #rolagem { height:auto; overflow:visible; }
+    table { min-width:640px; }
+    th, td { font-size:12.5px !important; }
+  }
+
+</style>
+</head>
+<body>
+<div class="ondas"><i></i><i></i><i></i></div>
+<div class="janela">
+  <div class="barra">
+    <div class="marca"><span class="marca-ow"><img src="/static/ow-logo.png" alt="OneWay IT" style="height:7vh;width:auto;display:block;background:#fff;border-radius:10px;padding:6px 10px"></span>
+      <small>Painel de chamados{% if empresa %} · {{ empresa.nome }}{% endif %}</small></div>
+    <div class="selo" id="selo"><span class="ponto"></span><span id="status">conectando…</span></div>
+  </div>
+  <div class="topo">
+    <div class="titulo"><h1>Chamados<br>em aberto</h1></div>
+    <div class="kpis">
+      <div class="kpi vidro"><div class="ico t-laranja"><i class="ri-inbox-2-line"></i></div><div><b id="n-abertos">–</b><span>Abertos</span></div></div>
+      <div class="kpi vidro"><div class="ico t-azul"><i class="ri-calendar-event-line"></i></div><div><b id="n-hoje">–</b><span>Abertos hoje</span></div></div>
+      <div class="kpi vidro"><div class="ico t-verde"><i class="ri-tools-line"></i></div><div><b id="n-atend">–</b><span>Em atendimento</span></div></div>
+      <div class="kpi vidro"><div class="ico t-amarelo"><i class="ri-hourglass-2-line"></i></div><div><b id="n-pend">–</b><span>Pendentes</span></div></div>
+    </div>
+  </div>
+  <main class="vidro"><div id="rolagem">
+    <table>
+      <thead><tr><th style="width:6vw">ID</th><th style="width:11.5vw">Status</th><th style="width:10.5vw">Aberto em</th><th>Título</th><th style="width:12vw">Técnico</th><th style="width:15vw">Cliente</th><th style="width:16vw">Requerente</th></tr></thead>
+      <tbody id="linhas"><tr><td colspan="7" class="vazio">Carregando…</td></tr></tbody>
+    </table>
+  </div></main>
+</div>
+
+<div id="alerta"><div class="caixa">
+  <div class="rot"><i class="ri-notification-3-fill"></i>Atenção</div>
+  <h1 id="al-num">Novo chamado</h1>
+  <div class="tit" id="al-tit"></div>
+  <div class="sub" id="al-sub"></div>
+</div></div>
+
+<div id="som"><div class="caixa vidro"><i class="ri-volume-up-line"></i><b>Clique ou aperte OK para ativar o som</b>
+  <p>O navegador só libera áudio depois de uma interação. Para a TV não precisar disso, abra o Chrome com
+  <code>--autoplay-policy=no-user-gesture-required --kiosk</code>.</p></div></div>
+
+<div id="ferramentas">
+  <button type="button" id="b-tema" title="Tema claro/escuro"><i class="ri-contrast-2-line"></i> Tema</button>
+  <button type="button" id="b-teste" title="Atalho: T"><i class="ri-volume-up-line"></i> Testar alerta</button>
+  <button type="button" id="b-tela" title="Atalho: F"><i class="ri-fullscreen-line"></i> Tela cheia</button>
+</div>
+
+{# link fixo da TV = APP_URL/tv?chave=<config tv.chave>; o quadro com a chave saiu da tela em 27/10/2026 (POST /tv/chave ainda gera outra) #}
+
+<script src="/static/voz.js?v=4"></script>
+<script>
+(() => {
+  const CHAVE = {{ chave|tojson }}, EMPRESA = {{ empresa_id|tojson }};
+  const FRASE = "Atenção, um novo chamado foi registrado";
+  const INTERVALO = 10000;
+  // nomes curtos na TV ("Em atendimento (atribuído)" não cabe na coluna); o nome completo fica no title
+  const ST_CURTO = {novo: "Novo", em_atendimento: "Atribuído", planejado: "Planejado", aguardando_cliente: "Pendente"};
+  const $ = id => document.getElementById(id);
+  const url = "/tv/dados?" + new URLSearchParams({chave: CHAVE, empresa_id: EMPRESA});
+  let ultimo = null, recentes = new Map(), fila = [], tocando = false, falhas = 0, equipeIniciada = false;
+
+  // ---------- áudio ----------
+  let ctx = null;
+  try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {}
+  const liberado = () => !ctx || ctx.state === "running";
+  function liberar() {
+    if (ctx && ctx.state !== "running") ctx.resume();
+    // fala vazia para destravar a voz no Chrome
+    try { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; speechSynthesis.speak(u); } catch (e) {}
+    $("som").classList.remove("on");
+    if (window.AtencaoCentral) AtencaoCentral.pedir();
+  }
+  setTimeout(() => { if (!liberado()) $("som").classList.add("on"); }, 400);
+  ["click", "keydown", "touchstart"].forEach(ev => document.addEventListener(ev, liberar, {once: false, passive: true}));
+
+  function voz() {
+    const vs = speechSynthesis.getVoices().filter(v => /^pt(-|_)?BR/i.test(v.lang));
+    const pref = ["Thalita", "Francisca", "Google português", "Luciana", "Maria", "Antonio"];   // Thalita: voz padrão dos avisos
+    for (const n of pref) { const v = vs.find(v => v.name.includes(n)); if (v) return v; }
+    return vs[0] || speechSynthesis.getVoices().find(v => /^pt/i.test(v.lang)) || null;
+  }
+  if ("speechSynthesis" in window) speechSynthesis.onvoiceschanged = () => {};
+
+  function sino() {
+    if (!ctx) return Promise.resolve();
+    const t = ctx.currentTime;
+    [[880, 0], [1175, .22], [1568, .44]].forEach(([f, d]) => {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = "sine"; o.frequency.value = f;
+      g.gain.setValueAtTime(0, t + d); g.gain.linearRampToValueAtTime(.35, t + d + .02); g.gain.exponentialRampToValueAtTime(.001, t + d + .9);
+      o.connect(g).connect(ctx.destination); o.start(t + d); o.stop(t + d + 1);
+    });
+    return new Promise(r => setTimeout(r, 1300));
+  }
+  function falar(txt) {   // 1º a Thalita gerada pela Central; sem ela, a voz do navegador
+    if (window.VozCentral) return new Promise(r => VozCentral.falar(txt, 1, null, ok => ok ? r() : falarNavegador(txt).then(r)));
+    return falarNavegador(txt);
+  }
+  function falarNavegador(txt) {
+    return new Promise(r => {
+      if (!("speechSynthesis" in window)) return r();
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(txt);
+      u.lang = "pt-BR"; u.rate = .95; u.volume = 1;
+      const v = voz(); if (v) u.voice = v;
+      u.onend = u.onerror = () => r();
+      setTimeout(r, 8000);
+      speechSynthesis.speak(u);
+    });
+  }
+
+  // ---------- alerta ----------
+  async function proximo() {
+    if (tocando || !fila.length) return;
+    tocando = true;
+    const c = fila.shift(), extra = fila.length;
+    $("al-num").textContent = c && c.id ? "Novo chamado #" + c.id : "Novo chamado";
+    $("al-tit").textContent = c ? c.titulo : "";
+    $("al-sub").textContent = c ? [c.requerente, c.sla_em && "SLA até " + c.sla_em].filter(Boolean).join(" · ")
+                                  + (extra ? `  (+${extra} na fila)` : "") : "";
+    $("alerta").classList.add("on");
+    if (window.AtencaoCentral && c && c.id) AtencaoCentral.chamar("chamado", "Novo chamado #" + c.id, c.titulo);
+    await sino();
+    await falar(FRASE);
+    await new Promise(r => setTimeout(r, 900));
+    await falar(FRASE);
+    await new Promise(r => setTimeout(r, 6000));
+    $("alerta").classList.remove("on");
+    tocando = false;
+    setTimeout(proximo, 600);
+  }
+
+  // ---------- tabela ----------
+  const td = (txt, cls) => { const e = document.createElement("td"); if (cls) e.className = cls; e.textContent = txt; if (txt) e.title = txt; return e; };
+  function desenhar(d) {
+    $("n-abertos").textContent = d.abertos; $("n-hoje").textContent = d.hoje;
+    $("n-atend").textContent = d.em_atendimento; $("n-pend").textContent = d.pendentes;
+    const tb = $("linhas"), frag = document.createDocumentFragment(), agora = Date.now();
+    if (!d.chamados.length) { const tr = document.createElement("tr"), c = td("Nenhum chamado aberto 🎉", "vazio"); c.colSpan = 7; tr.append(c); frag.append(tr); }
+    for (const c of d.chamados) {
+      const tr = document.createElement("tr");
+      if ((recentes.get(c.id) || 0) > agora) tr.className = "recente";
+      const id = document.createElement("td"), a = document.createElement("a");
+      id.className = "id"; a.href = "/chamados/" + c.id; a.target = "_blank"; a.textContent = c.id; id.append(a);
+      const st = td("", ""); const s = document.createElement("span"); s.className = "st " + c.status; s.textContent = ST_CURTO[c.status] || c.status_label; s.title = c.status_label; st.append(s);
+      const tit = td(c.titulo, "titulo");
+      const tec = c.tecnico ? td(c.tecnico) : td("sem técnico", "sem");
+      tr.append(id, st, td(c.aberto_em, "aberto"), tit, tec, td(c.empresa), td(c.requerente_nome || c.requerente));
+      frag.append(tr);
+    }
+    tb.replaceChildren(frag);
+    caber();
+  }
+
+  // ---------- SLA (prazo de solução) ----------
+  function dur(m) {
+    m = Math.abs(m);
+    if (m < 60) return m + " min";
+    if (m < 48 * 60) return Math.floor(m / 60) + " h" + (m % 60 && m < 600 ? " " + String(m % 60).padStart(2, "0") : "");
+    return Math.floor(m / 1440) + " dias";
+  }
+  function celulaSla(c) {
+    if (c.sla_min === null) return td("—", "sla s-sem");
+    const [txt, cls] = c.sla_min < 0 ? ["Estourado há " + dur(c.sla_min), "s-estourado"]
+                     : c.sla_min <= 60 ? ["Vence em " + dur(c.sla_min), "s-perto"] : ["Vence em " + dur(c.sla_min), "s-ok"];
+    const e = td("", "sla"), p = document.createElement("span"), s = document.createElement("small");
+    p.className = "pil " + cls; p.textContent = txt; s.textContent = c.sla_em; e.append(p, s);
+    return e;
+  }
+
+  // ---------- tela travada: mostra só as linhas que cabem ----------
+  function caber() {
+    const rol = $("rolagem"), linhas = [...$("linhas").rows];
+    linhas.forEach(r => r.style.display = "");
+    if (rol.scrollHeight <= rol.clientHeight) return;
+    for (const r of linhas) if (r.offsetTop + r.offsetHeight > rol.clientHeight) r.style.display = "none";
+  }
+  window.addEventListener("resize", caber);
+
+  async function atualizar() {
+    try {
+      const r = await fetch(url, {cache: "no-store", credentials: "same-origin"});
+      if (r.status === 403) { $("status").textContent = "sem acesso — link inválido ou sessão expirada"; $("selo").classList.add("erro"); return; }
+      const d = await r.json();
+      // a TV anuncia só chamado novo: o almoço fica na Escala de almoço e a pelinha na Planilha da Pelinha (04/11/2026)
+      if (!equipeIniciada && window.VozCentral) {
+        VozCentral.usar("/tv/voz?" + new URLSearchParams({chave: CHAVE}));
+        VozCentral.preparar([FRASE]);   // a frase do novo chamado já gerada na Central
+        equipeIniciada = true;
+      }
+      if (ultimo !== null && d.ultimo_id > ultimo) {
+        const novos = d.chamados.filter(c => c.id > ultimo).sort((a, b) => a.id - b.id);
+        novos.forEach(c => recentes.set(c.id, Date.now() + 15 * 60000));   // destaque por 15 min
+        fila.push(...(novos.length ? novos : [null]));
+        proximo();
+      }
+      ultimo = ultimo === null ? d.ultimo_id : Math.max(ultimo, d.ultimo_id);
+      desenhar(d);
+      falhas = 0;
+      $("status").textContent = "ao vivo · " + new Date().toLocaleTimeString("pt-BR", {hour: "2-digit", minute: "2-digit", hour12: false}); $("selo").classList.remove("erro");
+    } catch (e) {
+      falhas++;
+      $("status").textContent = "sem conexão (tentando de novo…)"; $("selo").classList.add("erro");
+    }
+  }
+  atualizar(); setInterval(atualizar, INTERVALO);
+  // recarrega a página de madrugada para pegar versões novas e liberar memória
+  setInterval(() => { const d = new Date(); if (d.getHours() === 4 && d.getMinutes() === 0) location.reload(); }, 60000);
+
+  // ---------- botões ----------
+  function teste() { liberar(); fila.push({id: 0, titulo: "Este é um teste do alerta da TV", requerente: "{{ APP_NOME }}", prioridade_label: ""}); proximo(); }
+  function tela() { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {}); }
+  function tema(t) { document.documentElement.dataset.theme = t; try { localStorage.setItem("tv-tema", t); } catch (e) {} }
+  try { const t = localStorage.getItem("tv-tema"); if (t === "claro" || t === "escuro") tema(t); } catch (e) {}
+  $("b-tema").onclick = () => tema(document.documentElement.dataset.theme === "escuro" ? "claro" : "escuro");
+  $("b-teste").onclick = teste; $("b-tela").onclick = tela;
+  document.addEventListener("keydown", e => {
+    const k = e.key.toLowerCase();
+    if (k === "t") teste(); if (k === "f") tela();
+  });
+  const cp = $("b-copiar");
+  if (cp) cp.onclick = () => { navigator.clipboard.writeText($("link-txt").textContent).then(() => cp.textContent = "Copiado!"); };
+})();
+</script>
+</body>
+</html>
