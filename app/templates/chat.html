@@ -32,7 +32,7 @@ a{color:var(--acao)}
 <body>
 <div class="wrap">
   <div class="card">
-    <div class="topo"><div class="marca"><img src="/static/ow-logo.png" alt="OneWay IT" style="height:32px;width:auto;display:block"></div><button class="tema" onclick="tema()" aria-label="Alternar tema" title="Tema claro / escuro">☀</button></div>
+    <div class="topo"><div class="marca"><img src="/static/ow-logo.png?v=2" alt="OneWay IT" style="height:32px;width:auto;display:block"></div><button class="tema" onclick="tema()" aria-label="Alternar tema" title="Tema claro / escuro">☀</button></div>
     <h1>Chamado #{{ numero }}</h1>
     <small>Sala Matrix <code>{{ alias }}</code> · servidor {{ server_name }}</small>
     {% if element_url %}<div style="margin-top:8px"><a href="{{ element_url }}/#/room/{{ alias }}" target="_blank" rel="noopener">Abrir esta sala no Element (lado do técnico)</a></div>{% endif %}

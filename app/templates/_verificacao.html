@@ -2,7 +2,7 @@
 <form method="post" action="/chamados/{{ ch.id }}/verificacao" enctype="multipart/form-data" class="cartao verif" id="verificacao" data-condicoes
       onsubmit="var b=this.querySelector('button[type=submit]');b.disabled=true;b.textContent='Enviando evidências…'">
   <div class="verif-cab">
-    <img src="/static/ow-logo.png" alt="OneWay IT" class="verif-logo" style="background:#fff;border-radius:10px;padding:6px 10px">
+    <img src="/static/ow-logo.png?v=2" alt="OneWay IT" class="verif-logo" style="background:#fff;border-radius:10px;padding:6px 10px">
     <div><div class="verif-rot">Verificação de ambiente</div><h3>{{ ch.empresa.nome if ch.empresa else verif.nome }}</h3>
       <div class="verif-sub">{{ verif.nome }} · data e técnico entram sozinhos ({{ u.nome }})</div></div>
   </div>
