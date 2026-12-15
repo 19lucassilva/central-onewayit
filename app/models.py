@@ -51,6 +51,7 @@ MODULOS = {   # chave: (seção do menu, nome, ações) — um por item de menu,
     "meus": ("Assistência", "Meus chamados", ("ler",)),
     "fila": ("Assistência", "Fila", ("ler",)),
     "lixeira": ("Assistência", "Lixeira de chamados", ("ler", "atualizar", "excluir")),   # atualizar = restaurar · excluir = apagar de vez
+    "conversas": ("Assistência", "Conversas do WhatsApp", ("ler", "atualizar", "excluir")),   # atualizar = responder/assumir · excluir = apagar conversa
     "recorrencias": ("Assistência", "Recorrências", LCAE),
     "fechamento": ("Assistência", "Fechamento de horas", ("ler", "atualizar")),
     "painel_tv": ("Dashboards", "Painel da TV", ("ler",)),
@@ -88,11 +89,11 @@ def direitos(*itens) -> list[str]:
 PERFIS_PADRAO = {
     "Gestor": list(PERMISSOES),
     "Analista": ["chamado_proprio", "chamado_todos", "atender", "atribuir", "visao_todos", "inventario", "licencas", "ocs", "relatorio"]
-                   + direitos("painel_inicio:l", "visao:l", "meus:l", "fila:l", "lixeira:la", "buscas:lcae",
+                   + direitos("painel_inicio:l", "visao:l", "meus:l", "fila:l", "lixeira:la", "buscas:lcae", "conversas:la",
                               "recorrencias:lcae", "fechamento:la", "painel_tv:l", "escala_almoco:la", "pelinha:la", "licencas:lcae",
                               "tecnicos:l", "usuarios:lca", "grupos:l", "entidades:l", "sla:l", "status:l", "categorias:l"),
     "Assistente": ["chamado_proprio", "chamado_todos", "atender", "inventario", "relatorio"]
-               + direitos("painel_inicio:l", "visao:l", "meus:l", "fila:l", "lixeira:la", "buscas:lcae",
+               + direitos("painel_inicio:l", "visao:l", "meus:l", "fila:l", "lixeira:la", "buscas:lcae", "conversas:la",
                           "fechamento:la", "painel_tv:l", "licencas:l", "usuarios:lca", "entidades:l", "categorias:l", "status:l", "sla:l"),
     "Cliente": ["chamado_proprio"],
     "Cliente responsável": ["chamado_proprio", "chamado_empresa", "relatorio"],
@@ -244,7 +245,7 @@ class Usuario(Base):
     email = Column(String(160), unique=True, nullable=False)
     login = Column(String(80), index=True)                   # ow + iniciais (equipe) · nome.sobrenome (clientes)
     senha_hash = Column(String(200), nullable=False)
-    telefone = Column(String(30))
+    telefone = Column(String(60))                            # pode ter mais de um: "(31) 99915-9045 / (31) 98223-2176"
     perfil = Column(Enum(Perfil), default=Perfil.cliente, nullable=False)
     ve_empresa = Column(Boolean, default=False)      # cliente responsável: vê os chamados da empresa
     ativo = Column(Boolean, default=True)
@@ -1060,6 +1061,44 @@ class Sugestao(Base):
     atualizado_em = Column(DateTime, default=datetime.utcnow)
     autor = relationship("Usuario", foreign_keys=[autor_id])
     respondido_por = relationship("Usuario", foreign_keys=[respondido_por_id])
+
+
+class ConversaWa(Base):
+    """Atendimento de clientes no WhatsApp (atendimento_wa.py): uma conversa por número.
+    estado: bot (a Lia responde) · aguardando (pediu a equipe) · humano (a equipe assumiu; a Lia não fala)."""
+    __tablename__ = "conversa_wa"
+    id = Column(Integer, primary_key=True)
+    telefone_e164 = Column(String(40), unique=True, nullable=False)   # 5531998124410 ou 75844861063330@lid (conta sem número)
+    nome_exibicao = Column(String(120))
+    usuario_id = Column(Integer, ForeignKey("usuario.id", ondelete="SET NULL"))   # contato do cliente (pelo telefone do cadastro)
+    estado = Column(String(12), default="bot", nullable=False)
+    atendente_id = Column(Integer, ForeignKey("usuario.id", ondelete="SET NULL"))
+    nao_lidas = Column(Integer, default=0, nullable=False)
+    ultima_mensagem = Column(String(160))
+    ultima_direcao = Column(String(3))
+    ultima_em = Column(DateTime, index=True)
+    bot_estado = Column(Text)                                # JSON do fluxo da Lia
+    criado_em = Column(DateTime, default=datetime.utcnow)
+    usuario = relationship("Usuario", foreign_keys=[usuario_id])
+    atendente = relationship("Usuario", foreign_keys=[atendente_id])
+
+
+class MensagemWa(Base):
+    __tablename__ = "mensagem_wa"
+    id = Column(Integer, primary_key=True)
+    conversa_id = Column(Integer, ForeignKey("conversa_wa.id", ondelete="CASCADE"), nullable=False, index=True)
+    direcao = Column(String(3), nullable=False)              # in | out
+    autor = Column(String(12), nullable=False)               # cliente | tria | equipe | sistema
+    autor_id = Column(Integer)
+    texto = Column(Text, default="")
+    tipo = Column(String(10), default="text", nullable=False)   # text | image | audio | video | file | sticker | system
+    wa_id = Column(String(80), index=True)
+    status = Column(String(10), default="enviado")           # enviado | falha
+    midia_mime = Column(String(120))
+    midia_nome = Column(String(160))
+    midia_tamanho = Column(Integer)
+    midia_arquivo = Column(String(60))
+    criado_em = Column(DateTime, default=datetime.utcnow, index=True)
 
 
 def init_db():

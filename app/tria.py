@@ -1,4 +1,4 @@
-"""T.R.I.A. · triagem automática na abertura do chamado (28/11/2026).
+"""Lia · triagem automática na abertura do chamado (28/11/2026).
 
 Categoria: aprende com os chamados já classificados (título + texto da abertura) e sugere a categoria mais provável,
 dando peso ao que aquele cliente costuma abrir. Roda no próprio servidor, como a transcrição: nada sai da OneWay IT.
@@ -11,7 +11,7 @@ Atribuição (30/11/2026): chamado Novo que ninguém assumiu vai para o técnico
 (tarefas lançadas nos últimos 12 meses na mesma categoria, nas categorias irmãs e no mesmo cliente), sem sobrecarregar:
 só concorre quem tem no máximo FOLGA chamados abertos a mais que o menos carregado. Sem histórico = menos chamados abertos.
 Quando: em 40% do prazo de primeira resposta (antes do aviso de 50%, que já sai com @ do técnico), no máximo em 2 horas
-úteis (Config "tria": "atribuir_min"). A Tria avisa no grupo do WhatsApp com @ do técnico."""
+úteis (Config "tria": "atribuir_min"). A Lia avisa no grupo do WhatsApp com @ do técnico."""
 import logging
 import math
 import re
@@ -112,7 +112,7 @@ def treinar(db, meses: int = 18, ate: datetime | None = None) -> dict:
     vocab = {w for c in pal.values() for w in c}
     m = {"pal": pal, "total": total, "docs": docs, "emp": emp, "V": len(vocab) or 1, "N": sum(docs.values()) or 1,
          "quando": time.time(), "amostras": sum(docs.values())}
-    log.info("Tria: modelo de categorias treinado com %s chamados e %s categorias", m["amostras"], len(docs))
+    log.info("Lia: modelo de categorias treinado com %s chamados e %s categorias", m["amostras"], len(docs))
     return m
 
 
@@ -165,13 +165,13 @@ def sugestoes(db, ch, n: int = 3) -> list[dict]:
                 out.append({"id": cid, "nome": cat.nome, "caminho": cat.caminho, "prob": prob})
         return out
     except Exception:
-        log.exception("Tria: sugestões do chamado %s", ch.id)
+        log.exception("Lia: sugestões do chamado %s", ch.id)
         return []
 
 
 # ---------------- na abertura ----------------
 def triar(db, ch) -> list[str]:
-    """Chamado novo (fora recorrência): categoria e prioridade pela Tria. Devolve o que mudou (vai para o histórico)."""
+    """Chamado novo (fora recorrência): categoria e prioridade pela Lia. Devolve o que mudou (vai para o histórico)."""
     import services as S
     from models import Categoria, PRIORIDADE_LABEL
     c = conf(db)
@@ -191,7 +191,7 @@ def triar(db, ch) -> list[str]:
                     mudou_sla = True
                     feito.append(f"categoria {cat.caminho} ({prev[0][1]:.0%} de confiança)")
             elif prev:
-                log.info("Tria: chamado %s sem categoria (melhor palpite %s com %.0f%%)", ch.id, prev[0][0], prev[0][1] * 100)
+                log.info("Lia: chamado %s sem categoria (melhor palpite %s com %.0f%%)", ch.id, prev[0][0], prev[0][1] * 100)
         if c["prioridade"] and (p := prioridade_do_texto(texto)) and ORDEM[p] > ORDEM.get(ch.prioridade or "media", 1):
             antes = ch.prioridade
             ch.prioridade = p
@@ -201,9 +201,9 @@ def triar(db, ch) -> list[str]:
             db.flush(); db.refresh(ch)
             S.aplicar_sla(ch, ch.categoria)
         if feito:
-            S.registrar_evento(db, ch, "classificacao", "T.R.I.A.: " + "; ".join(feito), None)
+            S.registrar_evento(db, ch, "classificacao", "Lia: " + "; ".join(feito), None)
     except Exception:
-        log.exception("Tria: falha na triagem do chamado %s", ch.id)
+        log.exception("Lia: falha na triagem do chamado %s", ch.id)
     return feito
 
 
@@ -227,7 +227,7 @@ def candidatos(db, ch) -> list:
 
 
 def _categoria_provavel(db, ch) -> int | None:
-    """A categoria do chamado ou, sem ela, a mais provável pela T.R.I.A. (só para escolher o técnico, não classifica)."""
+    """A categoria do chamado ou, sem ela, a mais provável pela Lia (só para escolher o técnico, não classifica)."""
     if ch.categoria_id:
         return ch.categoria_id
     try:
@@ -280,7 +280,7 @@ def escolher(db, ch, gente: list, carga: Counter, folga: int = 5) -> tuple:
 
 
 def prazo_atribuir(ch, c: dict) -> int:
-    """Minutos úteis sem técnico até a T.R.I.A. atribuir: 40% do prazo de primeira resposta, no máximo atribuir_min."""
+    """Minutos úteis sem técnico até a Lia atribuir: 40% do prazo de primeira resposta, no máximo atribuir_min."""
     import whatsapp as WA
     resp = WA._resposta_total(ch) or int(c["atribuir_min"])
     return max(10, min(int(c["atribuir_min"]), resp * int(c["atribuir_pct"]) // 100))
@@ -314,14 +314,14 @@ def atribuir_parados():
             ch.tecnico_id, ch.status = t.id, Status.em_atendimento
             carga[t.id] += 1
             tempo = WA._duracao(espera)
-            S.registrar_evento(db, ch, "regra", f"T.R.I.A.: ninguém assumiu em {tempo} úteis; atribuído a {t.nome} ({motivo})", None)
+            S.registrar_evento(db, ch, "regra", f"Lia: ninguém assumiu em {tempo} úteis; atribuído a {t.nome} ({motivo})", None)
             db.flush(); db.refresh(ch)
-            S.notificar(ch, "Chamado atribuído a você", f"A T.R.I.A. atribuiu a você este chamado, que estava há {tempo} úteis sem técnico.",
+            S.notificar(ch, "Chamado atribuído a você", f"A Lia atribuiu a você este chamado, que estava há {tempo} úteis sem técnico.",
                         para=[t])
             WA.avisar_atribuicao(db, ch, None, motivo=f"ninguém assumiu em {tempo} úteis; {motivo}")
-            log.info("Tria: chamado %s atribuído a %s (%s)", ch.id, t.nome, motivo)
+            log.info("Lia: chamado %s atribuído a %s (%s)", ch.id, t.nome, motivo)
         db.commit()
     except Exception:
-        db.rollback(); log.exception("Tria: falha ao atribuir chamados parados")
+        db.rollback(); log.exception("Lia: falha ao atribuir chamados parados")
     finally:
         db.close()

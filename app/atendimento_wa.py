@@ -1,0 +1,825 @@
+"""Atendimento de clientes no WhatsApp: caixa de Conversas + Lia (assistente dos clientes) respondendo no número da Central.
+A mesma Lia assina os avisos da equipe nos grupos (whatsapp.py) e a triagem dos chamados (tria.py).
+
+Portado do módulo WhatsApp do Global Nutrição (Node/Express) para a Central (FastAPI/SQLAlchemy):
+
+  Cliente WhatsApp ⇄ Evolution API (instância "central", a mesma dos avisos da equipe)
+        │ webhook MESSAGES_UPSERT  → POST /webhook/whatsapp?token=…  (rede interna do Docker)
+        ▼
+  receber(m) → grava mensagem → estado da conversa: bot | aguardando | humano
+        ▼
+  processar(conversa, texto)  ← regras; IA (opcional) só classifica a intenção
+        ▼
+  enviar_cliente() → Evolution sendText → grava "out"
+
+- bot = a Lia responde · aguardando = pediu a equipe (no expediente ela fica quieta; fora dele segue atendendo)
+  · humano = a equipe assumiu, a Lia não fala.
+- Resposta pelo próprio celular do número (fromMe) → a conversa vira "humano" sozinha.
+- A IA nunca decide ação: só classifica (abrir, acompanhar, humano, saudacao, agradecimento, confirmar).
+- Grupos e status são ignorados aqui: os avisos da equipe nos grupos continuam em whatsapp.py.
+"""
+import base64, json, logging, os, re, threading, time, unicodedata, uuid
+from datetime import datetime, timedelta
+from pathlib import Path
+
+import httpx
+from sqlalchemy import or_
+
+import services as S
+import whatsapp as WA
+from models import (STATUS_LABEL, Anexo, Chamado, ConversaWa, Empresa, Mensagem, MensagemWa, Perfil, SessionLocal, Status, Usuario)
+
+log = logging.getLogger("central")
+FUSO = timedelta(hours=3)
+
+WEBHOOK_TOKEN = os.environ.get("WEBHOOK_TOKEN", "")
+# a Evolution entrega o webhook pela rede interna do Docker (não precisa expor nada para fora)
+WEBHOOK_URL = os.environ.get("WEBHOOK_URL_INTERNA", "http://oneway-central:8070/webhook/whatsapp").rstrip("/")
+IA_URL = os.environ.get("IA_URL", "https://api.x.ai/v1/chat/completions")
+IA_KEY = os.environ.get("IA_API_KEY", "")
+IA_MODELO = os.environ.get("IA_MODELO", "grok-4.3")
+
+MIDIAS_DIR = Path(os.environ.get("ANEXOS_DIR", "./data/anexos")) / "whatsapp"
+FOTOS_DIR = MIDIAS_DIR / "fotos"
+MAX_BYTES = int(os.environ.get("MIDIA_MAX_MB", "16")) * 1024 * 1024
+
+PADRAO = {
+    "bot_ativo": False,      # Lia respondendo os clientes (sem isso as conversas só chegam na caixa)
+    "msg_boas_vindas": "Olá{, nome}! 👋 Sou a *Lia*, assistente virtual da OneWay IT.",
+    "msg_menu": "Como posso ajudar?\n\n*1* · Abrir um chamado\n*2* · Acompanhar meus chamados\n*3* · Falar com a equipe",
+    "msg_pede_nome": "Ainda não encontrei seu número no nosso cadastro. Qual é o seu *nome completo*?",
+    "msg_pede_empresa": "Obrigada, {nome}! De qual *empresa* você fala?",
+    "msg_descreva": "Me conte em uma mensagem o que está acontecendo (ex.: *a impressora do financeiro não imprime*). "
+                    "Se quiser, mande foto ou áudio logo depois.",
+    "msg_chamado_aberto": "✅ Chamado *#{numero}* aberto: _{titulo}_.\nA equipe já foi avisada. Acompanhe por aqui ou em {link}",
+    "msg_transferir": "Certo! Vou chamar alguém da equipe para continuar com você. 🙂",
+    "msg_fora_horario": "Nossa equipe atende {expediente} e volta *{retorno}*. Deixei seu pedido na fila; enquanto isso, posso abrir um chamado para você.",
+    "msg_agradecimento": "Por nada! Se precisar, é só chamar. 😉",
+}
+ROTULO_MIDIA = {"image": "📷 Foto", "audio": "🎤 Áudio", "video": "🎬 Vídeo", "file": "📄 Documento", "sticker": "🏷️ Figurinha"}
+PERMITIDOS = {
+    "image/jpeg": ("image", "jpg"), "image/png": ("image", "png"), "image/webp": ("image", "webp"), "image/gif": ("image", "gif"),
+    "audio/ogg": ("audio", "ogg"), "audio/opus": ("audio", "opus"), "audio/webm": ("audio", "webm"), "audio/mpeg": ("audio", "mp3"),
+    "audio/mp4": ("audio", "m4a"), "audio/x-m4a": ("audio", "m4a"), "audio/aac": ("audio", "aac"), "audio/wav": ("audio", "wav"),
+    "audio/x-wav": ("audio", "wav"), "audio/amr": ("audio", "amr"),
+    "video/mp4": ("video", "mp4"), "video/3gpp": ("video", "3gp"), "video/quicktime": ("video", "mov"), "video/webm": ("video", "webm"),
+    "application/pdf": ("file", "pdf"), "text/plain": ("file", "txt"), "text/csv": ("file", "csv"),
+    "application/msword": ("file", "doc"), "application/vnd.openxmlformats-officedocument.wordprocessingml.document": ("file", "docx"),
+    "application/vnd.ms-excel": ("file", "xls"), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": ("file", "xlsx"),
+    "application/vnd.ms-powerpoint": ("file", "ppt"),
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation": ("file", "pptx"),
+    "application/zip": ("file", "zip"), "application/x-zip-compressed": ("file", "zip"),
+}
+_trava = threading.Lock()   # uma mensagem de cada vez no fluxo da Lia (evita duas respostas para mensagens seguidas)
+
+
+def conf(db=None) -> dict:
+    return {**PADRAO, **S.cfg("atendimento_wa", db)}
+
+
+def salvar_conf(c: dict, db=None):
+    S.salvar_cfg("atendimento_wa", {k: c[k] for k in PADRAO if k in c}, db)
+
+
+# ---------------- telefone ----------------
+def para_e164(tel) -> str | None:
+    """(31) 99812-4410 → 5531998124410 · conta sem número (75844861063330@lid) fica como está: é para ela que a resposta vai."""
+    if "@lid" in str(tel or ""):
+        d = re.sub(r"\D", "", str(tel).split("@")[0].split(":")[0])
+        return f"{d}@lid" if d else None
+    d = re.sub(r"\D", "", str(tel or ""))
+    if not d:
+        return None
+    if d.startswith("55") and len(d) in (12, 13):
+        return d
+    if len(d) in (10, 11):
+        return "55" + d
+    return d
+
+
+def variantes(e164: str) -> list[str]:
+    """O mesmo celular com e sem o 9º dígito (contas antigas do WhatsApp vêm sem ele)."""
+    d = str(e164 or "")
+    if "@lid" in d:
+        return [d]
+    if re.fullmatch(r"55\d{2}9[6-9]\d{7}", d):
+        return [d, d[:4] + d[5:]]
+    if re.fullmatch(r"55\d{2}[6-9]\d{7}", d):
+        return [d, d[:4] + "9" + d[4:]]
+    return [d] if d else []
+
+
+def eh_lid(tel) -> bool:
+    return "@lid" in str(tel or "")
+
+
+def jid(e164: str) -> str:
+    return e164 if eh_lid(e164) else f"{e164}@s.whatsapp.net"
+
+
+def formatar_tel(tel) -> str:
+    if eh_lid(tel):
+        return "WhatsApp sem número visível"
+    d = re.sub(r"\D", "", str(tel or ""))
+    d = d[2:] if d.startswith("55") and len(d) > 11 else d
+    if len(d) == 11: return f"({d[:2]}) {d[2:7]}-{d[7:]}"
+    if len(d) == 10: return f"({d[:2]}) {d[2:6]}-{d[6:]}"
+    return str(tel or "")
+
+
+def telefones_do_usuario(u: Usuario) -> set[str]:
+    """O campo telefone pode ter mais de um número: "31 99915-9045 / 31 8223-2176"."""
+    return {v for t in re.split(r"[/;,|]| e ", u.telefone or "") for v in variantes(para_e164(t) or "")}
+
+
+def usuario_pelo_telefone(db, e164: str) -> Usuario | None:
+    if eh_lid(e164):
+        return None   # conta sem número: a equipe liga pelo botão Contato, ou a Lia pelo cadastro
+    alvo = set(variantes(e164))
+    for u in db.query(Usuario).filter(Usuario.telefone != None, Usuario.telefone != "", Usuario.ativo == True,
+                                      Usuario.excluido_em == None):
+        if telefones_do_usuario(u) & alvo:
+            return u
+    return None
+
+
+def equipe_falou_recentemente(e164: str, horas: int = 24) -> bool:
+    """A equipe mandou mensagem pelo celular do número para este contato nas últimas horas? (histórico da Evolution)"""
+    if not ativo():
+        return False
+    try:
+        r = _post(f"/chat/findMessages/{WA.INSTANCIA}", {"where": {"key": {"remoteJid": jid(e164), "fromMe": True}}, "page": 1, "offset": 5}, 15)
+        limite = time.time() - horas * 3600
+        return any(int(m.get("messageTimestamp") or 0) >= limite for m in (r.get("messages") or {}).get("records") or [])
+    except Exception as e:
+        log.warning("histórico do contato %s: %s", e164, e)
+        return False
+
+
+# ---------------- Evolution (conversas individuais) ----------------
+def ativo() -> bool:
+    return bool(WA.EVO_KEY)
+
+
+def _post(caminho: str, corpo: dict, timeout=30) -> dict:
+    r = httpx.post(f"{WA.EVO_URL}{caminho}", headers={"apikey": WA.EVO_KEY}, json=corpo, timeout=timeout)
+    if r.status_code >= 400:
+        raise RuntimeError(f"Evolution {r.status_code}: {r.text[:200]}")
+    return r.json() if r.content else {}
+
+
+def garantir_instancia() -> str:
+    """Cria a instância "central" se ainda não existir e aponta o webhook para a Central. Devolve o que fez."""
+    if not ativo():
+        return "sem EVOLUTION_KEY"
+    try:
+        existe = any((i.get("name") or i.get("instance", {}).get("instanceName")) == WA.INSTANCIA
+                     for i in WA._api("GET", "/instance/fetchInstances"))
+    except Exception as e:
+        return f"Evolution indisponível: {e}"
+    feito = "instância já existia"
+    if not existe:
+        _post("/instance/create", {"instanceName": WA.INSTANCIA, "integration": "WHATSAPP-BAILEYS", "qrcode": False,
+                                   "groupsIgnore": False, "alwaysOnline": False, "readMessages": False})
+        feito = "instância criada"
+    url = f"{WEBHOOK_URL}?token={WEBHOOK_TOKEN}" if WEBHOOK_TOKEN else WEBHOOK_URL
+    _post(f"/webhook/set/{WA.INSTANCIA}", {"webhook": {"enabled": True, "url": url, "byEvents": False, "base64": True,
+                                                        "events": ["MESSAGES_UPSERT"]}})
+    return feito + " · webhook configurado"
+
+
+def enviar_texto(e164: str, texto: str) -> dict:
+    if not ativo():
+        return {"ok": False, "erro": "WhatsApp não configurado (modo interno)"}
+    try:
+        r = _post(f"/message/sendText/{WA.INSTANCIA}", {"number": e164, "text": texto, "delay": 1200})
+        return {"ok": True, "wa_id": (r.get("key") or {}).get("id")}
+    except Exception as e:
+        return {"ok": False, "erro": str(e)[:300]}
+
+
+def enviar_midia(e164: str, tipo: str, mime: str, nome: str, b64: str, legenda: str = "") -> dict:
+    if not ativo():
+        return {"ok": False, "erro": "WhatsApp não configurado (modo interno)"}
+    try:
+        if tipo == "audio":
+            r = _post(f"/message/sendWhatsAppAudio/{WA.INSTANCIA}", {"number": e164, "audio": b64, "encoding": True, "delay": 1200}, 60)
+        else:
+            r = _post(f"/message/sendMedia/{WA.INSTANCIA}", {
+                "number": e164, "mediatype": "image" if tipo in ("image", "sticker") else "video" if tipo == "video" else "document",
+                "mimetype": mime, "caption": legenda or None, "media": b64, "fileName": nome or "arquivo", "delay": 1200}, 60)
+        return {"ok": True, "wa_id": (r.get("key") or {}).get("id")}
+    except Exception as e:
+        return {"ok": False, "erro": str(e)[:300]}
+
+
+def baixar_midia(ref: dict) -> dict:
+    """Mídia que chegou sem base64: passa a mensagem completa (com mediaKey) para a Evolution baixar."""
+    r = _post(f"/chat/getBase64FromMediaMessage/{WA.INSTANCIA}", {"message": ref, "convertToMp4": False}, 60)
+    if not r.get("base64"):
+        raise RuntimeError("Evolution não devolveu o conteúdo da mídia")
+    return {"base64": r["base64"], "mime": r.get("mimetype"), "nome": r.get("fileName")}
+
+
+def foto_perfil(e164: str) -> Path | None:
+    """Foto do contato, guardada por um dia (também a ausência dela)."""
+    FOTOS_DIR.mkdir(parents=True, exist_ok=True)
+    arq = FOTOS_DIR / f"{re.sub(r'[^0-9]', '', e164)}.jpg"
+    sem = arq.with_suffix(".sem")
+    recente = lambda p: p.exists() and time.time() - p.stat().st_mtime < 86400
+    if recente(arq): return arq
+    if recente(sem) or not ativo(): return arq if arq.exists() else None
+    try:
+        url = _post(f"/chat/fetchProfilePictureUrl/{WA.INSTANCIA}", {"number": e164}, 15).get("profilePictureUrl")
+        if url:
+            r = httpx.get(url, timeout=15)
+            if r.status_code == 200:
+                arq.write_bytes(r.content); sem.unlink(missing_ok=True)
+                return arq
+        sem.write_text("")
+    except Exception as e:
+        log.warning("foto wa: %s", e)
+    return arq if arq.exists() else None
+
+
+_MIDIAS = {"imageMessage": ("image", "image/jpeg", "[imagem]"), "audioMessage": ("audio", "audio/ogg", "[áudio]"),
+           "videoMessage": ("video", "video/mp4", "[vídeo]"), "documentMessage": ("file", "application/pdf", "[arquivo]"),
+           "stickerMessage": ("sticker", "image/webp", "[figurinha]")}
+
+
+def ler_webhook(body: dict) -> list[dict]:
+    """Normaliza o webhook da Evolution: [{telefone, nome, texto, legenda, tipo, midia, wa_id, from_me, evento}].
+    `texto` é o que o bot lê (mídia sem legenda vira "[áudio]"); `legenda` é o texto real. Grupos e status ficam de fora."""
+    evento = str(body.get("event") or "").lower().replace("_", ".")
+    d = body.get("data", body)
+    out = []
+    for m in d if isinstance(d, list) else [d]:
+        if not isinstance(m, dict):
+            continue
+        key = m.get("key") or {}
+        jid = key.get("remoteJid") or ""
+        if jid.endswith("@lid"):   # conta nova: o número vem em senderPn / remoteJidAlt
+            jid = next((x for x in (key.get("senderPn"), key.get("remoteJidAlt"), key.get("participantPn"))
+                        if str(x or "").endswith("@s.whatsapp.net")), jid)
+        if not jid or jid.endswith("@g.us") or jid == "status@broadcast" or jid.endswith("@newsletter") or jid.endswith("@broadcast"):
+            continue
+        telefone = jid.split(":")[0] if jid.endswith("@lid") else jid.split("@")[0].split(":")[0]
+        msg = original = m.get("message") or {}
+        b64 = msg.get("base64")
+        for _ in range(3):
+            dentro = msg.get("ephemeralMessage") or msg.get("viewOnceMessage") or msg.get("viewOnceMessageV2") or msg.get("documentWithCaptionMessage")
+            if not (dentro or {}).get("message"):
+                break
+            msg = dentro["message"]
+        legenda = (msg.get("conversation") or (msg.get("extendedTextMessage") or {}).get("text")
+                   or (msg.get("buttonsResponseMessage") or {}).get("selectedDisplayText") or (msg.get("listResponseMessage") or {}).get("title") or "")
+        tipo, midia, rot = "text", None, ""
+        for k, (t, mime, r) in _MIDIAS.items():
+            if msg.get(k):
+                tipo, rot, legenda = t, r, msg[k].get("caption") or ""
+                midia = {"tipo": t, "mime": msg[k].get("mimetype") or mime, "nome": msg[k].get("fileName"), "base64": b64,
+                         "ref": None if b64 else {"key": {"id": key.get("id"), "fromMe": bool(key.get("fromMe")), "remoteJid": key.get("remoteJid")},
+                                                  "message": original}}
+                break
+        texto = legenda or rot
+        if not texto:
+            continue
+        nome = m.get("pushName")
+        if nome and re.fullmatch(r"\d+", nome):   # conta @lid sem nome: a Evolution põe o próprio código
+            nome = None
+        out.append({"telefone": telefone, "nome": nome, "texto": texto, "legenda": legenda, "tipo": tipo, "midia": midia,
+                    "wa_id": key.get("id"), "from_me": bool(key.get("fromMe")), "evento": evento})
+    return out
+
+
+# ---------------- mídias ----------------
+def limpar_mime(m) -> str:
+    return str(m or "").split(";")[0].strip().lower()
+
+
+def salvar_midia(dados: bytes, mime: str, nome: str | None = None, forcar_tipo: str | None = None) -> dict:
+    m = limpar_mime(mime)
+    if m not in PERMITIDOS:
+        raise ValueError("Tipo de arquivo não permitido. Envie imagem, áudio, vídeo, PDF ou documento do Office.")
+    if not dados:
+        raise ValueError("Arquivo vazio.")
+    if len(dados) > MAX_BYTES:
+        raise ValueError(f"Arquivo acima de {MAX_BYTES // 1048576} MB.")
+    MIDIAS_DIR.mkdir(parents=True, exist_ok=True)
+    arquivo = f"{uuid.uuid4()}.{PERMITIDOS[m][1]}"
+    (MIDIAS_DIR / arquivo).write_bytes(dados)
+    nome = (re.sub(r'[\\/\0<>:"|?*\x00-\x1f]', "_", nome or "").strip()[:150]) or None
+    return {"tipo": forcar_tipo or PERMITIDOS[m][0], "midia_mime": m, "midia_nome": nome, "midia_tamanho": len(dados), "midia_arquivo": arquivo}
+
+
+def caminho_midia(arquivo: str | None) -> Path | None:
+    if not re.fullmatch(r"[0-9a-f-]{36}\.[a-z0-9]{2,5}", str(arquivo or "")):
+        return None
+    p = MIDIAS_DIR / arquivo
+    return p if p.exists() else None
+
+
+def _b64(s: str) -> bytes:
+    return base64.b64decode(re.sub(r"^data:[^;]+;base64,", "", s or ""))
+
+
+# ---------------- conversas e mensagens ----------------
+def conversa_por_telefone(db, tel: str, nome: str | None = None, do_whatsapp=False, criar=True) -> ConversaWa | None:
+    e164 = para_e164(tel)
+    if not e164:
+        return None
+    c = db.query(ConversaWa).filter(ConversaWa.telefone_e164.in_(variantes(e164))).order_by(ConversaWa.id).first()
+    if c and do_whatsapp and c.telefone_e164 != e164:
+        c.telefone_e164 = e164   # vale o número que o WhatsApp manda: é para ele que as respostas vão
+    if not c:
+        if not criar:
+            return None
+        u = usuario_pelo_telefone(db, e164)
+        c = ConversaWa(telefone_e164=e164, nome_exibicao=(u.nome if u else nome), usuario_id=u.id if u else None, estado="bot")
+        db.add(c); db.flush()
+    elif not c.usuario_id:
+        u = usuario_pelo_telefone(db, e164)
+        if u:
+            c.usuario_id, c.nome_exibicao = u.id, u.nome
+    return c
+
+
+def registrar(db, c: ConversaWa, direcao: str, autor: str, texto: str = "", tipo: str = "text", wa_id=None, status="enviado",
+              autor_id=None, midia: dict | None = None) -> MensagemWa:
+    md = midia or {}
+    m = MensagemWa(conversa_id=c.id, direcao=direcao, autor=autor, autor_id=autor_id, texto=texto or "", tipo=tipo, wa_id=wa_id,
+                   status=status, midia_mime=md.get("midia_mime"), midia_nome=md.get("midia_nome"), midia_tamanho=md.get("midia_tamanho"),
+                   midia_arquivo=md.get("midia_arquivo"), criado_em=datetime.utcnow())
+    db.add(m)
+    previa = (ROTULO_MIDIA[tipo] + (f" · {texto}" if texto else "")) if tipo in ROTULO_MIDIA else (texto or "")
+    if tipo != "system":
+        c.ultima_mensagem, c.ultima_direcao = previa[:160], direcao
+    c.ultima_em = m.criado_em
+    if direcao == "in":
+        c.nao_lidas = (c.nao_lidas or 0) + 1
+    db.flush()
+    return m
+
+
+def mudar_estado(c: ConversaWa, estado: str, uid: int | None = None):
+    c.estado = estado
+    c.atendente_id = uid if estado == "humano" else None
+
+
+def ler_bot(c: ConversaWa) -> dict:
+    try: return json.loads(c.bot_estado or "{}")
+    except ValueError: return {}
+
+
+def gravar_bot(c: ConversaWa, st: dict):
+    c.bot_estado = json.dumps(st or {}, ensure_ascii=False)
+
+
+def nome_conversa(c: ConversaWa) -> str:
+    return (c.usuario.nome if c.usuario else None) or c.nome_exibicao or formatar_tel(c.telefone_e164)
+
+
+def resumo(c: ConversaWa) -> dict:
+    return {"id": c.id, "nome": nome_conversa(c), "telefone": formatar_tel(c.telefone_e164), "e164": c.telefone_e164, "estado": c.estado,
+            "nao_lidas": c.nao_lidas or 0, "ultima_mensagem": c.ultima_mensagem or "", "ultima_direcao": c.ultima_direcao,
+            "ultima_em": (c.ultima_em or c.criado_em).isoformat() + "Z",
+            "atendente": c.atendente.nome if c.atendente else None, "atendente_id": c.atendente_id,
+            "empresa": c.usuario.empresa.nome if c.usuario and c.usuario.empresa else None}
+
+
+def completa(db, c: ConversaWa) -> dict:
+    msgs = db.query(MensagemWa).filter(MensagemWa.conversa_id == c.id).order_by(MensagemWa.criado_em, MensagemWa.id).all()
+    autores = {u.id: u.nome for u in db.query(Usuario).filter(Usuario.id.in_({m.autor_id for m in msgs if m.autor_id} or {0}))}
+    chamados = []
+    if c.usuario_id:
+        chamados = [{"id": ch.id, "titulo": ch.titulo, "status": STATUS_LABEL[ch.status.value], "aberto": ch.aberto}
+                    for ch in db.query(Chamado).filter(Chamado.solicitante_id == c.usuario_id).order_by(Chamado.id.desc()).limit(8)]
+    return {**resumo(c), "usuario_id": c.usuario_id, "chamados": chamados,
+            "mensagens": [{"id": m.id, "direcao": m.direcao, "autor": m.autor, "autor_nome": autores.get(m.autor_id), "texto": m.texto,
+                           "tipo": m.tipo, "status": m.status, "tem_arquivo": bool(m.midia_arquivo), "midia_nome": m.midia_nome,
+                           "midia_mime": m.midia_mime, "criado_em": m.criado_em.isoformat() + "Z"} for m in msgs]}
+
+
+def apagar_conversa(db, c: ConversaWa):
+    for (arq,) in db.query(MensagemWa.midia_arquivo).filter(MensagemWa.conversa_id == c.id, MensagemWa.midia_arquivo != None):
+        p = caminho_midia(arq)
+        if p: p.unlink(missing_ok=True)
+    db.query(MensagemWa).filter(MensagemWa.conversa_id == c.id).delete()
+    db.delete(c)
+
+
+def enviar_cliente(db, c: ConversaWa, texto: str, autor="tria", uid=None) -> dict:
+    envio = enviar_texto(c.telefone_e164, texto)
+    registrar(db, c, "out", autor, texto, wa_id=envio.get("wa_id"), status="enviado" if envio["ok"] else "falha", autor_id=uid)
+    return envio
+
+
+# ---------------- entrada do webhook ----------------
+def _preparar_midia(m: dict) -> tuple[dict | None, bool]:
+    """(campos de mídia, precisa baixar depois)."""
+    md = m.get("midia")
+    if not md:
+        return None, False
+    if md.get("base64"):
+        try:
+            return salvar_midia(_b64(md["base64"]), md["mime"], md.get("nome"), "sticker" if md["tipo"] == "sticker" else None), False
+        except Exception as e:
+            log.warning("wa mídia não armazenada: %s", e)
+    return {"midia_mime": limpar_mime(md.get("mime")), "midia_nome": md.get("nome")}, bool(md.get("ref"))
+
+
+def _baixar_depois(msg_id: int, md: dict):
+    try:
+        b = baixar_midia(md["ref"])
+        campos = salvar_midia(_b64(b["base64"]), b.get("mime") or md["mime"], md.get("nome") or b.get("nome"),
+                              "sticker" if md["tipo"] == "sticker" else None)
+    except Exception as e:
+        log.warning("wa mensagem %s sem arquivo: %s", msg_id, e); return
+    db = SessionLocal()
+    try:
+        m = db.get(MensagemWa, msg_id)
+        if m and not m.midia_arquivo:
+            m.midia_mime, m.midia_tamanho, m.midia_arquivo = campos["midia_mime"], campos["midia_tamanho"], campos["midia_arquivo"]
+            m.midia_nome = m.midia_nome or campos["midia_nome"]
+            db.commit()
+            _anexar_ao_chamado(db, m)
+    finally:
+        db.close()
+
+
+def processar_webhook(body: dict):
+    """Chamado em segundo plano pela rota do webhook."""
+    for m in ler_webhook(body):
+        try:
+            if m["from_me"]:
+                if m["evento"] != "send.message":
+                    time.sleep(5)   # o eco do que a Central enviou pode chegar antes de ela gravar o wa_id
+                    _do_celular(m)
+            else:
+                receber(m)
+        except Exception:
+            log.exception("webhook whatsapp")
+
+
+def _do_celular(m: dict):
+    """A equipe respondeu pelo celular do número: entra como equipe e a Lia para nessa conversa."""
+    db = SessionLocal()
+    try:
+        if m["wa_id"] and db.query(MensagemWa.id).filter(MensagemWa.wa_id == m["wa_id"]).first():
+            return
+        c = conversa_por_telefone(db, m["telefone"], criar=False)
+        if not c:   # o número é da empresa: conversa que a equipe começou pelo celular também entra, já com a equipe
+            c = conversa_por_telefone(db, m["telefone"])
+            mudar_estado(c, "humano")
+        md, depois = _preparar_midia(m)
+        msg = registrar(db, c, "out", "equipe", m["legenda"] if m["midia"] else m["texto"], tipo=m["tipo"], wa_id=m["wa_id"], midia=md)
+        c.nao_lidas = 0
+        if c.estado != "humano":
+            mudar_estado(c, "humano")
+            registrar(db, c, "out", "sistema", "Respondida pelo celular do número · a Lia parou nesta conversa", "system")
+        db.commit()
+        if depois: _baixar_depois(msg.id, m["midia"])
+    finally:
+        db.close()
+
+
+def receber(m: dict):
+    with _trava:
+        db = SessionLocal()
+        try:
+            if m["wa_id"] and db.query(MensagemWa.id).filter(MensagemWa.wa_id == m["wa_id"]).first():
+                return   # webhook repetido
+            nova = conversa_por_telefone(db, m["telefone"], criar=False) is None
+            c = conversa_por_telefone(db, m["telefone"], m.get("nome"), do_whatsapp=True)
+            if nova and equipe_falou_recentemente(c.telefone_e164):
+                mudar_estado(c, "humano")
+                registrar(db, c, "out", "sistema", "A equipe já estava atendendo este contato pelo celular · a Lia não entra", "system")
+            md, depois = _preparar_midia(m)
+            msg = registrar(db, c, "in", "cliente", m["legenda"] if m["midia"] else m["texto"], tipo=m["tipo"], wa_id=m["wa_id"], midia=md)
+            db.commit()
+            if md and md.get("midia_arquivo"):
+                _anexar_ao_chamado(db, msg)
+            if depois:
+                threading.Thread(target=_baixar_depois, args=(msg.id, m["midia"]), daemon=True).start()
+            cf = conf(db)
+            if not cf["bot_ativo"] or c.estado == "humano":
+                return
+            if c.estado == "aguardando" and equipe_no_horario(c):
+                return   # no expediente, quem responde é a equipe
+            r = processar(db, c, m["texto"], tem_midia=bool(m["midia"]), msg=msg)
+            for t in r["respostas"]:
+                enviar_cliente(db, c, t)
+            if r["transferir"] and c.estado != "aguardando":
+                mudar_estado(c, "aguardando")
+                registrar(db, c, "out", "sistema", "Conversa encaminhada para a equipe", "system")
+            db.commit()
+        except Exception:
+            db.rollback(); log.exception("whatsapp: receber")
+        finally:
+            db.close()
+
+
+def _anexar_ao_chamado(db, msg: MensagemWa):
+    """Foto/áudio/documento mandado logo depois de abrir um chamado pela Lia (até 30 min) entra como anexo nele."""
+    c = db.get(ConversaWa, msg.conversa_id)
+    st = ler_bot(c) if c else {}
+    if not (c and st.get("ultimo_chamado") and msg.direcao == "in" and msg.midia_arquivo):
+        return
+    if time.time() - st.get("ultimo_chamado_em", 0) > 1800:
+        return
+    ch = db.get(Chamado, st["ultimo_chamado"])
+    p = caminho_midia(msg.midia_arquivo)
+    if not ch or not p or not ch.aberto:
+        return
+    destino = Path(os.environ.get("ANEXOS_DIR", "./data/anexos")) / str(ch.id) / f"{uuid.uuid4().hex}_{p.name}"
+    destino.parent.mkdir(parents=True, exist_ok=True)
+    destino.write_bytes(p.read_bytes())
+    nota = Mensagem(chamado_id=ch.id, autor_id=c.usuario_id, corpo=msg.texto or f"{ROTULO_MIDIA.get(msg.tipo, 'Anexo')} enviado pelo WhatsApp",
+                    canal="whatsapp")
+    db.add(nota); db.flush()
+    import transcricao as TR
+    a = Anexo(mensagem_id=nota.id, nome=msg.midia_nome or p.name, mime=msg.midia_mime, tamanho=msg.midia_tamanho or 0, caminho=str(destino))
+    TR.marcar(a); db.add(a)
+    db.commit()
+
+
+# ---------------- horário da equipe (expediente de Configuração › SLAs) ----------------
+def _exp(c: ConversaWa | None):
+    return S.expediente_empresa(c.usuario.empresa_id if c and c.usuario else None)
+
+
+def equipe_no_horario(c: ConversaWa | None = None) -> bool:
+    agora = datetime.utcnow()
+    return S.somar_horas_uteis(agora, 0, _exp(c)) <= agora
+
+
+def retorno_equipe(c: ConversaWa | None = None) -> str:
+    agora = datetime.utcnow()
+    volta = S.somar_horas_uteis(agora, 0, _exp(c)) - FUSO
+    hoje = (agora - FUSO).date()
+    dia = "hoje" if volta.date() == hoje else "amanhã" if volta.date() == hoje + timedelta(days=1) else S.DIAS_SEMANA[volta.weekday()]
+    return f"{dia} às {volta:%H:%M}"
+
+
+# ---------------- Lia (regras + IA só para classificar) ----------------
+def norm(t) -> str:
+    return "".join(ch for ch in unicodedata.normalize("NFD", str(t or "").lower()) if unicodedata.category(ch) != "Mn")
+
+
+INTENCOES = [
+    ("humano", re.compile(r"(falar com (a|o|um|uma|alguem)|atendente|humano|pessoa de verdade|tecnico|analista|ligar|me liga)")),
+    ("acompanhar", re.compile(r"(acompanh|andamento|status|meus chamados|meu chamado|como esta o chamado|chamado\s*#?\d+|#\d+|protocolo)")),
+    ("abrir", re.compile(r"(abrir|novo chamado|problema|erro|nao (esta )?funciona|parou|travou|travando|lento|lentidao|caiu|sem (internet|rede|acesso|email|e-mail)|"
+                         r"impressora|senha|bloque|nao consigo|nao abre|nao liga|virus|suporte|ajuda|instalar|configurar|defeito|quebr|pc|computador|notebook)")),
+    ("confirmar", re.compile(r"^(ok|confirmo|sim|isso|pode ser|perfeito|beleza|show|👍)")),
+    ("saudacao", re.compile(r"^(oi|ola|opa|bom dia|boa tarde|boa noite|e ai|hey|tudo bem)")),
+    ("agradecimento", re.compile(r"(obrigad|valeu|brigad|grat[oa])")),
+]
+SO_AGRADECE = re.compile(r"(obrigad|valeu|brigad|grat[oa])")
+PEDIDO = re.compile(r"(abrir|chamado|problema|erro|funciona|parou|travou|senha|acompanh|status)")
+NAO_NOME = set(("domingo segunda terca quarta quinta sexta sabado feira hoje amanha ontem semana mes manha tarde noite dia "
+                "oi ola bom boa tudo bem sim nao ok obrigado obrigada quero queria gostaria preciso pode posso tem voce como qual quando onde "
+                "chamado chamados abrir problema erro computador impressora internet senha email suporte ajuda "
+                "falar atendente equipe tecnico valor preco").split())
+
+
+def pareceNome(texto: str) -> bool:
+    t = re.sub(r"\s+", " ", str(texto or "").strip())
+    if not t or len(t) > 60 or not t[0].isalpha() or not all(ch.isalpha() or ch in " '’.-" for ch in t):
+        return False   # números, emoji, pontuação: não é nome
+    p = norm(t).split(" ")
+    return 2 <= len(p) <= 6 and not any(x in NAO_NOME for x in p)
+
+
+def detectar_regra(texto: str) -> str | None:
+    n = norm(texto).strip()
+    if SO_AGRADECE.search(n) and not PEDIDO.search(n):
+        return "agradecimento"
+    for nome, re_ in INTENCOES:
+        if re_.search(n):
+            return nome
+    return None
+
+
+def detectar_ia(texto: str, contexto: str = "") -> str | None:
+    if not IA_KEY:
+        return None
+    try:
+        r = httpx.post(IA_URL, headers={"Authorization": f"Bearer {IA_KEY}"}, timeout=15, json={
+            "model": IA_MODELO, "temperature": 0, "messages": [
+                {"role": "system", "content": "Você classifica mensagens de clientes de um suporte de TI (service desk). Responda APENAS com uma "
+                                              "destas palavras: abrir, acompanhar, humano, confirmar, saudacao, agradecimento, outro."},
+                {"role": "user", "content": f"Contexto: {contexto or 'sem contexto'}\nMensagem: {texto}"}]})
+        t = norm(r.json()["choices"][0]["message"]["content"])
+        return next((i for i in ("abrir", "acompanhar", "humano", "confirmar", "saudacao", "agradecimento") if i in t), None)
+    except Exception:
+        return None
+
+
+def _f(modelo: str, **v) -> str:
+    """{nome} troca pelo valor; {, nome} vira ", Fulano" (ou some, se vazio)."""
+    def sub(mt):
+        pre, k = mt.group(1) or "", mt.group(2)
+        val = str(v.get(k) or "")
+        return (pre + val) if val else ""
+    return re.sub(r"\{(, |\s)?(\w+)\}", sub, modelo)
+
+
+def _primeiro(nome) -> str:
+    return (str(nome or "").strip().split() or [""])[0].title()
+
+
+def _transferir(c: ConversaWa, cf: dict, respostas: list) -> dict:
+    respostas.append(cf["msg_transferir"])
+    if not equipe_no_horario(c):
+        respostas.append(_f(cf["msg_fora_horario"], expediente=S.texto_expediente(_exp(c)), retorno=retorno_equipe(c)))
+    return {"respostas": respostas, "transferir": True}
+
+
+def _lista_chamados(db, u: Usuario) -> str:
+    q = db.query(Chamado).filter(Chamado.status.notin_([Status.fechado]))
+    q = q.filter(Chamado.empresa_id == u.empresa_id) if u.ve_empresa else q.filter(Chamado.solicitante_id == u.id)
+    lista = q.order_by(Chamado.id.desc()).limit(8).all()
+    if not lista:
+        return "Você não tem chamados em aberto no momento. 🙂"
+    linhas = [f"*#{ch.id}* · {ch.titulo[:60]} — _{STATUS_LABEL[ch.status.value]}_" + (f" · {ch.tecnico.nome.split()[0]}" if ch.tecnico else "")
+              for ch in lista]
+    return "Seus chamados:\n\n" + "\n".join(linhas) + "\n\nPara ver um deles, me mande o número (ex.: *#" + str(lista[0].id) + "*)."
+
+
+def _detalhe_chamado(db, u: Usuario, cid: int) -> str:
+    ch = db.get(Chamado, cid)
+    if not ch or not (ch.solicitante_id == u.id or (u.ve_empresa and ch.empresa_id == u.empresa_id)):
+        return f"Não encontrei o chamado #{cid} entre os seus. Confira o número ou digite *2* para ver a lista."
+    ult = next((m for m in reversed(ch.mensagens) if m.publica), None)
+    txt = f"*Chamado #{ch.id}* · {ch.titulo}\nSituação: *{STATUS_LABEL[ch.status.value]}*"
+    if ch.tecnico: txt += f"\nTécnico: {ch.tecnico.nome}"
+    if ult and ult.corpo: txt += f"\nÚltima atualização ({(ult.criado_em - FUSO):%d/%m %H:%M}): {S.limpar_texto_email(ult.corpo)[:300]}"
+    return txt + f"\n\n{S.APP_URL}/chamados/{ch.id}"
+
+
+def _abrir_chamado(db, c: ConversaWa, u: Usuario, texto: str) -> Chamado:
+    titulo = re.sub(r"\s+", " ", texto).strip()
+    titulo = (titulo[:77] + "...") if len(titulo) > 80 else titulo
+    ch = Chamado(empresa_id=u.empresa_id, solicitante_id=u.id, titulo=titulo or "Solicitação pelo WhatsApp", origem="whatsapp",
+                 tipo="incidente", urgencia="media", impacto="baixa", prioridade=S.calcular_prioridade("media", "baixa"),
+                 origem_dispositivo=f"WhatsApp {formatar_tel(c.telefone_e164)}")
+    S.aplicar_sla(ch); db.add(ch); db.flush()
+    db.add(Mensagem(chamado_id=ch.id, autor_id=u.id, corpo=texto.strip(), canal="whatsapp")); db.flush()
+    S.registrar_evento(db, ch, "abertura", "aberto pelo WhatsApp (Lia)", u)
+    db.flush(); db.refresh(ch)
+    S.aplicar_regras(db, ch, u)
+    try:
+        S.notificar(ch, "Chamado registrado", f"Recebemos sua solicitação pelo WhatsApp e ela recebeu o número <b>#{ch.id}</b>."
+                    + S.aviso_fora_do_expediente(ch.aberto_em, empresa_id=ch.empresa_id), citacao=texto, para=[u])
+        S.avisar_equipe(db, ch, u)
+    except Exception:
+        log.exception("whatsapp: aviso do chamado %s", ch.id)
+    return ch
+
+
+def _empresa_por_nome(db, texto: str) -> Empresa | None:
+    n = norm(texto).strip()
+    if len(n) < 2:
+        return None
+    emps = db.query(Empresa).filter(Empresa.ativo == True).all()
+    exata = [e for e in emps if norm(e.nome).strip() == n]
+    if exata: return exata[0]
+    parecidas = [e for e in emps if n in norm(e.nome) or norm(e.nome) in n]
+    return parecidas[0] if len(parecidas) == 1 else None
+
+
+def _contato_existente(db, emp: Empresa, nome: str) -> Usuario | None:
+    """Contato já cadastrado na empresa com o mesmo nome (primeiro nome e sobrenome batem): evita cadastro duplicado."""
+    from models import nome_pessoa
+    p = [x for x in norm(nome).split() if len(x) > 2 or x in ("da", "de")]
+    p = [x for x in p if x not in ("da", "de", "do", "dos", "das")]
+    if len(p) < 2:
+        return None
+    achados = [u for u in db.query(Usuario).filter(Usuario.empresa_id == emp.id, Usuario.ativo == True, Usuario.excluido_em == None)
+               if p[0] == (norm(nome_pessoa(u.nome)).split() or [""])[0] and any(x in norm(nome_pessoa(u.nome)).split()[1:] for x in p[1:])]
+    return achados[0] if len(achados) == 1 else None
+
+
+def _pre_cadastrar(db, c: ConversaWa, nome: str, emp: Empresa) -> Usuario:
+    u = Usuario(nome=nome.title()[:120], email=f"wa{re.sub(r'[^0-9]', '', c.telefone_e164)}@whatsapp.local",
+                telefone=None if eh_lid(c.telefone_e164) else formatar_tel(c.telefone_e164),
+                empresa_id=emp.id, perfil=Perfil.cliente, ativo=True, senha_hash=S.hash_senha(uuid.uuid4().hex))
+    db.add(u); db.flush()
+    c.usuario_id, c.nome_exibicao = u.id, u.nome
+    return u
+
+
+def processar(db, c: ConversaWa, texto: str, tem_midia=False, msg=None) -> dict:
+    cf = conf(db)
+    st = ler_bot(c)
+    passo = st.get("passo")
+    n = norm(texto).strip()
+    respostas: list[str] = []
+    u = c.usuario
+
+    def fim(**extra):
+        gravar_bot(c, st)
+        return {"respostas": respostas, "transferir": False, **extra}
+
+    # mídia logo depois de abrir o chamado: já foi anexada, só confirma
+    if tem_midia and not passo and st.get("ultimo_chamado") and time.time() - st.get("ultimo_chamado_em", 0) < 1800:
+        respostas.append(f"📎 Recebi! Anexei ao chamado *#{st['ultimo_chamado']}*.")
+        return fim()
+
+    intencao = detectar_regra(texto)
+    if intencao == "humano":
+        st["passo"] = None
+        gravar_bot(c, st)
+        return _transferir(c, cf, respostas)
+
+    # ---- pré-cadastro (número que não está em nenhum usuário) ----
+    if not u:
+        if passo == "nome":
+            if pareceNome(texto):
+                st.update(passo="empresa", nome=texto.strip(), tentativas=0)
+                respostas.append(_f(cf["msg_pede_empresa"], nome=_primeiro(texto)))
+            else:
+                st["tentativas"] = st.get("tentativas", 0) + 1
+                if st["tentativas"] >= 3:
+                    st["passo"] = None; gravar_bot(c, st)
+                    return _transferir(c, cf, respostas)
+                respostas.append("Não entendi o nome 🙈. Me diga seu *nome e sobrenome*, por favor.")
+            return fim()
+        if passo == "empresa":
+            emp = _empresa_por_nome(db, texto)
+            if emp:
+                u = _contato_existente(db, emp, st.get("nome") or "") or _pre_cadastrar(db, c, st.get("nome") or c.nome_exibicao or "Cliente", emp)
+                c.usuario_id, c.nome_exibicao = u.id, u.nome
+                if not u.telefone and not eh_lid(c.telefone_e164):
+                    u.telefone = formatar_tel(c.telefone_e164)
+                st.update(passo=None, tentativas=0)
+                respostas.append(f"Pronto, {_primeiro(u.nome)}! Cadastro feito em *{emp.nome}*. ✅\n\n" + cf["msg_menu"])
+                return fim()
+            st["tentativas"] = st.get("tentativas", 0) + 1
+            if st["tentativas"] >= 2:
+                st["passo"] = None
+                c.nome_exibicao = f"{st.get('nome') or c.nome_exibicao or ''} · {texto.strip()[:40]}".strip(" ·")
+                respostas.append("Não localizei a empresa no nosso cadastro. A equipe vai concluir seu cadastro por aqui.")
+                gravar_bot(c, st)
+                return _transferir(c, cf, respostas)
+            respostas.append("Não achei essa empresa 🤔. Pode escrever o *nome da empresa* como ela é conhecida?")
+            return fim()
+        respostas.append(_f(cf["msg_boas_vindas"], nome="", app=S.APP_NOME))
+        respostas.append(cf["msg_pede_nome"])
+        st.update(passo="nome", tentativas=0)
+        return fim()
+
+    # ---- cliente identificado ----
+    if passo == "descrever":
+        if tem_midia and not (msg and msg.texto):
+            respostas.append("Recebi o anexo! Agora me conte em *uma mensagem de texto* o que está acontecendo, para eu abrir o chamado.")
+            return fim()
+        if len(n) < 6 or n in ("1", "2", "3"):
+            respostas.append("Preciso de um pouquinho mais de detalhe 🙂. O que está acontecendo?")
+            return fim()
+        ch = _abrir_chamado(db, c, u, texto)
+        st.update(passo=None, ultimo_chamado=ch.id, ultimo_chamado_em=time.time())
+        respostas.append(_f(cf["msg_chamado_aberto"], numero=ch.id, titulo=ch.titulo, link=f"{S.APP_URL}/chamados/{ch.id}"))
+        if not equipe_no_horario(c):
+            respostas.append(f"Estamos fora do expediente ({S.texto_expediente(_exp(c))}); a equipe começa por ele *{retorno_equipe(c)}*.")
+        return fim()
+
+    num = re.search(r"(?:#|chamado\s*n?[ºo°]?\s*)(\d{1,7})", n) or (re.fullmatch(r"(\d{3,7})", n) if passo == "lista" else None)
+    if num:
+        st["passo"] = None
+        respostas.append(_detalhe_chamado(db, u, int(num.group(1))))
+        return fim()
+
+    opcao = n if n in ("1", "2", "3") else None
+    if not intencao and not opcao:
+        intencao = detectar_ia(texto, f"passo: {passo or 'menu'}")
+    if opcao == "1" or intencao == "abrir":
+        if intencao == "abrir" and len(n) >= 25 and not opcao:   # já descreveu o problema na primeira mensagem
+            ch = _abrir_chamado(db, c, u, texto)
+            st.update(passo=None, ultimo_chamado=ch.id, ultimo_chamado_em=time.time())
+            respostas.append(_f(cf["msg_chamado_aberto"], numero=ch.id, titulo=ch.titulo, link=f"{S.APP_URL}/chamados/{ch.id}"))
+            return fim()
+        st["passo"] = "descrever"
+        respostas.append(cf["msg_descreva"])
+        return fim()
+    if opcao == "2" or intencao == "acompanhar":
+        st["passo"] = "lista"
+        respostas.append(_lista_chamados(db, u))
+        return fim()
+    if opcao == "3":
+        st["passo"] = None; gravar_bot(c, st)
+        return _transferir(c, cf, respostas)
+    if intencao == "agradecimento":
+        st["passo"] = None
+        respostas.append(cf["msg_agradecimento"])
+        return fim()
+    # saudação, "ok" ou algo que não entendi: menu
+    st["passo"] = None
+    if intencao == "saudacao" or not st.get("cumprimentou"):
+        respostas.append(_f(cf["msg_boas_vindas"], nome=_primeiro(u.nome), app=S.APP_NOME))
+        st["cumprimentou"] = True
+    elif intencao not in ("confirmar",):
+        respostas.append("Não entendi muito bem 🙈.")
+    respostas.append(cf["msg_menu"])
+    return fim()

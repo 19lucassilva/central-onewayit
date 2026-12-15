@@ -478,7 +478,7 @@
 {% for k, nome in ACOES.items() %}{% set a = auto[k] %}<tr>
 <td><input type="checkbox" name="{{ k }}_ativo" value="1" {{ 'checked' if a.ativo }}></td><td><b>{{ nome }}</b>{% if k=='ocs' and not ocs_on %}<div class="mini">OCS não configurado no .env</div>{% endif %}{% if k=='caixa' and not (entrada.ativo) %}<div class="mini">ligue a caixa do SAC em Notificações</div>{% endif %}</td>
 <td>{% if k=='fechar' %}<div class="dur"><span>fechar</span><input type="number" min="1" name="fechar_horas" value="{{ a.horas }}"><span>h após a solução, se o cliente não recusar</span></div>
-{% elif k=='pendentes' %}<div class="dur"><span>finalizar</span><input type="number" min="1" name="pendentes_dias" value="{{ a.dias }}"><span>dias após entrar no Pendente, sem retorno do cliente (a T.R.I.A. cobra o técnico no 2º e no 5º dia)</span></div>
+{% elif k=='pendentes' %}<div class="dur"><span>finalizar</span><input type="number" min="1" name="pendentes_dias" value="{{ a.dias }}"><span>dias após entrar no Pendente, sem retorno do cliente (a Lia cobra o técnico no 2º e no 5º dia)</span></div>
 {% elif k=='recorrencias' %}<div class="dur"><span>todo dia às</span><input type="number" min="0" max="23" name="recorrencias_hora" value="{{ a.hora }}"><span>h, gerando o que vence no dia</span></div>
 {% elif k=='licencas' %}<div class="dur"><span>todo dia às</span><input type="number" min="0" max="23" name="licencas_hora" value="{{ a.hora }}"><span>h</span></div>
 {% else %}<div class="dur"><span>a cada</span><input type="number" min="1" name="{{ k }}_minutos" value="{{ a.minutos }}"><span>min</span></div>{% endif %}</td>
@@ -533,7 +533,7 @@
 </div>
 {% elif aba=='whatsapp' %}
 {% set ok = request.query_params.get('ok', '') %}
-{% if ok %}<div class="aviso {{ 'erro' if 'erro' in ok or ok in ('whatsapp-admin', 'whatsapp-grupo-vazio') else 'ok' }}">{{ {'whatsapp':'WhatsApp salvo.','whatsapp-sync':'WhatsApp sincronizado: conexão e grupos atualizados.','whatsapp-grupo-criado':'Grupo criado no WhatsApp com a T.R.I.A. como dona.','whatsapp-grupo-apagado':'Grupo apagado: participantes removidos e a T.R.I.A. saiu.','whatsapp-grupo-erro':'Não foi possível concluir no WhatsApp. Tente de novo em instantes.','whatsapp-grupo-vazio':'Informe o nome e marque ao menos um participante com celular cadastrado.','whatsapp-admin':'Não enviado: esse grupo só deixa administradores enviarem. Torne o número da T.R.I.A. administrador do grupo e teste de novo.','whatsapp-sync-erro':'Sincronizado, mas o número não está conectado: leia o QR code.','whatsapp-teste':'Mensagem de teste enviada ao grupo.','whatsapp-erro':'Não foi possível enviar: confira a conexão e o nome do grupo.'}.get(ok, 'Salvo.') }}</div>{% endif %}
+{% if ok %}<div class="aviso {{ 'erro' if 'erro' in ok or ok in ('whatsapp-admin', 'whatsapp-grupo-vazio') else 'ok' }}">{{ {'whatsapp':'WhatsApp salvo.','whatsapp-sync':'WhatsApp sincronizado: conexão e grupos atualizados.','whatsapp-grupo-criado':'Grupo criado no WhatsApp com a Lia como dona.','whatsapp-grupo-apagado':'Grupo apagado: participantes removidos e a Lia saiu.','whatsapp-grupo-erro':'Não foi possível concluir no WhatsApp. Tente de novo em instantes.','whatsapp-grupo-vazio':'Informe o nome e marque ao menos um participante com celular cadastrado.','whatsapp-admin':'Não enviado: esse grupo só deixa administradores enviarem. Torne o número da Lia administrador do grupo e teste de novo.','whatsapp-sync-erro':'Sincronizado, mas o número não está conectado: leia o QR code.','whatsapp-teste':'Mensagem de teste enviada ao grupo.','whatsapp-erro':'Não foi possível enviar: confira a conexão e o nome do grupo.'}.get(ok, 'Salvo.') }}</div>{% endif %}
 <form method="post" action="/admin/whatsapp" class="cartao bloco" id="whatsapp">
   <h3>Avisos da equipe · Evolution API</h3>
   {% set est = wa_estado %}
@@ -582,11 +582,11 @@
 {% if est == 'open' %}
 <div class="cartao bloco" id="wa-grupos" style="margin-top:16px">
   <h3>Grupos do WhatsApp</h3>
-  <div class="mini">Os grupos criados aqui têm a T.R.I.A. como dona: ela sempre pode enviar e pode apagá-los. Grupos criados por outra pessoa só podem ser apagados por quem os criou, no próprio WhatsApp.</div>
-  <table class="tabela compacta" style="margin:10px 0"><thead><tr><th>Grupo</th><th class="num">Participantes</th><th>T.R.I.A.</th><th></th></tr></thead><tbody>
+  <div class="mini">Os grupos criados aqui têm a Lia como dona: ela sempre pode enviar e pode apagá-los. Grupos criados por outra pessoa só podem ser apagados por quem os criou, no próprio WhatsApp.</div>
+  <table class="tabela compacta" style="margin:10px 0"><thead><tr><th>Grupo</th><th class="num">Participantes</th><th>Lia</th><th></th></tr></thead><tbody>
   {% for g in wa_info %}<tr><td><b>{{ g.nome }}</b>{% if g.so_admins %} <span class="mini">· só admins enviam</span>{% endif %}</td><td class="num">{{ g.participantes }}</td>
     <td class="mini">{{ 'dona' if g.dona else 'administradora' if g.admin else 'participante' }}{% if g.so_admins and not g.admin %} <span class="txt-erro">· não consegue enviar</span>{% endif %}</td>
-    <td>{% if g.dona and u.pode('notificacoes.excluir') %}<form method="post" action="/admin/whatsapp/grupos/apagar" onsubmit="return confirm({{ ('Apagar o grupo ' ~ g.nome ~ '?\n\nO WhatsApp não apaga grupos: a T.R.I.A. remove todos os ' ~ (g.participantes - 1) ~ ' participantes e sai. As mensagens somem da lista de todos e não dá para desfazer.')|tojson }})"><input type="hidden" name="jid" value="{{ g.id }}"><button class="botao pequeno suave perigo">Apagar</button></form>{% else %}<span class="mini">só quem criou apaga</span>{% endif %}</td></tr>
+    <td>{% if g.dona and u.pode('notificacoes.excluir') %}<form method="post" action="/admin/whatsapp/grupos/apagar" onsubmit="return confirm({{ ('Apagar o grupo ' ~ g.nome ~ '?\n\nO WhatsApp não apaga grupos: a Lia remove todos os ' ~ (g.participantes - 1) ~ ' participantes e sai. As mensagens somem da lista de todos e não dá para desfazer.')|tojson }})"><input type="hidden" name="jid" value="{{ g.id }}"><button class="botao pequeno suave perigo">Apagar</button></form>{% else %}<span class="mini">só quem criou apaga</span>{% endif %}</td></tr>
   {% else %}<tr><td colspan="4" class="vazio">O número ainda não está em nenhum grupo.</td></tr>{% endfor %}</tbody></table>
   <details class="wa-membros" {{ 'open' if not wa_info }}><summary>Criar grupo</summary>
   <form method="post" action="/admin/whatsapp/grupos/criar" class="wa-novo">
@@ -615,7 +615,7 @@ async function waQr(){const m=document.getElementById('waQrMsg'),i=document.getE
 <div class="duas">
 <div class="coluna">
 <form method="post" action="/admin/email/envio" class="cartao bloco">
-  <h3>Envio de alertas e atualizações · conta do SAC (Microsoft 365)</h3>
+  <h3>Envio de alertas e atualizações · conta do SAC</h3>
   <div class="mini">Todos os e-mails da Central (avisos dos chamados, convites, senha, licenças, respostas automáticas) saem pela caixa conectada em <a href="#entrada">Caixa do SAC</a>{% if entrada.conta %}: <b>{{ entrada.conta }}</b>{% else %}. <b>Nenhuma conta conectada ainda:</b> até conectar, os envios ficam só registrados{% endif %}. Limite do Microsoft 365: 30 e-mails por minuto e 10.000 destinatários por dia.</div>
   <div class="campo"><label>Modo de envio</label>
     <div class="urgencias">{% for k, l, d in [('desligado','Desligado','só registra no log'),('lista','Só liberados','POC: só os e-mails abaixo'),('equipe','Só equipe OneWay IT','teste: clientes não recebem'),('todos','Todos','clientes e equipe')] %}<label class="{{ 'u-critica' if k=='todos' }}"><input type="radio" name="modo" value="{{ k }}" {{ 'checked' if envio.modo==k }}><b>{{ l }}</b><span class="mini">· {{ d }}</span></label>{% endfor %}</div></div>
@@ -630,7 +630,8 @@ async function waQr(){const m=document.getElementById('waQrMsg'),i=document.getE
 </form>
 
 <form method="post" action="/admin/email/entrada" class="cartao bloco" id="entrada">
-  <h3>Caixa do SAC → chamados · Microsoft 365 (OAuth)</h3>
+  <h3>Caixa do SAC → chamados</h3>
+  <div class="mini"><b>Servidor próprio (IMAP/SMTP):</b> escolha essa autenticação; servidor, usuário e senha ficam no <code>.env</code> (IMAP_HOST, SMTP_HOST, SMTP_USER, SMTP_PASS). Envio pelo SMTP e leitura pelo IMAP da mesma conta.</div>
   <div class="mini">Igual ao coletor de e-mail do GLPI com OAuth: um e-mail novo vira chamado; os avisos dos chamados são automáticos e não se respondem (veja as opções abaixo). Registre um aplicativo no Entra ID com o endereço de retorno abaixo, permissões delegadas <b>Mail.ReadWrite</b>, <b>Mail.Send</b>, <b>User.Read</b> e <b>offline_access</b>, e conecte com a conta da caixa. A mesma conexão lê a caixa e envia todos os e-mails da Central.</div>
   <div class="campo"><label>Endereço de retorno (Redirect URI)</label><div class="copiavel"><code>{{ retorno }}</code><button type="button" class="botao pequeno" onclick="copiar('{{ retorno }}', this)">{{ ic('copiar') }}</button></div></div>
   <div class="grade2">
@@ -638,7 +639,7 @@ async function waQr(){const m=document.getElementById('waQrMsg'),i=document.getE
     <div class="campo"><label>ID do aplicativo (client id)</label><input name="client_id" value="{{ entrada.client_id }}"></div>
     <div class="campo"><label>Segredo do aplicativo</label><input name="client_secret" type="password" placeholder="{{ 'configurado · deixe vazio para manter' if entrada.client_secret else '' }}" autocomplete="off"></div>
     <div class="campo"><label>Caixa</label><input name="caixa" value="{{ entrada.caixa }}"></div>
-    <div class="campo"><label>Autenticação</label><select name="modo"><option value="oauth" {{ 'selected' if entrada.modo=='oauth' }}>OAuth com a conta da caixa (como no GLPI)</option><option value="app" {{ 'selected' if entrada.modo=='app' }}>Aplicativo (client credentials + política de acesso)</option></select></div>
+    <div class="campo"><label>Autenticação</label><select name="modo"><option value="oauth" {{ 'selected' if entrada.modo=='oauth' }}>OAuth com a conta da caixa (como no GLPI)</option><option value="app" {{ 'selected' if entrada.modo=='app' }}>Aplicativo (client credentials + política de acesso)</option><option value="imap" {{ 'selected' if entrada.modo=='imap' }}>Servidor próprio (IMAP/SMTP do .env)</option></select></div>
     <label class="opcao"><input type="checkbox" name="ativo" value="1" {{ 'checked' if entrada.ativo }}>Ler a caixa automaticamente</label>
   </div>
   <label class="opcao"><input type="checkbox" name="bloquear_respostas" value="1" {{ 'checked' if entrada.bloquear_respostas }}>Não abrir chamado a partir de respostas ou encaminhamentos (RE:, RES:, ENC:, FW:…) nem de respostas aos avisos ([#número]) — quem enviou recebe a resposta automática abaixo</label>

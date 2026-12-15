@@ -9,6 +9,6 @@ case $TIPO in diario) DIAS=7;; semanal) DIAS=30;; mensal) DIAS=366;; *) echo "ti
 mkdir -p "$DEST" && chmod 700 "$RAIZ"
 falha() { echo "$(date '+%d/%m %H:%M') $TIPO ERRO: $1" >> $RAIZ/backup.log; rm -rf "$DEST"; exit 1; }
 docker exec oneway-central-postgres pg_dump -U central -Fc central > "$DEST/central.dump" || falha "pg_dump"
-tar -czf "$DEST/arquivos.tar.gz" -C "$DIR" .env Caddyfile docker-compose.yml data/anexos data/caddy 2>/dev/null || falha "tar"
+tar -czf "$DEST/arquivos.tar.gz" -C "$DIR" .env Caddyfile docker-compose.yml data/anexos data/caddy data/evolution 2>/dev/null || falha "tar"
 find "$RAIZ/$TIPO" -mindepth 1 -maxdepth 1 -type d -mtime +$((DIAS - 1)) -exec rm -rf {} +
 echo "$(date '+%d/%m %H:%M') $TIPO ok $(du -sh "$DEST" | cut -f1) $DEST" >> $RAIZ/backup.log

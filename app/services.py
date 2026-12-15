@@ -1023,7 +1023,7 @@ def aplicar_regras(db, ch: Chamado, autor: Usuario | None = None) -> list[str]:
     """Roda na abertura. Devolve o que foi feito, para registrar no histórico."""
     feito = []
     db.flush(); db.refresh(ch)
-    if not ch.recorrencia_id:   # 28/11/2026: T.R.I.A. classifica (categoria e prioridade) antes das regras, que dependem do serviço
+    if not ch.recorrencia_id:   # 28/11/2026: Lia classifica (categoria e prioridade) antes das regras, que dependem do serviço
         import tria
         tria.triar(db, ch)
     if not ch.grupo_id and (gid := grupo_pelo_tecnico(db, ch)):
@@ -1174,6 +1174,8 @@ def fechar_resolvidos():
         for ch in db.query(Chamado).filter(Chamado.status == Status.resolvido, Chamado.resolvido_em <= limite).all():
             ch.status, ch.fechado_em = Status.fechado, datetime.utcnow()
             registrar_evento(db, ch, "status", f"Solucionado → Fechado (automático, {horas} h após a solução)", None)
+            if ch.glpi_id:   # importado do GLPI: fecha em silêncio (o cliente já teve o atendimento lá)
+                continue
             notificar(ch, "Chamado fechado", f"A solução não foi recusada em {horas} horas e o chamado foi <b>fechado automaticamente</b>. "
                       "Se precisar, abra um novo chamado citando este número.")
         db.commit()
@@ -1185,7 +1187,7 @@ def fechar_resolvidos():
 
 def finalizar_pendentes():
     """Pendente sem retorno do cliente vira Solucionado (encerrado sem retorno) após N dias corridos (padrão 7).
-    Conta de quando entrou no Pendente ou da virada (desde), o que for mais tarde; a T.R.I.A. cobra o técnico antes (whatsapp.py)."""
+    Conta de quando entrou no Pendente ou da virada (desde), o que for mais tarde; a Lia cobra o técnico antes (whatsapp.py)."""
     a = cfg("automaticas")["pendentes"]
     dias = int(a.get("dias", 7))
     desde = datetime.fromisoformat(a.get("desde") or "2000-01-01")
@@ -1198,6 +1200,8 @@ def finalizar_pendentes():
             registrar_evento(db, ch, "status", f"Pendente → Solucionado (automático, {dias} dias sem retorno do cliente)", None)
             ch.solucao_tipo, ch.solucao_texto = "sem_retorno", f"Encerrado automaticamente: {dias} dias pendente sem retorno do cliente."
             ch.status, ch.resolvido_em = Status.resolvido, agora
+            if ch.glpi_id:   # importado do GLPI: sem e-mail ao cliente
+                continue
             notificar(ch, "Chamado finalizado", f"Aguardamos o seu retorno por {dias} dias e o chamado foi <b>finalizado sem retorno</b>. "
                       "Se ainda precisar, <b>recuse</b> a solução no portal e ele volta para atendimento.")
         db.commit()
@@ -1351,24 +1355,131 @@ def _anexos_email(db, base, h, m, msg):
                 fora.append(f"{nome_orig} (link de nuvem)"); continue
         except Exception as e:
             log.error("anexo %s do e-mail %s: %s", nome_orig, m.get("id"), e); fora.append(f"{nome_orig} (falha ao baixar)"); continue
-        mime = a.get("contentType") or mimetypes.guess_type(nome_orig)[0]
-        cid = (a.get("contentId") or "").strip("<>") or None
-        no_texto = bool(cid and f"⟦imagem:{cid}⟧" in (msg.corpo or ""))
-        if a.get("isInline") and not no_texto and len(dados) < 15 * 1024 and (mime or "").startswith("image/"):
-            continue   # logo/ícone que não aparece no texto
-        if len(dados) > 25 * 1024 * 1024:
-            fora.append(f"{nome_orig} (maior que 25 MB)"); continue
-        if "." not in nome_orig and mime and mimetypes.guess_extension(mime):
-            nome_orig += mimetypes.guess_extension(mime)   # imagem colada sem nome (ex.: "image001")
-        nome = re.sub(r"[^\w.\-]+", "_", nome_orig)[:120]
-        caminho = pasta / f"{uuid.uuid4().hex}_{nome}"
-        caminho.write_bytes(dados)
-        an = Anexo(mensagem_id=msg.id, nome=nome_orig[:255], mime=(mime or None) and mime[:120], tamanho=len(dados), caminho=str(caminho),
-                   content_id=cid if no_texto else None)
-        if an.visual == "audio": an.transcricao_estado = "pendente"   # transcricao.py
-        db.add(an)
+        _gravar_anexo(db, msg, pasta, nome_orig, dados, a.get("contentType"), a.get("contentId"), a.get("isInline"), fora)
     if fora:   # o que não deu para trazer fica escrito no próprio acompanhamento, para ninguém achar que sumiu
         msg.corpo = ((msg.corpo or "") + "\n\nAnexos do e-mail que não entraram: " + "; ".join(fora)).strip()
+
+
+def _gravar_anexo(db, msg, pasta, nome_orig, dados, mime, cid, inline, fora):
+    """Grava um anexo de e-mail no chamado (Graph ou IMAP). Logos/ícones pequenos fora do texto ficam de fora."""
+    import mimetypes
+    from models import Anexo
+    mime = mime or mimetypes.guess_type(nome_orig)[0]
+    cid = (cid or "").strip("<>") or None
+    no_texto = bool(cid and f"⟦imagem:{cid}⟧" in (msg.corpo or ""))
+    if inline and not no_texto and len(dados) < 15 * 1024 and (mime or "").startswith("image/"):
+        return   # logo/ícone que não aparece no texto
+    if len(dados) > 25 * 1024 * 1024:
+        fora.append(f"{nome_orig} (maior que 25 MB)"); return
+    if "." not in nome_orig and mime and mimetypes.guess_extension(mime):
+        nome_orig += mimetypes.guess_extension(mime)   # imagem colada sem nome (ex.: "image001")
+    nome = re.sub(r"[^\w.\-]+", "_", nome_orig)[:120]
+    caminho = pasta / f"{uuid.uuid4().hex}_{nome}"
+    caminho.write_bytes(dados)
+    an = Anexo(mensagem_id=msg.id, nome=nome_orig[:255], mime=(mime or None) and mime[:120], tamanho=len(dados), caminho=str(caminho),
+               content_id=cid if no_texto else None)
+    if an.visual == "audio": an.transcricao_estado = "pendente"   # transcricao.py
+    db.add(an)
+
+
+class _FonteGraph:
+    """Caixa no Microsoft 365 (Graph)."""
+    def __init__(self, base, h):
+        self.base, self.h = base, h
+
+    def mensagens(self):
+        r = httpx.get(f"{self.base}/mailFolders/inbox/messages", headers={**self.h, "Prefer": 'outlook.body-content-type="text"'}, timeout=30, params={
+            "$filter": "isRead eq false", "$top": "20", "$orderby": "receivedDateTime asc",
+            "$select": "id,subject,from,toRecipients,ccRecipients,bodyPreview,body,internetMessageId,hasAttachments,internetMessageHeaders"})
+        r.raise_for_status()
+        return r.json().get("value", [])
+
+    def lida(self, m):
+        httpx.patch(f"{self.base}/messages/{m['id']}", headers=self.h, json={"isRead": True}, timeout=20).raise_for_status()
+
+    def html(self, m):
+        return httpx.get(f"{self.base}/messages/{m['id']}", headers=self.h, params={"$select": "body"}, timeout=30).json().get("body", {}).get("content", "")
+
+    def anexos(self, db, m, msg):
+        _anexos_email(db, self.base, self.h, m, msg)
+
+    def fechar(self):
+        pass
+
+
+IMAP_HOST = os.environ.get("IMAP_HOST", "")
+
+
+class _FonteImap:
+    """Caixa em servidor próprio (IMAP, ex.: mail.onewayit.com.br). Lê os não lidos da INBOX sem marcar; marca \\Seen ao tratar.
+    Entrega cada mensagem no mesmo formato do Graph, para a regra de chamados ser uma só."""
+    def __init__(self):
+        import imaplib
+        porta = int(os.environ.get("IMAP_PORT", "993"))
+        self.imap = imaplib.IMAP4_SSL(IMAP_HOST, porta, timeout=30) if porta == 993 else imaplib.IMAP4(IMAP_HOST, porta, timeout=30)
+        if porta != 993:
+            self.imap.starttls()
+        self.imap.login(os.environ.get("IMAP_USER") or os.environ.get("SMTP_USER", ""), os.environ.get("IMAP_PASS") or os.environ.get("SMTP_PASS", ""))
+        self.imap.select("INBOX")
+
+    def mensagens(self):
+        import email as _email
+        from email import policy as _pol
+        from email.utils import getaddresses, parseaddr
+        typ, dados = self.imap.uid("SEARCH", None, "UNSEEN")
+        out = []
+        for uid in (dados[0].split() if dados and dados[0] else [])[:20]:
+            typ, partes = self.imap.uid("FETCH", uid, "(BODY.PEEK[])")
+            bruto = next((p[1] for p in partes if isinstance(p, tuple)), None)
+            if not bruto:
+                continue
+            e = _email.message_from_bytes(bruto, policy=_pol.default)
+            nome, end = parseaddr(str(e.get("From", "")))
+            corpo = e.get_body(preferencelist=("plain",))
+            html = e.get_body(preferencelist=("html",))
+            texto = corpo.get_content() if corpo else ""
+            if not texto and html:
+                texto = re.sub(r"<[^>]+>", " ", re.sub(r"(?is)<(style|script).*?</\1>|<br\s*/?>|</p>", "\n", html.get_content()))
+                import html as _h; texto = _h.unescape(texto)
+            anexos = [a for a in e.iter_attachments()]
+            inline_img = [p for p in e.walk() if p.get("Content-ID") and p.get_content_maintype() == "image" and p not in anexos]
+            out.append({"id": uid.decode(), "subject": str(e.get("Subject", "") or ""),
+                        "from": {"emailAddress": {"address": end, "name": nome or end}},
+                        "body": {"contentType": "text", "content": texto}, "bodyPreview": texto[:255],
+                        "internetMessageId": str(e.get("Message-ID", "") or "") or None,
+                        "hasAttachments": bool(anexos or inline_img),
+                        "internetMessageHeaders": [{"name": k, "value": str(v)} for k, v in e.items()],
+                        "_html": html.get_content() if html else "", "_partes": anexos + inline_img})
+        return out
+
+    def lida(self, m):
+        self.imap.uid("STORE", m["id"].encode(), "+FLAGS", "(\\Seen)")
+
+    def html(self, m):
+        return m.get("_html", "")
+
+    def anexos(self, db, m, msg):
+        if not m.get("_partes"):
+            return
+        pasta = Path(os.environ.get("ANEXOS_DIR", "./data/anexos")) / str(msg.chamado_id)
+        pasta.mkdir(parents=True, exist_ok=True)
+        fora = []
+        for p in m["_partes"]:
+            try:
+                dados = p.get_payload(decode=True) or b""
+            except Exception:
+                fora.append(f"{p.get_filename() or 'anexo'} (falha ao ler)"); continue
+            nome = p.get_filename() or ("imagem" if p.get_content_maintype() == "image" else "anexo")
+            if p.get_content_type() == "message/rfc822" and not nome.lower().endswith(".eml"):
+                nome += ".eml"
+            _gravar_anexo(db, msg, pasta, nome, dados, p.get_content_type(), p.get("Content-ID"),
+                          (p.get_content_disposition() or "inline") == "inline", fora)
+        if fora:
+            msg.corpo = ((msg.corpo or "") + "\n\nAnexos do e-mail que não entraram: " + "; ".join(fora)).strip()
+
+    def fechar(self):
+        try: self.imap.logout()
+        except Exception: pass
 
 
 _RESPOSTA = re.compile(r"^\s*(re|res|resp|enc|fw|fwd|tr|rv|aw|wg)\s*(\[\d+\])?\s*:", re.I)
@@ -1545,27 +1656,34 @@ def _observadores_do_email(db, ch: Chamado, m: dict, autor: Usuario) -> list[Usu
 
 
 def ler_caixa_sac():
-    """Lê e-mails não lidos da caixa suporte@ e transforma em chamados ou acompanhamentos."""
+    """Lê e-mails não lidos da caixa do SAC (Microsoft 365 pelo Graph, ou servidor próprio por IMAP) e transforma em chamados ou acompanhamentos."""
     conf = cfg("email_entrada")
-    try:
-        token, base = _graph_token()
-    except Exception as e:
-        conf["ultimo_erro"] = f"{datetime.now():%d/%m %H:%M} · token: {e}"[:300]; salvar_cfg("email_entrada", conf); return
-    if not token:
-        aviso = ("caixa não conectada: clique em “Conectar com a Microsoft” e entre com a conta da caixa" if conf.get("modo") == "oauth"
-                 else "faltam tenant, ID do aplicativo, segredo ou caixa")
-        if conf.get("ativo") and conf.get("ultimo_erro") != aviso:
-            conf["ultimo_erro"] = aviso; salvar_cfg("email_entrada", conf)
-        return
-    h = {"Authorization": f"Bearer {token}"}
-    # corpo em texto puro e completo (o bodyPreview corta em 255 caracteres)
-    r = httpx.get(f"{base}/mailFolders/inbox/messages", headers={**h, "Prefer": 'outlook.body-content-type="text"'}, timeout=30, params={
-        "$filter": "isRead eq false", "$top": "20", "$orderby": "receivedDateTime asc",
-        "$select": "id,subject,from,toRecipients,ccRecipients,bodyPreview,body,internetMessageId,hasAttachments,internetMessageHeaders"})
-    r.raise_for_status()
+    if conf.get("modo") == "imap":
+        if not IMAP_HOST:
+            conf["ultimo_erro"] = "modo IMAP sem IMAP_HOST no .env"; salvar_cfg("email_entrada", conf); return
+        try:
+            fonte = _FonteImap()
+            lista = fonte.mensagens()
+        except Exception as e:
+            conf["ultimo_erro"] = f"{datetime.now() - timedelta(hours=3):%d/%m %H:%M} · IMAP: {e}"[:300]; salvar_cfg("email_entrada", conf); return
+        conf["conta"] = os.environ.get("IMAP_USER") or os.environ.get("SMTP_USER", "")
+    else:
+        try:
+            token, base = _graph_token()
+        except Exception as e:
+            conf["ultimo_erro"] = f"{datetime.now():%d/%m %H:%M} · token: {e}"[:300]; salvar_cfg("email_entrada", conf); return
+        if not token:
+            aviso = ("caixa não conectada: clique em “Conectar com a Microsoft” e entre com a conta da caixa" if conf.get("modo") == "oauth"
+                     else "faltam tenant, ID do aplicativo, segredo ou caixa")
+            if conf.get("ativo") and conf.get("ultimo_erro") != aviso:
+                conf["ultimo_erro"] = aviso; salvar_cfg("email_entrada", conf)
+            return
+        h = {"Authorization": f"Bearer {token}"}
+        fonte = _FonteGraph(base, h)
+        lista = fonte.mensagens()
     db = SessionLocal()
     try:
-        for m in r.json().get("value", []):
+        for m in lista:
             remetente = (m.get("from") or {}).get("emailAddress", {}).get("address", "").lower()
             assunto = m.get("subject") or "(sem assunto)"
             hdrs = {x["name"].lower(): x["value"] for x in (m.get("internetMessageHeaders") or [])}
@@ -1575,20 +1693,20 @@ def ler_caixa_sac():
                 except Exception:
                     log.exception("caixa: aviso de não entrega")
             if "noreply" in remetente or "no-reply" in remetente or hdrs.get("auto-submitted", "no") != "no":
-                httpx.patch(f"{base}/messages/{m['id']}", headers=h, json={"isRead": True}); continue
+                fonte.lida(m); continue
             corpo = m.get("bodyPreview") or ""
             if (m.get("body") or {}).get("contentType") == "text":
                 corpo = m["body"]["content"]
             if "[" in corpo:   # imagens no corpo: o HTML diz qual imagem é qual descrição
                 try:
-                    html_corpo = httpx.get(f"{base}/messages/{m['id']}", headers=h, params={"$select": "body"}, timeout=30).json().get("body", {}).get("content", "")
+                    html_corpo = fonte.html(m)
                 except Exception:
                     html_corpo = ""
                 corpo = imagens_no_texto(corpo, html_corpo)
             corpo = limpar_texto_email(re.sub(r"\[cid:[^\]]+\]", "", corpo.split("\n-----")[0]))[:20000]
 
             def lida():   # marca antes de responder: se a marcação falhar, não manda o aviso de novo a cada leitura
-                httpx.patch(f"{base}/messages/{m['id']}", headers=h, json={"isRead": True}, timeout=20).raise_for_status()
+                fonte.lida(m)
             usuario = db.query(Usuario).filter(Usuario.email == remetente).first()
             if not usuario:
                 dominio = remetente.split("@")[-1]
@@ -1621,7 +1739,7 @@ def ler_caixa_sac():
                 continue
             if vira_acompanhamento:
                 msg = Mensagem(chamado_id=ch.id, autor_id=usuario.id, corpo=corpo, canal="email", email_message_id=m.get("internetMessageId"))
-                db.add(msg); db.flush(); _anexos_email(db, base, h, m, msg)
+                db.add(msg); db.flush(); fonte.anexos(db, m, msg)
                 if ch.status in (Status.aguardando_cliente, Status.resolvido) and not usuario.interno:
                     volta = Status.planejado if ch.fixo_planejado else Status.em_atendimento
                     registrar_evento(db, ch, "status", f"{ch.status_label} → {STATUS_LABEL[volta.value]} (resposta do cliente)", usuario)
@@ -1634,22 +1752,23 @@ def ler_caixa_sac():
                              email_thread=m.get("internetMessageId"), origem_dispositivo="E-mail")
                 aplicar_sla(ch); db.add(ch); db.flush()
                 msg = Mensagem(chamado_id=ch.id, autor_id=usuario.id, corpo=corpo, canal="email", email_message_id=m.get("internetMessageId"))
-                db.add(msg); db.flush(); _anexos_email(db, base, h, m, msg)
+                db.add(msg); db.flush(); fonte.anexos(db, m, msg)
                 registrar_evento(db, ch, "abertura", "aberto por e-mail", usuario)
                 obs = []   # 11/11/2026: observadores do cliente só manuais (Participantes); Para/Cc do e-mail não entram mais sozinhos
                 aplicar_regras(db, ch, usuario)
                 avisar_equipe(db, ch, usuario)
                 notificar(ch, "Chamado registrado", f"Recebemos sua solicitação por e-mail. Ela recebeu o número <b>#{ch.id}</b>."
                           + aviso_fora_do_expediente(ch.aberto_em, empresa_id=ch.empresa_id), publico=True, para=[usuario] + obs)
-            httpx.patch(f"{base}/messages/{m['id']}", headers=h, json={"isRead": True})
+            fonte.lida(m)
         db.commit()
         conf = cfg("email_entrada"); conf["ultima_leitura"] = f"{datetime.now() - timedelta(hours=3):%d/%m/%Y %H:%M}"; conf["ultimo_erro"] = ""
+        if conf.get("modo") == "imap": conf["conta"] = os.environ.get("IMAP_USER") or os.environ.get("SMTP_USER", "")
         salvar_cfg("email_entrada", conf)
     except Exception as e:
         db.rollback(); log.exception("caixa sac: %s", e)
         conf = cfg("email_entrada"); conf["ultimo_erro"] = f"{datetime.now() - timedelta(hours=3):%d/%m %H:%M} · {e}"[:300]; salvar_cfg("email_entrada", conf)
     finally:
-        db.close()
+        db.close(); fonte.fechar()
 
 
 # ---------------- Matrix (opcional) ----------------

@@ -1,5 +1,7 @@
 # Central de Atendimento · OneWay IT — Docker Compose (Postgres + app + Caddy com HTTPS automático).
-# O app não publica porta: só o Caddy (80/443) fica exposto.
+# Neste servidor o Apache já ocupa 80/443: o app publica só em 127.0.0.1:3030 e o Apache faz o HTTPS
+# (o Caddy fica no perfil "caddy": docker compose --profile caddy up -d, para servidor sem Apache).
+# WhatsApp: Evolution API v2.3.7 + patch do Baileys (evolution-patch/) e o Postgres dela, na mesma rede.
 name: oneway-central
 
 services:
@@ -34,11 +36,14 @@ services:
     volumes:
       - ./data/anexos:/data/anexos
       - ./data/whisper:/data/whisper
+    ports:
+      - "127.0.0.1:3030:8070"
     command: ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8070", "--proxy-headers", "--forwarded-allow-ips=*"]
     expose:
       - "8070"
 
   caddy:
+    profiles: ["caddy"]
     image: caddy:2-alpine
     container_name: oneway-central-caddy
     restart: unless-stopped
@@ -50,3 +55,52 @@ services:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - ./data/caddy:/data
       - ./data/caddy-config:/config
+
+  # ---- WhatsApp (Evolution API por QR code). Canal não oficial: use número dedicado. ----
+  evolution-api:
+    build: ./evolution-patch          # evoapicloud/evolution-api:v2.3.7 + ack das stanzas <status> (sem ele cai a cada ~50 min)
+    image: oneway-evolution-patched:2.3.7
+    container_name: oneway-central-evolution
+    restart: unless-stopped
+    depends_on: [evolution-db]
+    environment:
+      - SERVER_URL=http://evolution-api:8080
+      - AUTHENTICATION_API_KEY=${EVOLUTION_KEY}
+      - LANGUAGE=pt-BR
+      - CONFIG_SESSION_PHONE_CLIENT=Central OneWay IT
+      - CONFIG_SESSION_PHONE_NAME=Chrome
+      - DEL_INSTANCE=false
+      - QRCODE_LIMIT=30
+      - DATABASE_ENABLED=true
+      - DATABASE_PROVIDER=postgresql
+      - DATABASE_CONNECTION_URI=postgresql://evolution:${EVOLUTION_DB_SENHA}@evolution-db:5432/evolution?schema=public
+      - DATABASE_CONNECTION_CLIENT_NAME=central
+      - DATABASE_SAVE_DATA_INSTANCE=true
+      - DATABASE_SAVE_DATA_NEW_MESSAGE=true     # a tela "Uso do WhatsApp" lê o histórico da Evolution
+      - DATABASE_SAVE_MESSAGE_UPDATE=false
+      - DATABASE_SAVE_DATA_CONTACTS=false
+      - DATABASE_SAVE_DATA_CHATS=false
+      - CACHE_REDIS_ENABLED=false
+      - CACHE_LOCAL_ENABLED=true
+      - WEBHOOK_GLOBAL_ENABLED=false
+      - LOG_LEVEL=ERROR,WARN,INFO
+      - LOG_BAILEYS=error
+    volumes:
+      - ./data/evolution:/evolution/instances
+    ports:
+      - "127.0.0.1:8082:8080"           # só o próprio servidor (depuração); a Central usa evolution-api:8080
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+  evolution-db:
+    image: postgres:16-alpine
+    container_name: oneway-central-evolution-db
+    restart: unless-stopped
+    environment:
+      - TZ=America/Sao_Paulo
+      - POSTGRES_USER=evolution
+      - POSTGRES_PASSWORD=${EVOLUTION_DB_SENHA}
+      - POSTGRES_DB=evolution
+    volumes:
+      - ./data/evolution-db:/var/lib/postgresql/data

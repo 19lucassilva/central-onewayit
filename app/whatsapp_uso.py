@@ -1,5 +1,5 @@
 """Uso do WhatsApp (Notificações › Uso do WhatsApp): volume de mensagens do número da Central, horários de pico,
-avisos da T.R.I.A. e projeção de custo na API Oficial (Meta).
+avisos da Lia e projeção de custo na API Oficial (Meta).
 
 As mensagens vêm do histórico da Evolution API (/chat/findMessages, guardado por 2 min); os avisos, da fila AvisoWhatsapp.
 Horários em Brasília (UTC-3, sem horário de verão).
@@ -78,7 +78,7 @@ def dados(db, d0: date, d1: date) -> dict:
         msgs, erro = _historico(), ""
     except Exception as e:
         log.warning("Uso do WhatsApp: histórico indisponível: %s", e)
-        msgs, erro = [], "Não foi possível ler o histórico de mensagens da Evolution API agora. Os avisos da T.R.I.A. abaixo vêm da Central."
+        msgs, erro = [], "Não foi possível ler o histórico de mensagens da Evolution API agora. Os avisos da Lia abaixo vêm da Central."
     ini = datetime.combine(d0, datetime.min.time()) + FUSO          # UTC
     fim = datetime.combine(d1 + timedelta(days=1), datetime.min.time()) + FUSO
     t_ini =(ini - datetime(1970, 1, 1)).total_seconds(); t_fim = (fim - datetime(1970, 1, 1)).total_seconds()
@@ -133,7 +133,7 @@ def dados(db, d0: date, d1: date) -> dict:
     destinos = [{"nome": nomes.get(j) or ("Grupo " + j.split("@")[0][-6:] if j.endswith("@g.us") else "+" + j.split("@")[0]),
                  "grupo": j.endswith("@g.us"), "n": n} for j, n in convs.most_common(8)]
 
-    # avisos da T.R.I.A. (fila da Central)
+    # avisos da Lia (fila da Central)
     av = db.query(AvisoWhatsapp).filter(AvisoWhatsapp.criado_em >= ini, AvisoWhatsapp.criado_em < fim).all()
     tipos, falhas, fila, esperas = Counter(), 0, 0, []
     for a in av:
@@ -169,6 +169,6 @@ def csv_linhas(d: dict) -> list[list]:
     for dia, r, e in d["por_dia"]:
         linhas.append([date.fromisoformat(dia).strftime("%d/%m/%Y"), r, e, r + e])
     linhas.append([])
-    linhas.append(["Aviso da T.R.I.A.", "Quantidade"])
+    linhas.append(["Aviso da Lia", "Quantidade"])
     linhas += [[t, n] for t, n in d["avisos"]["tipos"]]
     return linhas

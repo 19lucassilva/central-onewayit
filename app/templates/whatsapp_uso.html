@@ -1,6 +1,6 @@
 {% extends "base.html" %}{% set pagina='adm-whatsapp-uso' %}
 {% block titulo %}Uso do WhatsApp{% endblock %}
-{% block cabeca %}<div class="rotulo">Notificações</div><h2>Uso do WhatsApp</h2><div class="sub-cab"><span class="ponto"></span>Volume de mensagens, horários de pico, avisos da T.R.I.A. e projeção para a API Oficial · {{ d.de_br }} a {{ d.ate_br }}</div>{% endblock %}
+{% block cabeca %}<div class="rotulo">Notificações</div><h2>Uso do WhatsApp</h2><div class="sub-cab"><span class="ponto"></span>Volume de mensagens, horários de pico, avisos da Lia e projeção para a API Oficial · {{ d.de_br }} a {{ d.ate_br }}</div>{% endblock %}
 {% block acoes %}{% from "_icones.html" import ic %}<a href="/admin?aba=whatsapp" class="botao">{{ ic('whatsapp') }}Configuração do WhatsApp</a>{% endblock %}
 {% block conteudo %}{% from "_icones.html" import ic %}
 <style>
@@ -57,7 +57,7 @@
 
 <div class="kpis">
   <div class="kpi"><div class="icone t-azul">{{ ic('canal') }}</div><div class="val">{{ '{:,}'.format(d.recebidas).replace(',', '.') }}</div><div class="rot">Mensagens recebidas</div></div>
-  <div class="kpi"><div class="icone t-laranja">{{ ic('whatsapp') }}</div><div class="val">{{ '{:,}'.format(d.enviadas).replace(',', '.') }}</div><div class="rot">Enviadas</div><div class="sub mini">{{ '{:,}'.format(d.avisos.enviados).replace(',', '.') }} avisos da T.R.I.A. na fila da Central</div></div>
+  <div class="kpi"><div class="icone t-laranja">{{ ic('whatsapp') }}</div><div class="val">{{ '{:,}'.format(d.enviadas).replace(',', '.') }}</div><div class="rot">Enviadas</div><div class="sub mini">{{ '{:,}'.format(d.avisos.enviados).replace(',', '.') }} avisos da Lia na fila da Central</div></div>
   <div class="kpi"><div class="icone t-azul">{{ ic('equipe') }}</div><div class="val">{{ d.conversas }}</div><div class="rot">Conversas</div><div class="sub mini">{{ d.grupos }} grupo{{ 's' if d.grupos != 1 }} · {{ d.contatos }} contato{{ 's' if d.contatos != 1 }}</div></div>
   <div class="kpi"><div class="icone t-laranja">{{ ic('relogio') }}</div><div class="val">{{ ('%.1f'|format(d.por_dia_media)).replace('.', ',') }}</div><div class="rot">Mensagens por dia, em média</div><div class="sub mini">{{ d.ndias }} dia{{ 's' if d.ndias != 1 }} no período</div></div>
 </div>
@@ -81,7 +81,7 @@
 <div class="wu-grade">
   <div class="cartao"><div class="cartao-topo"><h3>Mensagens por dia</h3><div class="wu-leg"><span><i style="background:var(--serie-1)"></i>Recebidas</span><span><i style="background:var(--serie-2)"></i>Enviadas</span></div></div>
     <div class="wu-corpo"><svg class="wu-graf" id="grafDia" role="img" aria-label="Mensagens por dia"></svg></div></div>
-  <div class="cartao"><div class="cartao-topo"><h3>Avisos da T.R.I.A.</h3><span class="nota">{{ d.avisos.total }} gerado{{ 's' if d.avisos.total != 1 }} no período</span></div><div class="wu-corpo">
+  <div class="cartao"><div class="cartao-topo"><h3>Avisos da Lia</h3><span class="nota">{{ d.avisos.total }} gerado{{ 's' if d.avisos.total != 1 }} no período</span></div><div class="wu-corpo">
     <div class="wu-tres">
       <div><small>Tempo na fila até o envio</small><b>{% if d.avisos.mediana_s is none %}—{% elif d.avisos.mediana_s < 60 %}{{ d.avisos.mediana_s }} s{% else %}{{ (d.avisos.mediana_s / 60)|round|int }} min{% endif %}</b><span class="mini">mediana · {{ d.avisos.enviados }} enviados</span></div>
       <div><small>Com falha de envio</small><b class="{{ 'txt-erro' if d.avisos.falhas }}">{{ d.avisos.falhas }}</b></div>
@@ -100,7 +100,7 @@
   </tbody></table></div></div>
 
 <div class="cartao" style="margin-top:14px"><div class="cartao-topo"><h3>Projeção para a API Oficial do WhatsApp</h3></div><div class="wu-corpo">
-  <p class="mini">Na API Oficial (Meta), toda mensagem que a Central envia <b>fora da janela de 24 horas</b> desde a última mensagem recebida daquela conversa precisa de um <b>modelo aprovado</b> e é cobrada por mensagem, conforme a categoria (avisos e lembretes costumam ser "utilidade"). Respostas <b>dentro da janela</b> não usam modelo, mas entram na estimativa como mensagem enviada. Os avisos da T.R.I.A. vão para grupos, que quase nunca escrevem para o número, então praticamente todos caem fora da janela. Confira a tabela vigente da Meta e do provedor, o suporte a grupos na API Oficial, e ajuste os valores abaixo.</p>
+  <p class="mini">Na API Oficial (Meta), toda mensagem que a Central envia <b>fora da janela de 24 horas</b> desde a última mensagem recebida daquela conversa precisa de um <b>modelo aprovado</b> e é cobrada por mensagem, conforme a categoria (avisos e lembretes costumam ser "utilidade"). Respostas <b>dentro da janela</b> não usam modelo, mas entram na estimativa como mensagem enviada. Os avisos da Lia vão para grupos, que quase nunca escrevem para o número, então praticamente todos caem fora da janela. Confira a tabela vigente da Meta e do provedor, o suporte a grupos na API Oficial, e ajuste os valores abaixo.</p>
   <div class="wu-proj">
     <div class="bloco"><span class="wu-rot">Fora da janela (exigem modelo)</span><b>{{ d.projecao.fora }}</b><span class="mini">≈ {{ d.projecao.fora_mes }} por mês</span></div>
     <div class="bloco"><span class="wu-rot">Dentro da janela (atendimento)</span><b>{{ d.projecao.dentro }}</b><span class="mini">≈ {{ d.projecao.dentro_mes }} por mês</span></div>

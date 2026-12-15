@@ -98,6 +98,7 @@
         {{ item('/chamados', 'chamados', 'lista', 'Chamados') }}
         {% if u.pode('fila.ler') %}{{ item('/painel', 'painel', 'fila', 'Fila', cont.grupo or cont.sem_dono, 'acao') }}{% endif %}
         {{ item('/chamados/novo', 'novo', 'novo', 'Criar chamado') }}
+        {% if u.pode('conversas.ler') %}{{ item('/conversas', 'conversas', 'whatsapp', 'Conversas do WhatsApp') }}{% endif %}
         {% if u.pode('recorrencias.ler') %}{{ item('/recorrencias', 'recorrencias', 'recorrencia', 'Recorrências') }}{% endif %}
         {% if u.pode('fechamento.ler') %}{{ item('/fechamento', 'fechamento', 'relogio', 'Fechamento de horas', fech_alertas|length if fech_alertas else 0, 'alerta') }}{% endif %}
         {% if u.interno %}{{ item('/melhorias', 'melhorias', 'raio', 'Falhas e melhorias') }}{% endif %}

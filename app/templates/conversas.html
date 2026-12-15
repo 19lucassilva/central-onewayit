@@ -1,0 +1,293 @@
+{% extends "base.html" %}{% set pagina='conversas' %}
+{% block titulo %}Conversas do WhatsApp{% endblock %}
+{% block cabeca %}<div class="rotulo">Assistência</div><h2>Conversas do WhatsApp</h2><div class="sub-cab"><span class="ponto"></span><span id="cvEstado">Atendimento de clientes no número da Central, com a Lia</span></div>{% endblock %}
+{% block acoes %}{% from "_icones.html" import ic %}
+{% if pode_responder %}<button type="button" class="botao" id="cvNova">{{ ic('novo') }}Nova conversa</button>{% endif %}
+{% if pode_conf %}<button type="button" class="botao" id="cvConfBtn">{{ ic('config') }}Lia no WhatsApp</button><a href="/admin?aba=whatsapp" class="botao">{{ ic('whatsapp') }}Conexão</a>{% endif %}
+{% endblock %}
+{% block conteudo %}
+<style>
+  .cv { display: grid; grid-template-columns: 340px 1fr; gap: 14px; height: calc(100vh - 210px); min-height: 480px; }
+  .cv-lista, .cv-chat { background: var(--superficie); border: 1px solid var(--linha); border-radius: var(--raio); display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+  .cv-busca { padding: 10px; border-bottom: 1px solid var(--linha); display: flex; flex-direction: column; gap: 8px; }
+  .cv-filtros { display: flex; gap: 4px; flex-wrap: wrap; }
+  .cv-filtros button { border: 1px solid var(--linha); background: transparent; color: var(--tinta-2); border-radius: 20px; padding: 3px 10px; font-size: 12px; cursor: pointer; }
+  .cv-filtros button.on { background: var(--acao-suave); border-color: var(--acao); color: var(--tinta); font-weight: 600; }
+  .cv-itens { overflow-y: auto; flex: 1; }
+  .cv-item { display: grid; grid-template-columns: 40px 1fr auto; gap: 10px; padding: 10px 12px; border-bottom: 1px solid var(--linha); cursor: pointer; align-items: center; }
+  .cv-item:hover { background: var(--superficie-2); }
+  .cv-item.on { background: var(--acao-suave); }
+  .cv-av { width: 40px; height: 40px; border-radius: 50%; background: var(--superficie-2); display: grid; place-items: center; font-weight: 700; font-size: 13px; color: var(--tinta-2); overflow: hidden; }
+  .cv-av img { width: 100%; height: 100%; object-fit: cover; }
+  .cv-nome { font-weight: 600; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cv-prev { font-size: 12px; color: var(--tinta-fraca); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cv-lado { text-align: right; font-size: 11px; color: var(--tinta-fraca); display: flex; flex-direction: column; gap: 4px; align-items: flex-end; }
+  .cv-badge { background: var(--ok); color: #fff; border-radius: 10px; font-size: 11px; font-weight: 700; padding: 0 7px; min-width: 18px; text-align: center; }
+  .cv-est { font-size: 10.5px; padding: 1px 7px; border-radius: 10px; border: 1px solid var(--linha); white-space: nowrap; }
+  .cv-est.bot { color: var(--acao); border-color: var(--acao); }
+  .cv-est.aguardando { color: var(--atencao); border-color: var(--atencao); font-weight: 600; }
+  .cv-est.humano { color: var(--ok); border-color: var(--ok); }
+  .cv-topo { display: flex; gap: 10px; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--linha); flex-wrap: wrap; }
+  .cv-topo .quem { flex: 1; min-width: 180px; }
+  .cv-topo .quem b { font-size: 14.5px; }
+  .cv-topo .botoes { display: flex; gap: 6px; flex-wrap: wrap; }
+  .cv-msgs { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 6px; background: var(--superficie-2); }
+  .cv-b { max-width: 72%; padding: 7px 11px 5px; border-radius: 12px; font-size: 13.5px; line-height: 1.42; background: var(--superficie); border: 1px solid var(--linha); align-self: flex-start; white-space: pre-wrap; word-wrap: break-word; }
+  .cv-b.out { align-self: flex-end; background: var(--acao-suave); border-color: transparent; }
+  .cv-b.tria { align-self: flex-end; background: var(--superficie); border-style: dashed; border-color: var(--acao); }
+  .cv-b.falha { border-color: var(--erro); }
+  .cv-b small { display: block; font-size: 10.5px; color: var(--tinta-fraca); margin-top: 3px; text-align: right; }
+  .cv-b img, .cv-b video { max-width: 280px; max-height: 280px; border-radius: 8px; display: block; margin-bottom: 4px; }
+  .cv-b audio { width: 260px; display: block; }
+  .cv-sis { align-self: center; font-size: 11.5px; color: var(--tinta-fraca); background: var(--superficie); border: 1px solid var(--linha); border-radius: 12px; padding: 3px 10px; }
+  .cv-dia { align-self: center; font-size: 11px; color: var(--tinta-fraca); margin: 8px 0 2px; }
+  .cv-comp { display: flex; gap: 8px; padding: 10px; border-top: 1px solid var(--linha); align-items: flex-end; }
+  .cv-comp textarea { flex: 1; resize: none; min-height: 42px; max-height: 160px; }
+  .cv-comp .botao { height: 42px; }
+  .cv-vazio { margin: auto; text-align: center; color: var(--tinta-fraca); padding: 30px; }
+  .cv-chamados { display: flex; gap: 6px; flex-wrap: wrap; padding: 6px 14px; border-bottom: 1px solid var(--linha); font-size: 12px; }
+  .cv-chamados a { text-decoration: none; border: 1px solid var(--linha); border-radius: 12px; padding: 1px 8px; color: var(--tinta-2); }
+  .cv-modal { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: none; place-items: center; z-index: 200; }
+  .cv-modal.on { display: grid; }
+  .cv-modal > div { background: var(--superficie); border-radius: var(--raio); padding: 20px; width: min(640px, 94vw); max-height: 88vh; overflow: auto; display: flex; flex-direction: column; gap: 10px; }
+  .cv-modal label { font-size: 12px; font-weight: 600; color: var(--tinta-2); }
+  .cv-modal textarea { min-height: 64px; }
+  .cv-atend { font-size: 12.5px; margin: 3px 0 1px; color: var(--tinta-2); }
+  .cv-atend.humano b { color: var(--ok); }
+  .cv-atend.aguardando { color: var(--atencao); font-weight: 600; }
+  .cv-gravando { color: var(--erro) !important; border-color: var(--erro) !important; }
+  @media (max-width: 860px) { .cv { grid-template-columns: 1fr; height: auto; } .cv-chat { min-height: 70vh; } .cv.aberta .cv-lista { display: none; } }
+</style>
+
+<div class="cv" id="cv">
+  <div class="cv-lista">
+    <div class="cv-busca">
+      <input type="search" id="cvQ" placeholder="Buscar nome, empresa ou telefone">
+      <div class="cv-filtros" id="cvFiltros">
+        <button data-f="" class="on">Todas</button><button data-f="aguardando">Aguardando equipe</button><button data-f="bot">Com a Lia</button><button data-f="humano">Com a equipe</button><button data-f="nao_lidas">Não lidas</button>
+      </div>
+    </div>
+    <div class="cv-itens" id="cvItens"><div class="cv-vazio">Carregando…</div></div>
+  </div>
+  <div class="cv-chat" id="cvChat"><div class="cv-vazio">Escolha uma conversa.<br><span class="mini">Quando um cliente mandar mensagem para o número da Central, ela aparece aqui.</span></div></div>
+</div>
+
+<div class="cv-modal" id="cvModal"><div id="cvModalCorpo"></div></div>
+<input type="file" id="cvArquivo" hidden accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip">
+{% endblock %}
+
+{% block scripts %}
+<script>
+(() => {
+  const PODE = {{ {'responder': pode_responder, 'apagar': pode_apagar, 'conf': pode_conf}|tojson }};
+  const EU = {{ {'id': u.id, 'nome': u.nome}|tojson }};
+  const $ = s => document.querySelector(s);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const fmtWa = s => esc(s).replace(/\*([^*\n]+)\*/g, '<b>$1</b>').replace(/(^|\s)_([^_\n]+)_/g, '$1<i>$2</i>').replace(/~([^~\n]+)~/g, '<s>$1</s>')
+    .replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>');
+  const ini = n => String(n || '?').trim().split(/\s+/).filter(Boolean).map(w => w[0]).slice(0, 2).join('').toUpperCase();
+  const hora = iso => { const d = new Date(iso); return d.toLocaleTimeString('pt-BR', {hour: '2-digit', minute: '2-digit'}) };
+  const dia = iso => { const d = new Date(iso), h = new Date(); const o = new Date(h); o.setDate(h.getDate() - 1);
+    return d.toDateString() === h.toDateString() ? 'Hoje' : d.toDateString() === o.toDateString() ? 'Ontem' : d.toLocaleDateString('pt-BR') };
+  const quando = iso => { const d = new Date(iso); return d.toDateString() === new Date().toDateString() ? hora(iso) : d.toLocaleDateString('pt-BR', {day: '2-digit', month: '2-digit'}) };
+  const EST = {bot: 'Lia', aguardando: 'Aguardando', humano: 'Equipe'};
+  const ESTADO_WA = {open: '🟢 WhatsApp conectado', connecting: '🟡 WhatsApp conectando', close: '🔴 WhatsApp desconectado', indisponivel: '🔴 Evolution fora do ar'};
+
+  async function api(url, opt = {}) {
+    const r = await fetch(url, {headers: {'Content-Type': 'application/json', ...(opt.headers || {})}, ...opt});
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.detail || j.erro || `Erro ${r.status}`);
+    return j;
+  }
+
+  let lista = [], atual = null, filtro = '', assinatura = null;   // null: a primeira resposta sempre desenha (lista vazia inclusive)
+
+  function desenharLista() {
+    const q = $('#cvQ').value.trim().toLowerCase();
+    const itens = lista.filter(c => (!filtro || (filtro === 'nao_lidas' ? c.nao_lidas : c.estado === filtro))
+      && (!q || [c.nome, c.telefone, c.e164, c.empresa].join(' ').toLowerCase().includes(q)));
+    $('#cvItens').innerHTML = itens.length ? itens.map(c => `
+      <div class="cv-item ${atual && atual.id === c.id ? 'on' : ''}" data-id="${c.id}">
+        <div class="cv-av"><img src="/api/conversas/${c.id}/foto" alt="" loading="lazy" onerror="this.remove()">${esc(ini(c.nome))}</div>
+        <div style="min-width:0"><div class="cv-nome">${esc(c.nome)}</div>
+          <div class="cv-prev">${c.ultima_direcao === 'out' ? '↪ ' : ''}${esc(c.ultima_mensagem)}</div>
+          ${c.empresa ? `<div class="cv-prev">${esc(c.empresa)}</div>` : ''}</div>
+        <div class="cv-lado">${quando(c.ultima_em)}<span class="cv-est ${c.estado}">${c.estado === 'humano' && c.atendente ? esc(c.atendente) : (EST[c.estado] || c.estado)}</span>${c.nao_lidas ? `<span class="cv-badge">${c.nao_lidas}</span>` : ''}</div>
+      </div>`).join('') : '<div class="cv-vazio">Nenhuma conversa.</div>';
+  }
+
+  async function carregarLista() {
+    try {
+      const r = await api('/api/conversas');
+      lista = r.conversas;
+      $('#cvEstado').textContent = `${ESTADO_WA[r.estado] || r.estado} · Lia ${r.bot_ativo ? 'respondendo os clientes' : 'desligada (só a equipe responde)'}`;
+      const nova = lista.map(c => c.id + ':' + c.ultima_em + ':' + c.estado).join('|');
+      if (nova !== assinatura) {
+        assinatura = nova; desenharLista();
+        const a = atual && lista.find(c => c.id === atual.id);
+        if (a && (a.ultima_em !== atual.ultima_em || a.estado !== atual.estado)) abrir(atual.id, true);
+      }
+    } catch (e) { $('#cvEstado').textContent = 'Erro ao carregar: ' + e.message }
+  }
+
+  function balao(m) {
+    if (m.tipo === 'system') return `<div class="cv-sis">${esc(m.texto)} · ${hora(m.criado_em)}</div>`;
+    const url = `/api/conversas/midia/${m.id}`;
+    let midia = '';
+    if (m.tipo !== 'text') {
+      if (!m.tem_arquivo) midia = `<div class="mini">${({image: '📷 Foto', audio: '🎤 Áudio', video: '🎬 Vídeo', file: '📄 Documento', sticker: '🏷️ Figurinha'})[m.tipo] || '📎'} (baixando…)</div>`;
+      else if (m.tipo === 'image' || m.tipo === 'sticker') midia = `<a href="${url}" target="_blank"><img src="${url}" alt="" loading="lazy"></a>`;
+      else if (m.tipo === 'audio') midia = `<audio controls preload="none" src="${url}"></audio>`;
+      else if (m.tipo === 'video') midia = `<video controls preload="none" src="${url}"></video>`;
+      else midia = `<a href="${url}">📄 ${esc(m.midia_nome || 'Documento')}</a>`;
+    }
+    const quem = m.autor === 'tria' ? 'Lia' : m.autor === 'equipe' ? (m.autor_nome || 'Equipe') : '';
+    const cls = m.direcao === 'in' ? '' : (m.autor === 'tria' ? 'out tria' : 'out');
+    return `<div class="cv-b ${cls} ${m.status === 'falha' ? 'falha' : ''}">${midia}${m.texto ? fmtWa(m.texto) : ''}<small>${quem ? esc(quem) + ' · ' : ''}${hora(m.criado_em)}${m.status === 'falha' ? ' · ⚠️ não enviada' : ''}</small></div>`;
+  }
+
+  function desenharChat(c, manterRolagem) {
+    const box = $('#cvMsgs'), noFim = !box || box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+    let ultDia = '', msgs = '';
+    for (const m of c.mensagens) { const d = dia(m.criado_em); if (d !== ultDia) { msgs += `<div class="cv-dia">${d}</div>`; ultDia = d } msgs += balao(m) }
+    const R = PODE.responder;
+    $('#cvChat').innerHTML = `
+      <div class="cv-topo">
+        <button class="botao pequeno suave" id="cvVoltar" title="Voltar" style="display:none">←</button>
+        <div class="cv-av"><img src="/api/conversas/${c.id}/foto" alt="" onerror="this.remove()">${esc(ini(c.nome))}</div>
+        <div class="quem"><b>${esc(c.nome)}</b> <span class="cv-est ${c.estado}">${EST[c.estado]}</span>
+          <div class="cv-atend ${c.estado}">${c.estado === 'humano' ? `👤 Atendendo: <b>${esc(c.atendente || 'equipe (pelo celular)')}</b>` : c.estado === 'aguardando' ? '⏳ Aguardando alguém da equipe assumir' : '🤖 Com a Lia (assistente)'}</div>
+          <div class="mini">${esc(c.telefone)}${c.empresa ? ' · ' + esc(c.empresa) : c.usuario_id ? '' : ' · <b>sem cadastro</b>'}</div></div>
+        <div class="botoes">
+          ${R && !(c.estado === 'humano' && c.atendente_id === EU.id) ? `<button class="botao pequeno acao" data-a="assumir">${c.estado === 'humano' && c.atendente ? 'Assumir de ' + esc(c.atendente.split(' ')[0]) : 'Assumir'}</button>` : ''}
+          ${R && c.estado !== 'bot' ? '<button class="botao pequeno" data-a="devolver">Devolver à Lia</button>' : ''}
+          ${R ? '<button class="botao pequeno" data-a="chamado">Abrir chamado</button>' : ''}
+          ${R ? '<button class="botao pequeno suave" data-a="vincular" title="Ligar a um usuário do cadastro">Contato</button><button class="botao pequeno suave" data-a="renomear">Renomear</button>' : ''}
+          ${PODE.apagar ? '<button class="botao pequeno suave" data-a="apagar" title="Apagar conversa">🗑</button>' : ''}
+        </div>
+      </div>
+      ${c.chamados.length ? `<div class="cv-chamados"><span class="mini">Chamados:</span>${c.chamados.map(h => `<a href="/chamados/${h.id}" target="_blank" title="${esc(h.titulo)}">#${h.id} · ${esc(h.status)}</a>`).join('')}</div>` : ''}
+      <div class="cv-msgs" id="cvMsgs">${msgs || '<div class="cv-vazio">Sem mensagens ainda.</div>'}</div>
+      ${R ? `<div class="cv-comp">
+        <button class="botao" id="cvAnexo" title="Anexar arquivo">📎</button>
+        <button class="botao" id="cvAudio" title="Gravar áudio">🎤</button>
+        <textarea id="cvTexto" rows="1" placeholder="${c.estado === 'humano' ? 'Escreva uma mensagem' : 'Escreva para assumir a conversa (a Lia para)'}  ·  Enter envia, Shift+Enter quebra linha"></textarea>
+        <button class="botao acao" id="cvEnviar">Enviar</button></div>` : ''}`;
+    const nb = $('#cvMsgs'); if (!manterRolagem || noFim) nb.scrollTop = nb.scrollHeight;
+    if (window.innerWidth <= 860) { $('#cvVoltar').style.display = ''; $('#cvVoltar').onclick = () => { $('#cv').classList.remove('aberta'); atual = null; desenharLista() } }
+    document.querySelectorAll('#cvChat [data-a]').forEach(b => b.onclick = () => acao(b.dataset.a));
+    if (R) {
+      const t = $('#cvTexto');
+      t.oninput = () => { t.style.height = 'auto'; t.style.height = Math.min(160, t.scrollHeight) + 'px' };
+      t.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); enviar() } };
+      $('#cvEnviar').onclick = enviar;
+      $('#cvAnexo').onclick = () => $('#cvArquivo').click();
+      $('#cvAudio').onclick = gravar;
+    }
+  }
+
+  async function abrir(id, manter) {
+    try {
+      const c = await api('/api/conversas/' + id);
+      const mudou = !atual || atual.id !== id;
+      atual = c; desenharChat(c, manter && !mudou); $('#cv').classList.add('aberta');
+      const l = lista.find(x => x.id === id); if (l) { l.nao_lidas = 0; Object.assign(l, {ultima_em: c.ultima_em, estado: c.estado}) }
+      desenharLista();
+      if (!manter) $('#cvTexto')?.focus();
+    } catch (e) { alert(e.message) }
+  }
+
+  function aviso(r) { if (r && r.aviso) alert('Mensagem registrada, mas não saiu pelo WhatsApp:\n' + r.aviso) }
+
+  async function enviar() {
+    const t = $('#cvTexto'), texto = t.value.trim(); if (!texto) return;
+    $('#cvEnviar').disabled = true;
+    try { const r = await api(`/api/conversas/${atual.id}/mensagens`, {method: 'POST', body: JSON.stringify({texto})}); t.value = ''; atual = r.conversa; desenharChat(atual); aviso(r); carregarLista() }
+    catch (e) { alert(e.message) } finally { const b = $('#cvEnviar'); if (b) b.disabled = false }
+  }
+
+  async function enviarArquivo(blob, nome, legenda = '') {
+    const r = await fetch(`/api/conversas/${atual.id}/midia`, {method: 'POST', body: blob, headers: {'Content-Type': blob.type || 'application/octet-stream',
+      'X-Arquivo-Nome': encodeURIComponent(nome || ''), 'X-Legenda': encodeURIComponent(legenda)}});
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) return alert(j.detail || 'Não foi possível enviar o arquivo.');
+    atual = j.conversa; desenharChat(atual); aviso(j); carregarLista();
+  }
+  $('#cvArquivo').onchange = async e => {
+    const f = e.target.files[0]; e.target.value = ''; if (!f || !atual) return;
+    const legenda = f.type.startsWith('audio/') ? '' : (prompt('Legenda (opcional):', '') ?? null);
+    if (legenda === null) return;
+    enviarArquivo(f, f.name, legenda);
+  };
+
+  let gravador = null;
+  async function gravar() {
+    const b = $('#cvAudio');
+    if (gravador) { gravador.stop(); return }
+    try {
+      const s = await navigator.mediaDevices.getUserMedia({audio: true});
+      const tipo = MediaRecorder.isTypeSupported('audio/ogg;codecs=opus') ? 'audio/ogg;codecs=opus' : 'audio/webm';
+      const partes = []; gravador = new MediaRecorder(s, {mimeType: tipo});
+      gravador.ondataavailable = e => partes.push(e.data);
+      gravador.onstop = () => { s.getTracks().forEach(t => t.stop()); gravador = null; b.classList.remove('cv-gravando'); b.textContent = '🎤';
+        const blob = new Blob(partes, {type: tipo.split(';')[0]}); if (blob.size > 800) enviarArquivo(blob, 'audio.' + (tipo.includes('ogg') ? 'ogg' : 'webm')) };
+      gravador.start(); b.classList.add('cv-gravando'); b.textContent = '⏹';
+    } catch (e) { alert('Não consegui acessar o microfone: ' + e.message) }
+  }
+
+  function modal(html) { $('#cvModalCorpo').innerHTML = html; $('#cvModal').classList.add('on') }
+  const fechar = () => $('#cvModal').classList.remove('on');
+  $('#cvModal').onclick = e => { if (e.target.id === 'cvModal') fechar() };
+
+  async function acao(a) {
+    const id = atual.id;
+    try {
+      if (a === 'assumir' || a === 'devolver') { atual = await api(`/api/conversas/${id}/${a}`, {method: 'POST'}); desenharChat(atual); carregarLista() }
+      else if (a === 'renomear') { const n = prompt('Nome do contato:', atual.nome); if (n) { atual = await api(`/api/conversas/${id}/nome`, {method: 'PUT', body: JSON.stringify({nome: n})}); desenharChat(atual); carregarLista() } }
+      else if (a === 'vincular') { const e = prompt('E-mail do usuário (contato do cliente) para ligar a esta conversa.\nDeixe vazio para desligar.', ''); if (e !== null) { atual = await api(`/api/conversas/${id}/usuario`, {method: 'PUT', body: JSON.stringify({email: e})}); desenharChat(atual); carregarLista() } }
+      else if (a === 'apagar') { if (confirm('Apagar esta conversa e os anexos dela? Os chamados continuam.')) { await api(`/api/conversas/${id}`, {method: 'DELETE'}); atual = null; $('#cvChat').innerHTML = '<div class="cv-vazio">Conversa apagada.</div>'; carregarLista() } }
+      else if (a === 'chamado') {
+        const ult = atual.mensagens.filter(m => m.direcao === 'in' && m.texto).slice(-5).map(m => m.texto).join('\n');
+        modal(`<h3>Abrir chamado pela conversa</h3>
+          ${atual.usuario_id ? '' : '<div class="aviso alerta">Ligue a conversa a um usuário (botão <b>Contato</b>) antes de abrir o chamado.</div>'}
+          <label>Título</label><input id="chT" value="${esc(ult.split('\n').pop().slice(0, 80))}">
+          <label>Descrição</label><textarea id="chD" rows="6">${esc(ult)}</textarea>
+          <div style="display:flex;gap:8px;justify-content:flex-end"><button class="botao" id="chX">Cancelar</button><button class="botao acao" id="chOk" ${atual.usuario_id ? '' : 'disabled'}>Abrir chamado</button></div>`);
+        $('#chX').onclick = fechar;
+        $('#chOk').onclick = async () => { try { const r = await api(`/api/conversas/${id}/chamado`, {method: 'POST', body: JSON.stringify({titulo: $('#chT').value, descricao: $('#chD').value})});
+          fechar(); atual = r.conversa; desenharChat(atual); if (confirm(`Chamado #${r.chamado} aberto. Abrir agora?`)) window.open('/chamados/' + r.chamado, '_blank') } catch (e) { alert(e.message) } };
+      }
+    } catch (e) { alert(e.message) }
+  }
+
+  $('#cvItens').onclick = e => { const it = e.target.closest('.cv-item'); if (it) abrir(Number(it.dataset.id)) };
+  $('#cvQ').oninput = desenharLista;
+  $('#cvFiltros').onclick = e => { const b = e.target.closest('button'); if (!b) return; filtro = b.dataset.f; document.querySelectorAll('#cvFiltros button').forEach(x => x.classList.toggle('on', x === b)); desenharLista() };
+  $('#cvNova') && ($('#cvNova').onclick = () => {
+    modal(`<h3>Nova conversa</h3><label>Telefone (com DDD)</label><input id="nvT" placeholder="(31) 99999-0000"><label>Nome (opcional)</label><input id="nvN">
+      <div style="display:flex;gap:8px;justify-content:flex-end"><button class="botao" id="nvX">Cancelar</button><button class="botao acao" id="nvOk">Abrir</button></div>`);
+    $('#nvX').onclick = fechar; $('#nvT').focus();
+    $('#nvOk').onclick = async () => { try { const c = await api('/api/conversas', {method: 'POST', body: JSON.stringify({telefone: $('#nvT').value, nome: $('#nvN').value})}); fechar(); await carregarLista(); abrir(c.id) } catch (e) { alert(e.message) } };
+  });
+  $('#cvConfBtn') && ($('#cvConfBtn').onclick = async () => {
+    const c = await api('/api/conversas-config');
+    const campos = [['msg_boas_vindas', 'Boas-vindas ({, nome} = vírgula e primeiro nome; {app} = nome da Central)'], ['msg_menu', 'Menu'], ['msg_pede_nome', 'Pede o nome (número sem cadastro)'],
+      ['msg_pede_empresa', 'Pede a empresa ({nome})'], ['msg_descreva', 'Pede a descrição do problema'], ['msg_chamado_aberto', 'Chamado aberto ({numero}, {titulo}, {link})'],
+      ['msg_transferir', 'Encaminhar para a equipe'], ['msg_fora_horario', 'Fora do expediente ({expediente}, {retorno})'], ['msg_agradecimento', 'Resposta a agradecimento']];
+    modal(`<h3>Lia no WhatsApp</h3>
+      <label style="display:flex;gap:8px;align-items:center;font-size:14px"><input type="checkbox" id="cfAtivo" ${c.bot_ativo ? 'checked' : ''} style="width:auto"> Lia responde os clientes automaticamente</label>
+      <div class="mini">Fora do expediente (${esc(c.expediente)}, de Configuração › SLAs) ela segue atendendo quem pediu a equipe. IA para entender as mensagens: ${c.ia ? 'ligada' : 'desligada (só regras; defina IA_API_KEY no .env)'}.</div>
+      ${campos.map(([k, r]) => `<label>${esc(r)}</label><textarea data-k="${k}" rows="3">${esc(c[k])}</textarea>`).join('')}
+      <div style="display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap"><button class="botao" id="cfInst" title="Cria a instância na Evolution e aponta o webhook para a Central">Reconfigurar webhook</button>
+      <span style="display:flex;gap:8px"><button class="botao" id="cfX">Cancelar</button><button class="botao acao" id="cfOk">Salvar</button></span></div>`);
+    $('#cfX').onclick = fechar;
+    $('#cfInst').onclick = async () => { const r = await api('/api/conversas-config/instancia', {method: 'POST'}); alert(r.resultado) };
+    $('#cfOk').onclick = async () => { const d = {bot_ativo: $('#cfAtivo').checked}; document.querySelectorAll('#cvModalCorpo textarea[data-k]').forEach(t => d[t.dataset.k] = t.value);
+      try { await api('/api/conversas-config', {method: 'PUT', body: JSON.stringify(d)}); fechar(); carregarLista() } catch (e) { alert(e.message) } };
+  });
+
+  carregarLista();
+  setInterval(() => { if (!document.hidden) carregarLista() }, 4000);
+})();
+</script>
+{% endblock %}

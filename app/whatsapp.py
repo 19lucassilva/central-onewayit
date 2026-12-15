@@ -26,7 +26,7 @@ PADRAO = {"ativo": False, "ativado_em": "", "limite": 75, "limite_resposta": 50,
           "padrao": "",              # grupo do WhatsApp para equipes sem grupo próprio
           "resumo_grupo": "",        # grupo da operação: resumo diário e avisos de SLA de todas as equipes
           "resumo_hora": "08:30",
-          "cobrar_pendente_dias": [2, 5],   # dias corridos no Pendente em que a T.R.I.A. cobra o técnico
+          "cobrar_pendente_dias": [2, 5],   # dias corridos no Pendente em que a Lia cobra o técnico
           "lembrete_fechamento_horas": [8, 11],   # dia do prazo das horas do mês: lembra quem não confirmou
           "sincronizado_em": "", "sinc_resumo": "", "sinc_por": ""}   # último "Sincronizar" da tela
 
@@ -113,7 +113,7 @@ def jid_do_grupo(nome: str) -> str:
 
 
 def info_grupos() -> list[dict]:
-    """Grupos do número com participantes e se a Tria é admin/dona (para a tela de grupos)."""
+    """Grupos do número com participantes e se a Lia é admin/dona (para a tela de grupos)."""
     eu, out = numero_conectado(), []
     try:
         itens = _api("GET", f"/group/fetchAllGroups/{INSTANCIA}", params={"getParticipants": "true"})
@@ -129,7 +129,7 @@ def info_grupos() -> list[dict]:
 
 
 def criar_grupo(nome: str, numeros: list[str], admins: list[str], descricao: str = "") -> str:
-    """Cria o grupo com a Tria como dona (sempre pode enviar) e promove a admin quem foi marcado. Devolve o JID."""
+    """Cria o grupo com a Lia como dona (sempre pode enviar) e promove a admin quem foi marcado. Devolve o JID."""
     nums = [numero_whatsapp(n) for n in numeros if n]
     r = _api("POST", f"/group/create/{INSTANCIA}", json={"subject": nome[:100], "description": descricao, "participants": nums})
     jid = r.get("id") or (r.get("groupMetadata") or {}).get("id", "")
@@ -144,7 +144,7 @@ def criar_grupo(nome: str, numeros: list[str], admins: list[str], descricao: str
 
 
 def apagar_grupo(jid: str):
-    """O WhatsApp não apaga grupo: a Tria (admin) tira todos os participantes e sai; o grupo deixa de existir para eles."""
+    """O WhatsApp não apaga grupo: a Lia (admin) tira todos os participantes e sai; o grupo deixa de existir para eles."""
     g = _api("GET", f"/group/findGroupInfos/{INSTANCIA}", params={"groupJid": jid})
     eu = numero_conectado()
     outros = [p["id"] for p in g.get("participants", []) if (p.get("phoneNumber") or p.get("id", "")).split("@")[0] != eu]
@@ -158,7 +158,7 @@ _bloqueio: dict = {}
 
 
 def bloqueio(jid: str) -> str:
-    """Motivo de o número não conseguir escrever no grupo ("" = pode). Grupo "só administradores enviam" e a Tria
+    """Motivo de o número não conseguir escrever no grupo ("" = pode). Grupo "só administradores enviam" e a Lia
     não é admin: o WhatsApp aceita o envio e descarta a mensagem sem erro. Guardado por 5 min."""
     if not jid.endswith("@g.us"):
         return ""
@@ -171,7 +171,7 @@ def bloqueio(jid: str) -> str:
         eu = numero_conectado()
         if g.get("announce") and not any((p.get("phoneNumber") or p.get("id", "")).split("@")[0] == eu and p.get("admin")
                                           for p in g.get("participants", [])):
-            motivo = f"o grupo “{g.get('subject')}” só deixa administradores enviarem: torne o número da T.R.I.A. administrador"
+            motivo = f"o grupo “{g.get('subject')}” só deixa administradores enviarem: torne o número da Lia administrador"
     except Exception as e:
         log.warning("WhatsApp: não consegui ler o grupo %s: %s", jid, e)
     _bloqueio[jid] = (datetime.utcnow(), motivo)
@@ -221,7 +221,7 @@ def sincronizar(db, u=None) -> dict:
 
 
 # ---------------- texto dos avisos ----------------
-TEXTO_APRESENTACAO = ("👋 Olá, equipe! Eu sou a *T.R.I.A.*, a assistente da Central de Atendimento da OneWay IT.\n\n"
+TEXTO_APRESENTACAO = ("👋 Olá, equipe! Eu sou a *Lia*, a assistente da Central de Atendimento da OneWay IT.\n\n"
                       "Vou avisar aqui os *chamados novos* desta equipe e quando o *SLA* de algum estiver perto de vencer "
                       "ou vencer, marcando o técnico responsável.\n\nBom trabalho! 💪")
 
@@ -309,8 +309,8 @@ def texto_atribuicao(ch: Chamado, autor=None, motivo: str = "") -> tuple[str, li
     quem, men = (f"*{ch.tecnico.nome_pessoa}*", []) if eu else _quem(ch.tecnico)
     titulo = f"chegou para a equipe {ch.grupo.nome}" if ch.grupo else "atribuído"
     por = f"\n*Encaminhado por:* {autor.nome_pessoa}" if autor else ""
-    if motivo:   # T.R.I.A. atribuiu sozinha (ninguém assumiu a tempo)
-        titulo, por = "atribuído pela T.R.I.A.", f"\n*Motivo:* {motivo}. Assuma o atendimento ou repasse."
+    if motivo:   # Lia atribuiu sozinha (ninguém assumiu a tempo)
+        titulo, por = "atribuído pela Lia", f"\n*Motivo:* {motivo}. Assuma o atendimento ou repasse."
     return (f"📥 *Chamado #{ch.id} {titulo}*\n{_cabeca(ch)}\n*Prioridade:* {PRIORIDADE_LABEL.get(ch.prioridade, ch.prioridade)}"
             f" · *Solução até:* {_hora(ch.sla_solucao_em)}\n*Técnico:* {quem}{por}\n{S.APP_URL}/chamados/{ch.id}", men)
 
@@ -557,7 +557,7 @@ def texto_pendente(ch: Chamado, dias: int, fim: datetime) -> tuple[str, list[str
 
 
 def cobrar_pendentes(db, c: dict, agora: datetime):
-    """Pendente parado: a T.R.I.A. cobra o técnico no grupo da equipe (com @) no 2º e no 5º dia; no 7º o chamado é
+    """Pendente parado: a Lia cobra o técnico no grupo da equipe (com @) no 2º e no 5º dia; no 7º o chamado é
     finalizado sem retorno (services.finalizar_pendentes). Conta da entrada no Pendente ou da virada, o que for mais tarde."""
     a = S.cfg("automaticas", db)["pendentes"]
     if not a.get("ativo"):

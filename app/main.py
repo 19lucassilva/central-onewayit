@@ -25,6 +25,7 @@ import auditoria as AUD
 import transcricao as TR
 import whatsapp as WA
 import whatsapp_uso as WU
+import atendimento_wa as AW
 import services as S
 from models import (nome_exibicao, ACOES as ACOES_DIREITO, DIREITOS, MODULOS, STATUS_GLPI, UsuarioPerfil, DOMINIOS_EQUIPE, PERMISSOES, PERFIS_PADRAO, BuscaSalva, PerfilAcesso, MODOS_GRUPO, ORIGENS_CANAIS, Formulario, Grupo, GrupoMembro, ModeloSolucao, ModeloTarefa, Pergunta, Regra,
                     IMPACTO_LABEL, NIVEIS, ORIGENS, PERFIL_LABEL, PRIORIDADE_LABEL, PRIORIDADES, SOLUCAO_TIPOS, STATUS_LABEL,
@@ -399,6 +400,15 @@ def startup():
     else:
         app.state.sched.start()
     agendar()
+    if not S.MODO_COPIA:   # instância "central" da Evolution e o webhook das conversas (tenta de novo enquanto a Evolution sobe)
+        import threading
+        def _wa():
+            import time as _t
+            for _ in range(20):
+                r = AW.garantir_instancia(); log.info("whatsapp atendimento: %s", r)
+                if "indisponível" not in r: break
+                _t.sleep(15)
+        threading.Thread(target=_wa, daemon=True).start()
 
 
 ACOES = {"recorrencias": "Gerar chamados das recorrências", "fechar": "Fechar solucionados sem recusa do cliente",
@@ -3993,7 +4003,7 @@ async def admin_email_envio(request: Request, u: Usuario = Depends(exige_direito
 @app.get("/admin/whatsapp/uso", response_class=HTMLResponse)
 def admin_whatsapp_uso(request: Request, dias: int = 30, de: str = "", ate: str = "",
                        u: Usuario = Depends(exige_direito("notificacoes", "ler")), db: Session = Depends(get_db)):
-    """Notificações › Uso do WhatsApp: volume, horários de pico, avisos da T.R.I.A. e projeção para a API Oficial."""
+    """Notificações › Uso do WhatsApp: volume, horários de pico, avisos da Lia e projeção para a API Oficial."""
     d0, d1, escolha = WU.periodo(dias, de, ate)
     return render(request, "whatsapp_uso.html", u, db, d=WU.dados(db, d0, d1), escolha=escolha, estado=WA.estado())
 
@@ -4011,6 +4021,8 @@ def admin_whatsapp_uso_csv(dias: int = 30, de: str = "", ate: str = "",
 @app.get("/admin/whatsapp/qr")
 def admin_whatsapp_qr(u: Usuario = Depends(exige_direito("notificacoes", "atualizar"))):
     est = WA.estado()
+    if est == "indisponivel":   # instância ainda não criada na Evolution
+        AW.garantir_instancia(); est = WA.estado()
     if est == "open":
         return {"estado": est, "numero": WA.numero_conectado()}
     try:
@@ -4094,7 +4106,7 @@ def admin_whatsapp_grupo_criar(nome: str = Form(...), descricao: str = Form(""),
 @app.post("/admin/whatsapp/grupos/apagar")
 def admin_whatsapp_grupo_apagar(jid: str = Form(...), u: Usuario = Depends(exige_direito("notificacoes", "excluir")), db: Session = Depends(get_db)):
     g = next((x for x in WA.info_grupos() if x["id"] == jid), None)
-    if not g or not g["dona"]:   # só os grupos que a Tria criou (não desmonta grupo de outra pessoa)
+    if not g or not g["dona"]:   # só os grupos que a Lia criou (não desmonta grupo de outra pessoa)
         return RedirectResponse("/admin?aba=whatsapp&ok=whatsapp-grupo-erro#wa-grupos", status_code=303)
     try:
         WA.apagar_grupo(jid)
@@ -4196,7 +4208,7 @@ def admin_email_layout_padrao(u: Usuario = Depends(exige_direito("notificacoes",
 async def admin_email_entrada(request: Request, u: Usuario = Depends(exige_direito("notificacoes", "atualizar")), db: Session = Depends(get_db)):
     d = await request.form(); c = S.cfg("email_entrada", db)
     c["ativo"] = d.get("ativo") == "1"
-    c["modo"] = d.get("modo") if d.get("modo") in ("oauth", "app") else "oauth"
+    c["modo"] = d.get("modo") if d.get("modo") in ("oauth", "app", "imap") else "oauth"
     for k in ("tenant", "client_id", "caixa"):
         c[k] = d.get(k, "").strip()
     c["bloquear_respostas"] = d.get("bloquear_respostas") == "1"
@@ -4678,6 +4690,205 @@ def wellknown():
 @app.get("/saude")
 def saude(db: Session = Depends(get_db)):
     return {"ok": True, "chamados": db.query(Chamado).count(), "maquinas": db.query(Maquina).count(), "hora": datetime.utcnow().isoformat()}
+
+
+# ---------------- Conversas do WhatsApp (atendimento_wa.py) ----------------
+from fastapi import BackgroundTasks
+
+
+@app.post("/webhook/whatsapp")
+async def webhook_whatsapp(request: Request, tarefas: BackgroundTasks, token: str = ""):
+    if AW.WEBHOOK_TOKEN and not secrets.compare_digest(token or request.headers.get("x-webhook-token", ""), AW.WEBHOOK_TOKEN):
+        return JSONResponse({"erro": "token inválido"}, status_code=401)
+    try:
+        corpo = await request.json()
+    except Exception:
+        return JSONResponse({"erro": "json inválido"}, status_code=400)
+    tarefas.add_task(AW.processar_webhook, corpo)   # responde já; processa depois
+    return {"ok": True}
+
+
+def _conv(db, cid: int) -> "AW.ConversaWa":
+    c = db.get(AW.ConversaWa, cid)
+    if not c:
+        raise HTTPException(404, "Conversa não encontrada.")
+    return c
+
+
+@app.get("/conversas", response_class=HTMLResponse)
+def conversas_tela(request: Request, u: Usuario = Depends(exige_direito("conversas", "ler")), db: Session = Depends(get_db)):
+    return render(request, "conversas.html", u, db, wa_conf=AW.conf(db), pode_conf=u.pode("notificacoes.atualizar"),
+                  pode_responder=u.pode("conversas.atualizar"), pode_apagar=u.pode("conversas.excluir"))
+
+
+@app.get("/api/conversas")
+def conversas_lista(u: Usuario = Depends(exige_direito("conversas", "ler")), db: Session = Depends(get_db)):
+    lista = db.query(AW.ConversaWa).order_by(func.coalesce(AW.ConversaWa.ultima_em, AW.ConversaWa.criado_em).desc()).limit(500).all()
+    return {"conversas": [AW.resumo(c) for c in lista], "estado": WA.estado(), "bot_ativo": AW.conf(db)["bot_ativo"]}
+
+
+@app.post("/api/conversas")
+async def conversas_nova(request: Request, u: Usuario = Depends(exige_direito("conversas", "atualizar")), db: Session = Depends(get_db)):
+    d = await request.json()
+    tel = AW.para_e164(d.get("telefone"))
+    if not tel or len(tel) < 12:
+        raise HTTPException(400, "Informe um telefone válido, com DDD.")
+    c = AW.conversa_por_telefone(db, tel, (d.get("nome") or "").strip()[:120] or None)
+    if c.estado != "humano": AW.mudar_estado(c, "humano", u.id)
+    db.commit()
+    return AW.completa(db, c)
+
+
+@app.get("/api/conversas/{cid}")
+def conversas_ver(cid: int, u: Usuario = Depends(exige_direito("conversas", "ler")), db: Session = Depends(get_db)):
+    c = _conv(db, cid)
+    if c.nao_lidas: c.nao_lidas = 0; db.commit()
+    return AW.completa(db, c)
+
+
+@app.post("/api/conversas/{cid}/mensagens")
+async def conversas_responder(cid: int, request: Request, u: Usuario = Depends(exige_direito("conversas", "atualizar")), db: Session = Depends(get_db)):
+    c = _conv(db, cid)
+    texto = str((await request.json()).get("texto") or "").strip()
+    if not texto:
+        raise HTTPException(400, "Mensagem vazia.")
+    if c.estado != "humano": AW.mudar_estado(c, "humano", u.id)
+    envio = AW.enviar_cliente(db, c, texto, "equipe", u.id)
+    db.commit()
+    return {"ok": True, "entregue": envio["ok"], "aviso": None if envio["ok"] else envio.get("erro"), "conversa": AW.completa(db, c)}
+
+
+@app.post("/api/conversas/{cid}/midia")
+async def conversas_midia(cid: int, request: Request, u: Usuario = Depends(exige_direito("conversas", "atualizar")), db: Session = Depends(get_db)):
+    """Anexo da equipe (foto, documento, vídeo ou áudio gravado no navegador): corpo = arquivo cru."""
+    from urllib.parse import unquote
+    c = _conv(db, cid)
+    dados = await request.body()
+    try:
+        md = AW.salvar_midia(dados, request.headers.get("content-type", ""), unquote(request.headers.get("x-arquivo-nome", "")) or None)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    legenda = "" if md["tipo"] == "audio" else unquote(request.headers.get("x-legenda", "")).strip()[:1024]
+    if c.estado != "humano": AW.mudar_estado(c, "humano", u.id)
+    import base64 as _b
+    envio = AW.enviar_midia(c.telefone_e164, md["tipo"], md["midia_mime"], md["midia_nome"], _b.b64encode(dados).decode(), legenda)
+    AW.registrar(db, c, "out", "equipe", legenda, tipo=md["tipo"], wa_id=envio.get("wa_id"), status="enviado" if envio["ok"] else "falha",
+                 autor_id=u.id, midia=md)
+    db.commit()
+    return {"ok": True, "entregue": envio["ok"], "aviso": None if envio["ok"] else envio.get("erro"), "conversa": AW.completa(db, c)}
+
+
+@app.post("/api/conversas/{cid}/assumir")
+def conversas_assumir(cid: int, u: Usuario = Depends(exige_direito("conversas", "atualizar")), db: Session = Depends(get_db)):
+    c = _conv(db, cid); AW.mudar_estado(c, "humano", u.id)
+    AW.registrar(db, c, "out", "sistema", f"{u.nome} assumiu a conversa", "system"); db.commit()
+    return AW.completa(db, c)
+
+
+@app.post("/api/conversas/{cid}/devolver")
+def conversas_devolver(cid: int, u: Usuario = Depends(exige_direito("conversas", "atualizar")), db: Session = Depends(get_db)):
+    c = _conv(db, cid); AW.mudar_estado(c, "bot"); AW.gravar_bot(c, {})
+    AW.registrar(db, c, "out", "sistema", "Atendimento devolvido à Lia", "system"); db.commit()
+    return AW.completa(db, c)
+
+
+@app.put("/api/conversas/{cid}/nome")
+async def conversas_renomear(cid: int, request: Request, u: Usuario = Depends(exige_direito("conversas", "atualizar")), db: Session = Depends(get_db)):
+    c = _conv(db, cid)
+    nome = re.sub(r"\s+", " ", str((await request.json()).get("nome") or "")).strip()[:120]
+    if not nome:
+        raise HTTPException(400, "Informe o nome.")
+    c.nome_exibicao = nome; db.commit()
+    return AW.completa(db, c)
+
+
+@app.put("/api/conversas/{cid}/usuario")
+async def conversas_vincular(cid: int, request: Request, u: Usuario = Depends(exige_direito("conversas", "atualizar")), db: Session = Depends(get_db)):
+    """Liga a conversa a um usuário (contato do cliente) pelo e-mail; vazio desliga."""
+    c = _conv(db, cid)
+    email = str((await request.json()).get("email") or "").strip().lower()
+    if not email:
+        c.usuario_id = None
+    else:
+        alvo = db.query(Usuario).filter(Usuario.email == email, Usuario.excluido_em == None).first()
+        if not alvo:
+            raise HTTPException(404, f"Não há usuário com o e-mail {email}.")
+        c.usuario_id, c.nome_exibicao = alvo.id, alvo.nome
+        if not alvo.telefone: alvo.telefone = AW.formatar_tel(c.telefone_e164)
+    db.commit()
+    return AW.completa(db, c)
+
+
+@app.post("/api/conversas/{cid}/chamado")
+async def conversas_abrir_chamado(cid: int, request: Request, u: Usuario = Depends(exige_direito("conversas", "atualizar")), db: Session = Depends(get_db)):
+    """A equipe abre um chamado a partir da conversa (solicitante = contato ligado à conversa)."""
+    c = _conv(db, cid)
+    if not c.usuario:
+        raise HTTPException(400, "Ligue a conversa a um usuário (contato do cliente) antes de abrir o chamado.")
+    d = await request.json()
+    texto = str(d.get("descricao") or "").strip() or "\n".join(m.texto for m in db.query(AW.MensagemWa).filter(
+        AW.MensagemWa.conversa_id == c.id, AW.MensagemWa.direcao == "in").order_by(AW.MensagemWa.id.desc()).limit(5)[::-1] if m.texto)
+    ch = AW._abrir_chamado(db, c, c.usuario, texto or "Solicitação pelo WhatsApp")
+    if (d.get("titulo") or "").strip(): ch.titulo = d["titulo"].strip()[:200]
+    AW.registrar(db, c, "out", "sistema", f"{u.nome} abriu o chamado #{ch.id}", "system")
+    st = AW.ler_bot(c); st.update(ultimo_chamado=ch.id, ultimo_chamado_em=__import__("time").time()); AW.gravar_bot(c, st)
+    db.commit()
+    return {"chamado": ch.id, "conversa": AW.completa(db, c)}
+
+
+@app.delete("/api/conversas/{cid}")
+def conversas_apagar(cid: int, u: Usuario = Depends(exige_direito("conversas", "excluir")), db: Session = Depends(get_db)):
+    c = _conv(db, cid)
+    S.auditar("alteracao", "apagou", f"conversa do WhatsApp {AW.nome_conversa(c)} · {AW.formatar_tel(c.telefone_e164)}", usuario_id=u.id)
+    AW.apagar_conversa(db, c); db.commit()
+    return {"ok": True}
+
+
+@app.get("/api/conversas/{cid}/foto")
+def conversas_foto(cid: int, u: Usuario = Depends(exige_direito("conversas", "ler")), db: Session = Depends(get_db)):
+    arq = AW.foto_perfil(_conv(db, cid).telefone_e164)
+    if not arq:
+        return Response(status_code=404, headers={"Cache-Control": "private, max-age=3600"})
+    return FileResponse(arq, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=3600", "Content-Security-Policy": "default-src 'none'; sandbox"})
+
+
+@app.get("/api/conversas/midia/{mid}")
+def conversas_arquivo(mid: int, u: Usuario = Depends(exige_direito("conversas", "ler")), db: Session = Depends(get_db)):
+    from urllib.parse import quote
+    m = db.get(AW.MensagemWa, mid)
+    arq = AW.caminho_midia(m.midia_arquivo) if m else None
+    if not arq:
+        raise HTTPException(404, "Anexo não encontrado.")
+    inline = m.tipo in ("image", "audio", "video", "sticker")
+    nome = m.midia_nome or f"anexo-{m.id}{arq.suffix}"
+    ascii_ = re.sub(r'[^ -~]|"', "_", nome)
+    disp = ("inline" if inline else "attachment") + f'; filename="{ascii_}"; filename*=UTF-8\'\'{quote(nome)}'
+    return FileResponse(arq, media_type=m.midia_mime or "application/octet-stream", headers={
+        "Content-Security-Policy": "default-src 'none'; sandbox", "Cache-Control": "private, max-age=86400", "X-Content-Type-Options": "nosniff",
+        "Content-Disposition": disp})
+
+
+@app.get("/api/conversas-config")
+def conversas_conf(u: Usuario = Depends(exige_direito("conversas", "ler")), db: Session = Depends(get_db)):
+    return {**AW.conf(db), "expediente": S.texto_expediente(), "ia": bool(AW.IA_KEY)}
+
+
+@app.put("/api/conversas-config")
+async def conversas_conf_salvar(request: Request, u: Usuario = Depends(exige_direito("notificacoes", "atualizar")), db: Session = Depends(get_db)):
+    d = await request.json(); c = AW.conf(db)
+    for k in AW.PADRAO:
+        if k in d:
+            c[k] = bool(d[k]) if k == "bot_ativo" else (str(d[k]).strip()[:1500] or AW.PADRAO[k])
+    AW.salvar_conf(c, db)
+    return AW.conf(db)
+
+
+@app.post("/api/conversas-config/instancia")
+def conversas_instancia(u: Usuario = Depends(exige_direito("notificacoes", "atualizar"))):
+    try:
+        return {"ok": True, "resultado": AW.garantir_instancia()}
+    except Exception as e:
+        return {"ok": False, "resultado": str(e)[:300]}
 
 
 @app.middleware("http")

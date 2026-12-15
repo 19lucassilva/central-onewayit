@@ -26,6 +26,9 @@ def migrar():
                 tipo = col.type.compile(dialect=engine.dialect)
                 con.execute(text(f'ALTER TABLE {tabela.name} ADD COLUMN IF NOT EXISTS "{col.name}" {tipo}'))
                 log.info("migração: %s.%s (%s) criada", tabela.name, col.name, tipo)
+        # conversas do WhatsApp: identificador de conta @lid é maior que um telefone
+        con.execute(text("ALTER TABLE conversa_wa ALTER COLUMN telefone_e164 TYPE varchar(40)"))
+        con.execute(text("ALTER TABLE usuario ALTER COLUMN telefone TYPE varchar(60)"))
         # anexo pode ser de tarefa (antes só de mensagem)
         con.execute(text("ALTER TABLE anexo ALTER COLUMN mensagem_id DROP NOT NULL"))
         # grupos: "menor carga" saiu; padrão é a fila do grupo

@@ -11,7 +11,7 @@ import services as S
 
 METODOS = {"POST", "PUT", "PATCH", "DELETE"}
 # rotas que não entram: o login (gravado na rota), o agente de inventário (máquina, não pessoa) e o que é só leitura
-IGNORAR = re.compile(r"^/(entrar|esqueci|senha/|inventario/agente/|static/|saude)")
+IGNORAR = re.compile(r"^/(entrar|esqueci|senha/|inventario/agente/|static/|saude|webhook/whatsapp)")
 # GETs que contam como acesso: exportações e downloads
 EXPORTA = re.compile(r"(\.csv$|/remoto/instalador\.cmd$|/remoto/msi$|/admin/email/oauth/retorno$)")
 SENSIVEL = re.compile(r"senha|password|secret|segredo|token|api_key|refresh|^chave$", re.I)
