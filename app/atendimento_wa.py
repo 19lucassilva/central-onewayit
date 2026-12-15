@@ -44,6 +44,8 @@ FOTOS_DIR = MIDIAS_DIR / "fotos"
 MAX_BYTES = int(os.environ.get("MIDIA_MAX_MB", "16")) * 1024 * 1024
 
 PADRAO = {
+    "lid_proprio": "39978109284357",   # código @lid do número da Central (é assim que chega quando a marcam num grupo)
+    "responder_grupos": True,          # a Lia responde no grupo da equipe quando é marcada ou chamada pelo nome
     "bot_ativo": False,      # Lia respondendo os clientes (sem isso as conversas só chegam na caixa)
     "msg_boas_vindas": "Olá{, nome}! 👋 Sou a *Lia*, assistente virtual da OneWay IT.",
     "msg_menu": "Como posso ajudar?\n\n*1* · Abrir um chamado\n*2* · Acompanhar meus chamados\n*3* · Falar com a equipe",
@@ -449,6 +451,10 @@ def _baixar_depois(msg_id: int, md: dict):
 
 def processar_webhook(body: dict):
     """Chamado em segundo plano pela rota do webhook."""
+    try:
+        processar_grupo(body)
+    except Exception:
+        log.exception("webhook whatsapp (grupo)")
     for m in ler_webhook(body):
         try:
             if m["from_me"]:
@@ -823,3 +829,94 @@ def processar(db, c: ConversaWa, texto: str, tem_midia=False, msg=None) -> dict:
         respostas.append("Não entendi muito bem 🙈.")
     respostas.append(cf["msg_menu"])
     return fim()
+
+
+# ---------------- Lia no grupo da equipe ----------------
+def processar_grupo(body: dict):
+    """Mensagem num grupo que marca o número da Central (ou começa com "Lia"): ela responde ali mesmo."""
+    cf = conf()
+    if not cf.get("responder_grupos", True):
+        return
+    d = body.get("data", body)
+    for m in d if isinstance(d, list) else [d]:
+        if not isinstance(m, dict):
+            continue
+        key = m.get("key") or {}
+        grupo = key.get("remoteJid") or ""
+        if not grupo.endswith("@g.us") or key.get("fromMe"):
+            continue
+        msg = m.get("message") or {}
+        ext = msg.get("extendedTextMessage") or {}
+        texto = msg.get("conversation") or ext.get("text") or ""
+        if not texto:
+            continue
+        ctx = m.get("contextInfo") or ext.get("contextInfo") or {}
+        mencoes = {str(j).split("@")[0].split(":")[0] for j in ctx.get("mentionedJid") or []}
+        proprios = {WA.numero_conectado() or "", str(cf.get("lid_proprio") or "")} - {""}
+        limpo = re.sub(r"@\d+", "", texto).strip()
+        pelo_nome = re.match(r"(ol[aá]|oi|e a[ií])?[\s,!]*lia\b", limpo, re.I)
+        if not (mencoes & proprios or pelo_nome):
+            continue
+        if pelo_nome:
+            limpo = limpo[pelo_nome.end():].strip(" ,!?:")
+        rem = next((x for x in (key.get("participantAlt"), key.get("participantPn"), key.get("participant"))
+                    if str(x or "").endswith("@s.whatsapp.net")), "")
+        tel = rem.split("@")[0].split(":")[0]
+        resposta = responder_equipe(limpo, tel, m.get("pushName"))
+        WA.enviar(grupo, (f"@{tel} " if tel else "") + resposta, [tel] if tel else [])
+
+
+def _prazo(dt) -> str:
+    if not dt:
+        return ""
+    txt = f"{(dt - FUSO):%d/%m %H:%M}"
+    return txt + (" ⚠️ *vencido*" if dt < datetime.utcnow() else "")
+
+
+def responder_equipe(texto: str, tel: str, nome_wa: str | None = None) -> str:
+    db = SessionLocal()
+    try:
+        u = usuario_pelo_telefone(db, para_e164(tel)) if tel else None
+        nome = _primeiro(u.nome) if u else (nome_wa or "").split()[0] if nome_wa else ""
+        t = norm(texto)
+        abertos = (Status.novo, Status.em_atendimento, Status.planejado, Status.aguardando_cliente)
+        base = db.query(Chamado).filter(Chamado.excluido_em == None)
+        n = re.search(r"#\s*(\d+)|chamado\s*(\d+)|^(\d+)$", t)
+        if n:
+            cid = int(next(x for x in n.groups() if x))
+            ch = base.filter(Chamado.id == cid).first()
+            if not ch:
+                return f"Não encontrei o chamado #{cid}."
+            txt = f"*Chamado #{ch.id}* · {ch.titulo}\nCliente: {ch.solicitante.nome}" + (f" · {ch.empresa.nome}" if ch.empresa else "")
+            txt += f"\nSituação: *{STATUS_LABEL[ch.status.value]}* · Técnico: {ch.tecnico.nome if ch.tecnico else '_sem técnico_'}"
+            if ch.status in abertos and ch.sla_solucao_em:
+                txt += f"\nPrazo de solução: {_prazo(ch.sla_solucao_em)}"
+            ult = ch.mensagens[-1] if ch.mensagens else None
+            if ult and ult.corpo:
+                txt += f"\nÚltima mensagem ({(ult.criado_em - FUSO):%d/%m %H:%M}): {re.sub(r"⟦[^⟧]*⟧", "[imagem]", S.limpar_texto_email(ult.corpo))[:250]}"
+            return txt + f"\n\n{S.APP_URL}/chamados/{ch.id}"
+        if re.search(r"\bmeus\b|\bminha fila\b|comigo", t):
+            if not u:
+                return "Não achei seu celular no cadastro da Central. Confira o telefone no seu usuário."
+            lista = base.filter(Chamado.tecnico_id == u.id, Chamado.status.in_(abertos)).order_by(Chamado.sla_solucao_em.asc().nullslast()).limit(10).all()
+            if not lista:
+                return f"{nome}, você não tem chamados em aberto. 🎉"
+            return f"Seus chamados em aberto, {nome}:\n\n" + "\n".join(
+                f"*#{c.id}* · {c.titulo[:50]} — _{STATUS_LABEL[c.status.value]}_" + (f" · prazo {_prazo(c.sla_solucao_em)}" if c.sla_solucao_em else "")
+                for c in lista)
+        if re.search(r"fila|sem tecnico|abertos|em aberto|pendentes|resumo|como esta", t):
+            todos = base.filter(Chamado.status.in_(abertos)).all()
+            sem = sorted([c for c in todos if not c.tecnico_id], key=lambda c: c.id)
+            vencidos = [c for c in todos if c.sla_solucao_em and c.sla_solucao_em < datetime.utcnow() and c.status != Status.aguardando_cliente]
+            txt = f"*Fila agora:* {len(todos)} chamado{'s' if len(todos) != 1 else ''} em aberto · {len(sem)} sem técnico · {len(vencidos)} com SLA vencido"
+            if sem:
+                txt += "\n\n*Sem técnico:*\n" + "\n".join(f"*#{c.id}* · {c.titulo[:50]} ({c.empresa.nome if c.empresa else ''})" for c in sem[:10])
+            if vencidos:
+                txt += "\n\n*SLA vencido:*\n" + "\n".join(f"*#{c.id}* · {c.titulo[:50]} · {c.tecnico.nome.split()[0] if c.tecnico else 'sem técnico'}" for c in vencidos[:10])
+            return txt
+        return (f"Oi{', ' + nome if nome else ''}! 👋 Sou a *Lia*, a assistente da Central de Atendimento da OneWay IT.\n\n"
+                "Aqui no grupo eu aviso os *chamados novos*, as *atribuições* e o *SLA* perto de vencer. "
+                "No WhatsApp da Central eu atendo os clientes: abro chamados, conto o andamento e chamo vocês quando precisam de alguém.\n\n"
+                "Me marque aqui com:\n• *#313* · resumo de um chamado\n• *fila* · chamados em aberto, sem técnico e com SLA vencido\n• *meus* · seus chamados em aberto")
+    finally:
+        db.close()
