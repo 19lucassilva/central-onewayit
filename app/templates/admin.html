@@ -505,15 +505,15 @@
 <form method="post" action="/fechamento/config" class="cartao bloco limites-fech" >
   <h3>Limites do fechamento</h3>
   <div class="lim-grupos">
-  <fieldset class="lim-grupo"><legend>Horas extras</legend><div class="lim-campos">
+  {% if conf.extras_ativo %}<fieldset class="lim-grupo"><legend>Horas extras</legend><div class="lim-campos">
     <div class="campo"><label>Dia do prazo</label><div class="lim-in"><input type="number" name="extras_dia" min="1" max="31" value="{{ conf.extras_dia }}"></div><span class="mini">todo mês</span></div>
     <div class="campo"><label>Em fevereiro</label><div class="lim-in"><input type="number" name="extras_dia_fev" min="1" max="28" value="{{ conf.extras_dia_fev }}"></div><span class="mini">dia do prazo em fevereiro</span></div>
     <div class="campo"><label>Hora do prazo</label><div class="lim-in"><input type="number" name="extras_hora" min="0" max="23" value="{{ conf.extras_hora }}"><span>h</span></div><span class="mini">até quando confirmar</span></div>
     <div class="campo"><label>Corte</label><div class="lim-in"><input type="number" name="extras_corte" min="0" max="23" value="{{ conf.extras_corte }}"><span>h</span></div><span class="mini">depois disso, no dia do prazo, conta no mês seguinte</span></div>
     <div class="campo"><label>Avisar antes</label><div class="lim-in"><input type="number" name="alerta_extras" min="0" max="10" value="{{ conf.alerta_extras }}"><span>dias</span></div><span class="mini">dias antes do prazo</span></div>
-  </div></fieldset>
+  </div></fieldset>{% endif %}
   <fieldset class="lim-grupo"><legend>Horas do mês</legend><div class="lim-campos">
-    <div class="campo"><label>Dia do prazo</label><div class="lim-in"><input type="number" name="mensal_dia" min="1" max="28" value="{{ conf.mensal_dia }}"></div><span class="mini">do mês seguinte</span></div>
+    <div class="campo"><label>Dia do prazo</label><div class="lim-in"><input type="number" name="mensal_dia" min="1" max="31" value="{{ conf.mensal_dia }}"></div><span class="mini">{{ 'todo mês (fevereiro: último dia)' if conf.mensal_no_mes else 'do mês seguinte' }}</span></div>
     <div class="campo"><label>Hora do prazo</label><div class="lim-in"><input type="number" name="hora" min="0" max="23" value="{{ conf.hora }}"><span>h</span></div><span class="mini">até quando confirmar</span></div>
     <div class="campo"><label>Avisar antes</label><div class="lim-in"><input type="number" name="alerta_mensal" min="0" max="10" value="{{ conf.alerta_mensal }}"><span>dias</span></div><span class="mini">dias antes do prazo</span></div>
   </div></fieldset>

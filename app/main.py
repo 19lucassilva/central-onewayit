@@ -2919,7 +2919,7 @@ def fechamento_teste(cenario: str = Form(""), u: Usuario = Depends(exige_coord),
 
 @app.post("/fechamento/config")
 def fechamento_config(extras_dia: int = Form(28), extras_dia_fev: int = Form(26), extras_hora: int = Form(12), extras_corte: int = Form(18),
-                      mensal_dia: int = Form(2), hora: int = Form(18), alerta_extras: int = Form(2),
+                      mensal_dia: int = Form(30), hora: int = Form(18), alerta_extras: int = Form(2),
                       alerta_mensal: int = Form(1), intervalo_h: int = Form(3),
                       expediente_ini: int = Form(8), expediente_fim: int = Form(18), reembolso_emails: str = Form(""),
                       whatsapp_ids: list[int] = Form([]), isentos: list[int] = Form([]), u: Usuario = Depends(exige_gestor), db: Session = Depends(get_db)):
@@ -2927,7 +2927,7 @@ def fechamento_config(extras_dia: int = Form(28), extras_dia_fev: int = Form(26)
     S.salvar_cfg("fechamento", {"extras_dia": lim(extras_dia, 1, 31), "extras_dia_fev": lim(extras_dia_fev, 1, 28),
                                 "extras_hora": lim(extras_hora, 0, 23), "extras_corte": lim(extras_corte, 0, 23),
                                 "whatsapp_ids": sorted(set(whatsapp_ids)), "isentos": sorted(set(isentos)),
-                                "mensal_dia": lim(mensal_dia, 1, 28), "hora": lim(hora, 0, 23),
+                                "mensal_dia": lim(mensal_dia, 1, 31), "hora": lim(hora, 0, 23),
                                 "alerta_extras": lim(alerta_extras, 0, 10), "alerta_mensal": lim(alerta_mensal, 0, 10),
                                 "intervalo_h": lim(intervalo_h, 1, 24), "expediente_ini": lim(expediente_ini, 0, 23),
                                 "expediente_fim": lim(max(expediente_fim, expediente_ini + 1), 1, 24),

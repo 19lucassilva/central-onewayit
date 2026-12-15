@@ -1,6 +1,6 @@
 {% extends "base.html" %}{% set pagina='fechamento' %}
 {% block titulo %}Fechamento de horas{% endblock %}
-{% block cabeca %}<div class="rotulo">Assistência</div><h2>Fechamento de horas</h2><div class="sub-cab"><span class="ponto"></span>Horas extras fecham dia {{ conf.extras_dia }} às {{ conf.extras_hora }}h (fevereiro: dia {{ conf.extras_dia_fev }}) e as horas do mês dia {{ conf.mensal_dia }} às {{ conf.hora }}h · horas extras a partir das {{ conf.extras_corte }}h do dia do fechamento entram no mês seguinte</div>{% endblock %}
+{% block cabeca %}<div class="rotulo">Assistência</div><h2>Fechamento de horas</h2><div class="sub-cab"><span class="ponto"></span>{% if conf.extras_ativo %}Horas extras fecham dia {{ conf.extras_dia }} às {{ conf.extras_hora }}h (fevereiro: dia {{ conf.extras_dia_fev }}) e as horas do mês dia {{ conf.mensal_dia }} às {{ conf.hora }}h · horas extras a partir das {{ conf.extras_corte }}h do dia do fechamento entram no mês seguinte{% else %}As horas do mês fecham todo dia {{ conf.mensal_dia }} às {{ conf.hora }}h (fevereiro: último dia) · o que for lançado depois disso entra no mês seguinte{% endif %}</div>{% endblock %}
 {% block conteudo %}{% from "_icones.html" import ic, aviso_reembolso %}
 {% set msgs = {'extras':'Fechamento de horas extras confirmado. Obrigado!','mensal':'Fechamento do mês confirmado. Obrigado!','reaberto':'Fechamento desfeito: lance o que faltou e confirme de novo até o prazo.','prazo':'O prazo deste fechamento já encerrou.','cedo':'Ainda não dá para fechar: o mês não terminou.','config':'Limites do fechamento salvos.','teste':'Teste ligado: os alertas e esta tela simulam a data escolhida só para você. Nada é gravado de verdade.','teste-fim':'Teste encerrado: tudo voltou à data de hoje.'} %}
 {% if teste %}<div class="aviso alerta"><b>Modo de teste:</b> simulando “{{ CENARIOS[teste.cenario][0] }}”. Os botões funcionam, mas nada é gravado de verdade. <form method="post" action="/fechamento/teste" style="display:inline"><button class="botao pequeno">Encerrar teste</button></form></div>{% endif %}
@@ -22,7 +22,7 @@
       {% if c.tipo == 'extras' %}<div class="mini">Lance as horas extras como tarefa nos chamados (tipo <b>Hora extra técnica</b> ou <b>Hora extra cliente</b>). O que não for lançado até o prazo será pago no mês seguinte.</div>
       <div class="aviso fech-reembolso">{{ aviso_reembolso(reembolso, c.rotulo, c.prazo) }}</div>
       {% else %}<div class="mini">Confira se todas as horas de {{ c.rotulo[9:] }} estão lançadas nos chamados antes de confirmar.</div>{% endif %}
-      {% if not c.liberado %}<div class="aviso">O fechamento de {{ c.rotulo|lower }} fica disponível a partir de {{ c.libera_em|fmt }}, depois que o mês terminar.</div>{% else %}
+      {% if not c.liberado %}<div class="aviso">O fechamento de {{ c.rotulo|lower }} fica disponível a partir de {{ c.libera_em|fmt }}{{ ', depois que o mês terminar' if not conf.mensal_no_mes }}.</div>{% else %}
       <form method="post" action="/fechamento/confirmar" onsubmit="return confirm('Confirmar o fechamento de {{ c.rotulo|lower }} com {{ c.minutos|horas }}?')"><input type="hidden" name="tipo" value="{{ c.tipo }}">
         <button class="botao acao grande">{{ ic('ok') }}{{ 'Fechamento de horas extras OK' if c.tipo == 'extras' else 'Fechamento do mês OK' }}</button></form>{% endif %}
     {% else %}
@@ -38,8 +38,8 @@
 
 {% if equipe %}
 <div class="cartao" style="margin-top:18px">
-  <div class="barra-topo" style="padding:14px 16px 0"><h3>Equipe</h3>{% set fecham = equipe|rejectattr('isento')|list %}<span class="mini">{{ fecham|selectattr('extras.feito')|list|length }} de {{ fecham|length }} fecharam as horas extras · {{ fecham|selectattr('mensal.feito')|list|length }} de {{ fecham|length }} fecharam o mês</span></div>
-  <div class="rolagem"><table class="tab"><thead><tr><th>Técnico</th><th class="num">{{ ciclos[0].rotulo }}</th><th>Situação</th><th class="num">{{ ciclos[1].rotulo }}</th><th>Situação</th></tr></thead><tbody>
+  <div class="barra-topo" style="padding:14px 16px 0"><h3>Equipe</h3>{% set fecham = equipe|rejectattr('isento')|list %}<span class="mini">{% for c in ciclos %}{{ fecham|selectattr(c.tipo ~ '.feito')|list|length }} de {{ fecham|length }} {{ 'fecharam as horas extras' if c.tipo == 'extras' else 'fecharam o mês' }}{{ ' · ' if not loop.last }}{% endfor %}</span></div>
+  <div class="rolagem"><table class="tab"><thead><tr><th>Técnico</th>{% for c in ciclos %}<th class="num">{{ c.rotulo }}</th><th>Situação</th>{% endfor %}</tr></thead><tbody>
   {% for l in equipe %}<tr><td><b>{{ l.u.nome }}</b></td>
     {% for c in ciclos %}{% set x = l[c.tipo] %}<td class="num">{{ x.min|horas }}</td>
     <td>{% if l.isento %}<span class="etiqueta">não confirma</span>{% elif x.feito %}<span class="etiqueta ok">fechado {{ x.feito.confirmado_em|fmt }}</span>{% elif c.aberto %}<span class="etiqueta {{ 'alerta' if c.em_alerta }}">pendente</span>{% else %}<span class="etiqueta erro">não fechou</span>{% endif %}</td>{% endfor %}</tr>

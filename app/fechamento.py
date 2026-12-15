@@ -1,5 +1,6 @@
-"""Fechamento de horas: horas extras fecham no dia 28 ao meio-dia (fevereiro: dia 26) e as horas do mês no dia 2 ao meio-dia (configurável).
-Horas extras lançadas a partir das 18h do dia do fechamento entram no mês seguinte.
+"""Fechamento de horas. 15/12/2026: só o fechamento do mês, todo dia 30 às 18h (fevereiro: último dia); o período vai das 18h do
+fechamento anterior até as 18h do dia 30, e o que for lançado depois entra no mês seguinte. O fechamento separado das horas extras
+(dia 28) ficou desligado ("extras_ativo"); o modo antigo do mês (dia 2 do mês seguinte) volta com "mensal_no_mes": False.
 O técnico confirma pelo botão; o sistema avisa por pop-up nos dias que antecedem o prazo."""
 import calendar
 from datetime import date, datetime, timedelta
@@ -9,8 +10,9 @@ from sqlalchemy import func
 from models import FechamentoHoras, Tarefa, TipoAtividade
 
 FUSO = timedelta(hours=3)
-PADRAO = {"extras_dia": 28, "extras_dia_fev": 26, "extras_hora": 12, "extras_corte": 18, "mensal_dia": 2, "hora": 12,
-          "alerta_extras": 2, "alerta_mensal": 1, "intervalo_h": 3,
+PADRAO = {"extras_ativo": False, "mensal_no_mes": True,
+          "extras_dia": 28, "extras_dia_fev": 26, "extras_hora": 12, "extras_corte": 18, "mensal_dia": 30, "hora": 18,
+          "alerta_extras": 2, "alerta_mensal": 2, "intervalo_h": 3,
           "whatsapp_ids": [],   # quem recebe o resumo no WhatsApp ao fechar (ids de usuário; Configuração › Fechamento)
           "isentos": [],    # gestores que não fecham horas (ids de usuário)
           "isentos_visiveis": [],   # gestores que aparecem no painel Equipe (com as horas, sem confirmar)
@@ -61,6 +63,13 @@ def _dia_extras(c, y, m):
     return _sem_feriado(_dia(y, m, c["extras_dia_fev"] if m == 2 else c["extras_dia"]))
 
 
+def prazo_mensal(c, y, m):
+    """Prazo do fechamento da competência y-m: dia 30 do próprio mês (fevereiro: último dia) ou, no modo antigo, dia 2 do seguinte."""
+    if not c["mensal_no_mes"]:
+        y, m = _soma_mes(y, m, 1)
+    return datetime.combine(_sem_feriado(_dia(y, m, c["mensal_dia"])), datetime.min.time()) + timedelta(hours=c["hora"])
+
+
 def agora_local():
     return datetime.utcnow() - FUSO
 
@@ -82,7 +91,17 @@ def ciclos(c, agora=None):
               "inicio": datetime.combine(anterior, datetime.min.time()) + timedelta(hours=c["extras_corte"]),
               "fim": datetime.combine(prazo.date(), datetime.min.time()) + timedelta(hours=c["extras_corte"]),
               "rotulo": f"Horas extras de {MESES[prazo.month - 1]}", "alerta_dias": c["alerta_extras"]}
-    # horas do mês: competência = mês anterior ao prazo do dia 2
+    if c["mensal_no_mes"]:   # horas do mês: competência = mês do dia 30; período das 18h do fechamento anterior até as 18h do dia 30
+        prazo = prazo_mensal(c, y, m)
+        if agora > prazo:
+            y, m = _soma_mes(y, m, 1)
+            prazo = prazo_mensal(c, y, m)
+        ant = prazo_mensal(c, *_soma_mes(y, m, -1))
+        mensal = {"tipo": "mensal", "competencia": f"{y}-{m:02d}", "prazo": prazo, "de": ant.date(), "ate": prazo.date(),
+                  "inicio": ant, "fim": prazo, "rotulo": f"Horas de {MESES[m - 1]}", "alerta_dias": c["alerta_mensal"]}
+        mensal["libera_em"] = prazo.date() - timedelta(days=c["alerta_mensal"])   # confirma nos dias do aviso, até o prazo
+        return _fechar_ciclos(c, extras, mensal, agora)
+    # modo antigo: competência = mês anterior ao prazo do dia 2
     prazo = datetime.combine(_sem_feriado(_dia(y, m, c["mensal_dia"])), datetime.min.time()) + timedelta(hours=c["hora"])
     if agora > prazo:
         y2, m2 = _soma_mes(y, m, 1)
@@ -90,14 +109,18 @@ def ciclos(c, agora=None):
     cy, cm = _soma_mes(prazo.year, prazo.month, -1)
     mensal = {"tipo": "mensal", "competencia": f"{cy}-{cm:02d}", "prazo": prazo, "de": date(cy, cm, 1),
               "ate": _dia(cy, cm, 31), "rotulo": f"Horas de {MESES[cm - 1]}", "alerta_dias": c["alerta_mensal"]}
-    extras["libera_em"] = None                                  # horas extras: o OK vale a qualquer momento até o prazo
     mensal["libera_em"] = mensal["ate"] + timedelta(days=1)     # mês: só depois que o mês acabou (dia 1 até o prazo do dia 2)
+    return _fechar_ciclos(c, extras, mensal, agora)
+
+
+def _fechar_ciclos(c, extras, mensal, agora):
+    extras["libera_em"] = None                                  # horas extras: o OK vale a qualquer momento até o prazo
     for x in (extras, mensal):
         x["faltam_dias"] = (x["prazo"].date() - agora.date()).days
         x["liberado"] = x["libera_em"] is None or agora.date() >= x["libera_em"]
         x["em_alerta"] = 0 <= x["faltam_dias"] <= x["alerta_dias"] and agora <= x["prazo"]
         x["aberto"] = agora <= x["prazo"]
-    return [extras, mensal]
+    return [extras, mensal] if c["extras_ativo"] else [mensal]
 
 
 def fechado_ate(c, agora=None):
@@ -105,11 +128,16 @@ def fechado_ate(c, agora=None):
     Mês: fecha no prazo do dia 2 ao meio-dia. Horas extras: fecham no dia 28 ao meio-dia, com o período indo até as 18h desse dia."""
     agora = agora or agora_local()
     y, m = agora.year, agora.month
+    if c["mensal_no_mes"]:   # fechado até o último prazo do dia 30 que já passou (18h)
+        p = prazo_mensal(c, y, m)
+        aberto_dt = p if agora > p else prazo_mensal(c, *_soma_mes(y, m, -1))
     prazo_mes = datetime.combine(_sem_feriado(_dia(y, m, c["mensal_dia"])), datetime.min.time()) + timedelta(hours=c["hora"])
     aberto = date(y, m, 1) if agora > prazo_mes else date(*_soma_mes(y, m, -1), 1)
     prazo_ext = datetime.combine(_dia_extras(c, y, m), datetime.min.time()) + timedelta(hours=c["extras_hora"])
     ey, em = (y, m) if agora > prazo_ext else _soma_mes(y, m, -1)
     corte = datetime.combine(_dia_extras(c, ey, em), datetime.min.time()) + timedelta(hours=c["extras_corte"])
+    if c["mensal_no_mes"]:
+        return aberto_dt, corte
     return datetime.combine(aberto, datetime.min.time()), corte
 
 
@@ -119,7 +147,7 @@ def liberacao_extras(db):
     Devolve o ciclo dessa competência (com o prazo estendido) ou None."""
     import services as S
     p = S.cfg("fechamento_extras_liberado", db) or {}
-    if not (p.get("ate") and p.get("competencia")):
+    if not conf(db)["extras_ativo"] or not (p.get("ate") and p.get("competencia")):
         return None
     ate, agora = datetime.fromisoformat(p["ate"]), agora_local()
     if agora > ate:
@@ -157,17 +185,18 @@ def bloqueio(db, u, inicio, tipo_nome=""):
     if loc < mes and u and _prorrogado_lancar(db, u, loc):   # gestão reabriu o mês para esta pessoa lançar
         return None
     if loc < mes:
+        if c["mensal_no_mes"]:
+            return f"As horas até {mes:%d/%m/%Y às %Hh} já foram fechadas."
         ant = mes - timedelta(days=1)
         return f"As horas de {MESES[ant.month - 1]} de {ant.year} já foram fechadas."
-    if "extra" in (tipo_nome or "").lower() and loc < corte:
+    if c["extras_ativo"] and "extra" in (tipo_nome or "").lower() and loc < corte:
         return f"As horas extras até {corte:%d/%m/%Y às %Hh} já foram fechadas."
     return None
 
 
 # ---- modo de teste: simula a data do fechamento só para quem ligou (Limites do fechamento), sem gravar nada
-CENARIOS = {"he26": ("Horas extras · 2 dias antes (26/10)", "2026-10-26T09:00"), "he27": ("Horas extras · 1 dia antes (27/10)", "2026-10-27T09:00"),
-            "he28": ("Horas extras · dia do prazo (28/10, 10h)", "2026-10-28T10:00"), "me01": ("Horas do mês · 1 dia antes (02/11, Finados)", "2026-11-02T09:00"),
-            "me02": ("Horas do mês · dia do prazo (03/11, 10h)", "2026-11-03T10:00")}
+CENARIOS = {"me28": ("Horas do mês · 2 dias antes (28/12)", "2026-12-28T09:00"), "me29": ("Horas do mês · 1 dia antes (29/12)", "2026-12-29T09:00"),
+            "me30": ("Horas do mês · dia do prazo (30/12, 10h)", "2026-12-30T10:00")}
 
 
 def teste(u):
@@ -197,8 +226,8 @@ def ciclos_de(db, u):
     ate, agora = datetime.fromisoformat(p["ate"]), agora_local()
     if agora > ate:
         return cs
-    y, m = map(int, p["competencia"].split("-")); py, pm = _soma_mes(y, m, 1)
-    prazo_orig = datetime.combine(_sem_feriado(_dia(py, pm, c["mensal_dia"])), datetime.min.time()) + timedelta(hours=c["hora"])
+    y, m = map(int, p["competencia"].split("-"))
+    prazo_orig = prazo_mensal(c, y, m)
     velho = next(x for x in ciclos(c, prazo_orig - timedelta(minutes=1)) if x["tipo"] == "mensal")
     velho.update(prazo=ate, prorrogado=True, aberto=True, liberado=True, faltam_dias=(ate.date() - agora.date()).days, em_alerta=True)
     return [velho if x["tipo"] == "mensal" else x for x in cs]
