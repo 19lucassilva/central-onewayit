@@ -221,7 +221,7 @@ def sincronizar(db, u=None) -> dict:
 
 
 # ---------------- texto dos avisos ----------------
-TEXTO_APRESENTACAO = ("👋 Olá, equipe! Eu sou a *Lia*, a _Linha de Inteligência no Atendimento_, assistente da Central de Atendimento da OneWay IT.\n\n"
+TEXTO_APRESENTACAO = ("👋 Olá, equipe! Eu sou a *Lia*, a assistente da Central de Atendimento da OneWay IT.\n\n"
                       "Vou avisar aqui os *chamados novos* desta equipe e quando o *SLA* de algum estiver perto de vencer "
                       "ou vencer, marcando o técnico responsável.\n\nBom trabalho! 💪")
 
