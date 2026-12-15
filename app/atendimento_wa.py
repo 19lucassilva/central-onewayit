@@ -47,16 +47,19 @@ PADRAO = {
     "lid_proprio": "39978109284357",   # código @lid do número da Central (é assim que chega quando a marcam num grupo)
     "responder_grupos": True,          # a Lia responde no grupo da equipe quando é marcada ou chamada pelo nome
     "bot_ativo": False,      # Lia respondendo os clientes (sem isso as conversas só chegam na caixa)
-    "msg_boas_vindas": "Olá{, nome}! 👋 Sou a *Lia*, assistente virtual da OneWay IT.",
-    "msg_menu": "Como posso ajudar?\n\n*1* · Abrir um chamado\n*2* · Acompanhar meus chamados\n*3* · Falar com a equipe",
-    "msg_pede_nome": "Ainda não encontrei seu número no nosso cadastro. Qual é o seu *nome completo*?",
-    "msg_pede_empresa": "Obrigada, {nome}! De qual *empresa* você fala?",
-    "msg_descreva": "Me conte em uma mensagem o que está acontecendo (ex.: *a impressora do financeiro não imprime*). "
-                    "Se quiser, mande foto ou áudio logo depois.",
-    "msg_chamado_aberto": "✅ Chamado *#{numero}* aberto: _{titulo}_.\nA equipe já foi avisada. Acompanhe por aqui ou em {link}",
-    "msg_transferir": "Certo! Vou chamar alguém da equipe para continuar com você. 🙂",
-    "msg_fora_horario": "Nossa equipe atende {expediente} e volta *{retorno}*. Deixei seu pedido na fila; enquanto isso, posso abrir um chamado para você.",
-    "msg_agradecimento": "Por nada! Se precisar, é só chamar. 😉",
+    "msg_boas_vindas": "Oi{, nome}! Tudo bem? Aqui é a *Lia*, da OneWay IT 😊",
+    "msg_menu": "Me conta, em que posso te ajudar? Se for algum problema, pode descrever do seu jeito que eu já abro o chamado pra você. "
+                "Também consigo ver como estão seus chamados ou chamar alguém da equipe.",
+    "msg_pede_nome": "Ainda não tenho seu número aqui no cadastro. Como você se chama? (nome e sobrenome)",
+    "msg_pede_empresa": "Prazer, {nome}! E você é de qual empresa?",
+    "msg_descreva": "Claro! Me conta o que está acontecendo, do seu jeito mesmo (tipo: _a impressora do financeiro não está imprimindo_). "
+                    "Se ajudar, pode mandar foto ou áudio também.",
+    "msg_chamado_aberto": "Prontinho! Abri o chamado *#{numero}* ({titulo}) e a equipe já foi avisada. "
+                          "Vou te dando notícias por aqui, e você também pode acompanhar em {link}",
+    "msg_transferir": "Combinado! Vou chamar alguém da equipe pra falar com você, só um instante 🙂",
+    "msg_fora_horario": "Só pra você saber: nossa equipe atende {expediente} e volta *{retorno}*. Seu pedido já ficou na fila. "
+                        "Se quiser, me conta o problema que eu já deixo o chamado aberto.",
+    "msg_agradecimento": "Imagina! Qualquer coisa, é só me chamar por aqui 😉",
 }
 ROTULO_MIDIA = {"image": "📷 Foto", "audio": "🎤 Áudio", "video": "🎬 Vídeo", "file": "📄 Documento", "sticker": "🏷️ Figurinha"}
 PERMITIDOS = {
@@ -574,10 +577,12 @@ def norm(t) -> str:
 
 INTENCOES = [
     ("humano", re.compile(r"(falar com (a|o|um|uma|alguem)|atendente|humano|pessoa de verdade|tecnico|analista|ligar|me liga)")),
-    ("acompanhar", re.compile(r"(acompanh|andamento|status|meus chamados|meu chamado|como esta o chamado|chamado\s*#?\d+|#\d+|protocolo)")),
+    ("acompanhar", re.compile(r"(acompanh|andamento|status|meus chamados|meu chamado|chamados? (em )?aberto|ja (esta )?aberto|que (eu )?abri|novidade|previsao|"
+                              r"saber (de|do|dos|sobre)|^(saber|ver|consultar)\b|\baberto$|como esta o chamado|chamado\s*#?\d+|#\d+|protocolo)")),
     ("abrir", re.compile(r"(abrir|novo chamado|problema|erro|nao (esta )?funciona|parou|travou|travando|lento|lentidao|caiu|sem (internet|rede|acesso|email|e-mail)|"
                          r"impressora|senha|bloque|nao consigo|nao abre|nao liga|virus|suporte|ajuda|instalar|configurar|defeito|quebr|pc|computador|notebook)")),
-    ("confirmar", re.compile(r"^(ok|confirmo|sim|isso|pode ser|perfeito|beleza|show|👍)")),
+    ("negar", re.compile(r"^(nao|n|nada|agora nao|nao precisa|era so isso|so isso|deixa)\b[\s!.,]*(obrigad\w*|valeu|por enquanto|nao)?[\s!.]*$")),
+    ("confirmar", re.compile(r"^(ok|confirmo|sim|isso|pode ser|pode|quero|perfeito|beleza|show|claro|por favor|👍)")),
     ("saudacao", re.compile(r"^(oi|ola|opa|bom dia|boa tarde|boa noite|e ai|hey|tudo bem)")),
     ("agradecimento", re.compile(r"(obrigad|valeu|brigad|grat[oa])")),
 ]
@@ -614,10 +619,10 @@ def detectar_ia(texto: str, contexto: str = "") -> str | None:
         r = httpx.post(IA_URL, headers={"Authorization": f"Bearer {IA_KEY}"}, timeout=15, json={
             "model": IA_MODELO, "temperature": 0, "messages": [
                 {"role": "system", "content": "Você classifica mensagens de clientes de um suporte de TI (service desk). Responda APENAS com uma "
-                                              "destas palavras: abrir, acompanhar, humano, confirmar, saudacao, agradecimento, outro."},
+                                              "destas palavras: abrir, acompanhar, humano, confirmar, negar, saudacao, agradecimento, outro."},
                 {"role": "user", "content": f"Contexto: {contexto or 'sem contexto'}\nMensagem: {texto}"}]})
         t = norm(r.json()["choices"][0]["message"]["content"])
-        return next((i for i in ("abrir", "acompanhar", "humano", "confirmar", "saudacao", "agradecimento") if i in t), None)
+        return next((i for i in ("abrir", "acompanhar", "humano", "confirmar", "negar", "saudacao", "agradecimento") if i in t), None)
     except Exception:
         return None
 
@@ -647,16 +652,17 @@ def _lista_chamados(db, u: Usuario) -> str:
     q = q.filter(Chamado.empresa_id == u.empresa_id) if u.ve_empresa else q.filter(Chamado.solicitante_id == u.id)
     lista = q.order_by(Chamado.id.desc()).limit(8).all()
     if not lista:
-        return "Você não tem chamados em aberto no momento. 🙂"
+        return "Por aqui não tem nenhum chamado seu em aberto 🙂 Quer abrir um? É só me contar o que está acontecendo."
     linhas = [f"*#{ch.id}* · {ch.titulo[:60]} — _{STATUS_LABEL[ch.status.value]}_" + (f" · {ch.tecnico.nome.split()[0]}" if ch.tecnico else "")
               for ch in lista]
-    return "Seus chamados:\n\n" + "\n".join(linhas) + "\n\nPara ver um deles, me mande o número (ex.: *#" + str(lista[0].id) + "*)."
+    return (("Esse é o chamado que está em aberto:" if len(lista) == 1 else "Esses são os chamados que estão em aberto:") + "\n\n" + "\n".join(linhas)
+            + "\n\nQuer saber mais de algum? É só me falar o número (ex.: *#" + str(lista[0].id) + "*).")
 
 
 def _detalhe_chamado(db, u: Usuario, cid: int) -> str:
     ch = db.get(Chamado, cid)
     if not ch or not (ch.solicitante_id == u.id or (u.ve_empresa and ch.empresa_id == u.empresa_id)):
-        return f"Não encontrei o chamado #{cid} entre os seus. Confira o número ou digite *2* para ver a lista."
+        return f"Hmm, não achei o chamado #{cid} entre os seus. Confere o número pra mim? Se preferir, fala _meus chamados_ que eu te mostro a lista."
     ult = next((m for m in reversed(ch.mensagens) if m.publica), None)
     txt = f"*Chamado #{ch.id}* · {ch.titulo}\nSituação: *{STATUS_LABEL[ch.status.value]}*"
     if ch.tecnico: txt += f"\nTécnico: {ch.tecnico.nome}"
@@ -664,8 +670,22 @@ def _detalhe_chamado(db, u: Usuario, cid: int) -> str:
     return txt + f"\n\n{S.APP_URL}/chamados/{ch.id}"
 
 
+SAUDACAO_INICIO = re.compile(r"^\s*(oi+|ol[aá]|opa|bom dia|boa tarde|boa noite|e a[ií]|tudo bem\??)[\s,!.?]*(tudo bem\??[\s,!.]*)?", re.I)
+
+
+def _cumprimento(texto: str, u: Usuario) -> str:
+    """'Bom dia, Fulano! ' quando a pessoa começou a mensagem cumprimentando."""
+    m = SAUDACAO_INICIO.match(texto or "")
+    if not m:
+        return ""
+    t = norm(m.group(1))
+    ola = "Bom dia" if "bom dia" in t else "Boa tarde" if "boa tarde" in t else "Boa noite" if "boa noite" in t else "Oi"
+    return f"{ola}, {_primeiro(u.nome)}! " if u and u.nome else f"{ola}! "
+
+
 def _abrir_chamado(db, c: ConversaWa, u: Usuario, texto: str) -> Chamado:
-    titulo = re.sub(r"\s+", " ", texto).strip()
+    titulo = re.sub(r"\s+", " ", SAUDACAO_INICIO.sub("", texto, count=1) or texto).strip()
+    titulo = titulo[:1].upper() + titulo[1:]
     titulo = (titulo[:77] + "...") if len(titulo) > 80 else titulo
     ch = Chamado(empresa_id=u.empresa_id, solicitante_id=u.id, titulo=titulo or "Solicitação pelo WhatsApp", origem="whatsapp",
                  tipo="incidente", urgencia="media", impacto="baixa", prioridade=S.calcular_prioridade("media", "baixa"),
@@ -730,7 +750,7 @@ def processar(db, c: ConversaWa, texto: str, tem_midia=False, msg=None) -> dict:
 
     # mídia logo depois de abrir o chamado: já foi anexada, só confirma
     if tem_midia and not passo and st.get("ultimo_chamado") and time.time() - st.get("ultimo_chamado_em", 0) < 1800:
-        respostas.append(f"📎 Recebi! Anexei ao chamado *#{st['ultimo_chamado']}*.")
+        respostas.append(f"Recebi! Já coloquei no chamado *#{st['ultimo_chamado']}* 📎")
         return fim()
 
     intencao = detectar_regra(texto)
@@ -750,7 +770,7 @@ def processar(db, c: ConversaWa, texto: str, tem_midia=False, msg=None) -> dict:
                 if st["tentativas"] >= 3:
                     st["passo"] = None; gravar_bot(c, st)
                     return _transferir(c, cf, respostas)
-                respostas.append("Não entendi o nome 🙈. Me diga seu *nome e sobrenome*, por favor.")
+                respostas.append("Desculpa, não peguei seu nome 😅 Pode me dizer seu nome e sobrenome?")
             return fim()
         if passo == "empresa":
             emp = _empresa_por_nome(db, texto)
@@ -760,16 +780,16 @@ def processar(db, c: ConversaWa, texto: str, tem_midia=False, msg=None) -> dict:
                 if not u.telefone and not eh_lid(c.telefone_e164):
                     u.telefone = formatar_tel(c.telefone_e164)
                 st.update(passo=None, tentativas=0)
-                respostas.append(f"Pronto, {_primeiro(u.nome)}! Cadastro feito em *{emp.nome}*. ✅\n\n" + cf["msg_menu"])
+                respostas.append(f"Pronto, {_primeiro(u.nome)}! Anotei aqui que você é da *{emp.nome}* ✅\n\n" + cf["msg_menu"])
                 return fim()
             st["tentativas"] = st.get("tentativas", 0) + 1
             if st["tentativas"] >= 2:
                 st["passo"] = None
                 c.nome_exibicao = f"{st.get('nome') or c.nome_exibicao or ''} · {texto.strip()[:40]}".strip(" ·")
-                respostas.append("Não localizei a empresa no nosso cadastro. A equipe vai concluir seu cadastro por aqui.")
+                respostas.append("Não achei essa empresa aqui no cadastro, mas sem problema: alguém da equipe vai terminar isso com você por aqui.")
                 gravar_bot(c, st)
                 return _transferir(c, cf, respostas)
-            respostas.append("Não achei essa empresa 🤔. Pode escrever o *nome da empresa* como ela é conhecida?")
+            respostas.append("Hmm, não achei essa empresa 🤔 Pode escrever o nome como ela é mais conhecida?")
             return fim()
         respostas.append(_f(cf["msg_boas_vindas"], nome="", app=S.APP_NOME))
         respostas.append(cf["msg_pede_nome"])
@@ -779,16 +799,16 @@ def processar(db, c: ConversaWa, texto: str, tem_midia=False, msg=None) -> dict:
     # ---- cliente identificado ----
     if passo == "descrever":
         if tem_midia and not (msg and msg.texto):
-            respostas.append("Recebi o anexo! Agora me conte em *uma mensagem de texto* o que está acontecendo, para eu abrir o chamado.")
+            respostas.append("Recebi! Agora me escreve rapidinho o que está acontecendo, pra eu abrir o chamado.")
             return fim()
         if len(n) < 6 or n in ("1", "2", "3"):
-            respostas.append("Preciso de um pouquinho mais de detalhe 🙂. O que está acontecendo?")
+            respostas.append("Me conta um pouquinho mais? O que exatamente está acontecendo? 🙂")
             return fim()
         ch = _abrir_chamado(db, c, u, texto)
         st.update(passo=None, ultimo_chamado=ch.id, ultimo_chamado_em=time.time())
         respostas.append(_f(cf["msg_chamado_aberto"], numero=ch.id, titulo=ch.titulo, link=f"{S.APP_URL}/chamados/{ch.id}"))
         if not equipe_no_horario(c):
-            respostas.append(f"Estamos fora do expediente ({S.texto_expediente(_exp(c))}); a equipe começa por ele *{retorno_equipe(c)}*.")
+            respostas.append(f"Agora estamos fora do expediente ({S.texto_expediente(_exp(c))}), então a equipe pega ele *{retorno_equipe(c)}*.")
         return fim()
 
     num = re.search(r"(?:#|chamado\s*n?[ºo°]?\s*)(\d{1,7})", n) or (re.fullmatch(r"(\d{3,7})", n) if passo == "lista" else None)
@@ -803,15 +823,25 @@ def processar(db, c: ConversaWa, texto: str, tem_midia=False, msg=None) -> dict:
     if opcao == "1" or intencao == "abrir":
         if intencao == "abrir" and len(n) >= 25 and not opcao:   # já descreveu o problema na primeira mensagem
             ch = _abrir_chamado(db, c, u, texto)
-            st.update(passo=None, ultimo_chamado=ch.id, ultimo_chamado_em=time.time())
-            respostas.append(_f(cf["msg_chamado_aberto"], numero=ch.id, titulo=ch.titulo, link=f"{S.APP_URL}/chamados/{ch.id}"))
+            st.update(passo=None, ultimo_chamado=ch.id, ultimo_chamado_em=time.time(), cumprimentou=True, cumprimentou_em=time.time())
+            oi, txt = _cumprimento(texto, u), _f(cf["msg_chamado_aberto"], numero=ch.id, titulo=ch.titulo, link=f"{S.APP_URL}/chamados/{ch.id}")
+            respostas.append(oi + (txt.replace("Prontinho! Abri", "Já abri", 1) if oi else txt))
             return fim()
         st["passo"] = "descrever"
         respostas.append(cf["msg_descreva"])
         return fim()
     if opcao == "2" or intencao == "acompanhar":
-        st["passo"] = "lista"
-        respostas.append(_lista_chamados(db, u))
+        txt = _lista_chamados(db, u)
+        st["passo"] = "oferta_abrir" if txt.startswith("Por aqui não tem") else "lista"
+        respostas.append(txt)
+        return fim()
+    if passo in ("oferta_abrir", "pergunta") and intencao == "confirmar":
+        st["passo"] = "descrever"
+        respostas.append("Beleza! Me conta o que está acontecendo 🙂")
+        return fim()
+    if intencao == "negar":
+        st["passo"] = None
+        respostas.append("Tudo bem! Se precisar de qualquer coisa, é só me chamar 😉")
         return fim()
     if opcao == "3":
         st["passo"] = None; gravar_bot(c, st)
@@ -820,14 +850,25 @@ def processar(db, c: ConversaWa, texto: str, tem_midia=False, msg=None) -> dict:
         st["passo"] = None
         respostas.append(cf["msg_agradecimento"])
         return fim()
-    # saudação, "ok" ou algo que não entendi: menu
+    # saudação, "ok" ou algo que não entendi: conversa, sem menu numerado
     st["passo"] = None
-    if intencao == "saudacao" or not st.get("cumprimentou"):
-        respostas.append(_f(cf["msg_boas_vindas"], nome=_primeiro(u.nome), app=S.APP_NOME))
-        st["cumprimentou"] = True
-    elif intencao not in ("confirmar",):
-        respostas.append("Não entendi muito bem 🙈.")
-    respostas.append(cf["msg_menu"])
+    if intencao == "confirmar":
+        respostas.append("Combinado! Precisando de algo, é só falar 🙂")
+        return fim()
+    recente = time.time() - st.get("cumprimentou_em", 0) < 6 * 3600
+    if intencao == "saudacao" or not recente:
+        if recente:
+            respostas.append(f"Oi de novo, {_primeiro(u.nome)}! 😊 Em que posso te ajudar?")
+        else:
+            ola = _f(cf["msg_boas_vindas"], nome=_primeiro(u.nome), app=S.APP_NOME)
+            if re.search(r"tudo (bem|bom|certo|joia)|como vai|beleza", n):   # o cliente já perguntou: responde em vez de perguntar de volta
+                ola = ola.replace("Tudo bem?", "Tudo ótimo por aqui, obrigada!") if "Tudo bem?" in ola else ola + " Tudo ótimo por aqui, obrigada!"
+            respostas.append(ola + "\n\n" + cf["msg_menu"])
+        st["cumprimentou"], st["cumprimentou_em"] = True, time.time()
+        return fim()
+    st["passo"] = "pergunta"
+    respostas.append("Desculpa, acho que não entendi direito 😅 Você quer abrir um chamado, saber de algum que já está aberto "
+                     "ou falar com alguém da equipe?")
     return fim()
 
 
