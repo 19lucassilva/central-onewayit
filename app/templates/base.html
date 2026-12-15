@@ -103,11 +103,12 @@
         {% if u.pode('fechamento.ler') %}{{ item('/fechamento', 'fechamento', 'relogio', 'Fechamento de horas', fech_alertas|length if fech_alertas else 0, 'alerta') }}{% endif %}
         {% if u.interno %}{{ item('/melhorias', 'melhorias', 'raio', 'Falhas e melhorias') }}{% endif %}
       {% endcall %}
-      {% if u.pode('painel_tv.ler') or u.pode('escala_almoco.ler') or u.pode('pelinha.ler') %}
+      {% if u.pode('painel_tv.ler') %}
       {% call secao('dashboards', 'Dashboards', 'dashboard') %}
         {% if u.pode('painel_tv.ler') %}{{ item('/tv', 'tv', 'tv', 'Painel da TV', nova_aba=true) }}{% endif %}
-        {% if u.pode('escala_almoco.ler') %}{{ item('/dashboards/almoco', 'dash-almoco', 'relogio', 'Escala de almoço', nova_aba=true) }}{% endif %}
-        {% if u.pode('pelinha.ler') %}{{ item('/dashboards/pelinha', 'dash-pelinha', 'lanche', 'Planilha da Pelinha', nova_aba=true) }}{% endif %}
+        {# Escala de almoço e Planilha da Pelinha: fora do menu por enquanto (15/12/2026); páginas e dados continuam #}
+        {% if false and u.pode('escala_almoco.ler') %}{{ item('/dashboards/almoco', 'dash-almoco', 'relogio', 'Escala de almoço', nova_aba=true) }}{% endif %}
+        {% if false and u.pode('pelinha.ler') %}{{ item('/dashboards/pelinha', 'dash-pelinha', 'lanche', 'Planilha da Pelinha', nova_aba=true) }}{% endif %}
       {% endcall %}
       {% endif %}
       {% if false %}{# Ativos (Computadores, Acesso remoto): desabilitado por enquanto (27/10/2026) #}

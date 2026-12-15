@@ -4,7 +4,7 @@
 {% block conteudo %}{% from "_icones.html" import ic %}
 <div class="kpis">
   {% if u.pode('painel_tv.ler') %}<a href="/tv" target="_blank" rel="noopener" class="kpi"><div class="icone t-azul">{{ ic('tv') }}</div><div class="rot">{{ t('Painel da TV') }}</div><div class="sub">{{ t('abre em tela cheia, em outra aba') }}</div></a>{% endif %}
-  {% if u.pode('escala_almoco.ler') %}<a href="/dashboards/almoco" target="_blank" rel="noopener" class="kpi"><div class="icone t-laranja">{{ ic('relogio') }}</div><div class="rot">{{ t('Escala de almoço') }}</div></a>{% endif %}
-  {% if u.pode('pelinha.ler') %}<a href="/dashboards/pelinha" target="_blank" rel="noopener" class="kpi"><div class="icone t-verde">{{ ic('lanche') }}</div><div class="rot">{{ t('Planilha da Pelinha') }}</div></a>{% endif %}
+  {% if false and u.pode('escala_almoco.ler') %}<a href="/dashboards/almoco" target="_blank" rel="noopener" class="kpi"><div class="icone t-laranja">{{ ic('relogio') }}</div><div class="rot">{{ t('Escala de almoço') }}</div></a>{% endif %}
+  {% if false and u.pode('pelinha.ler') %}<a href="/dashboards/pelinha" target="_blank" rel="noopener" class="kpi"><div class="icone t-verde">{{ ic('lanche') }}</div><div class="rot">{{ t('Planilha da Pelinha') }}</div></a>{% endif %}
 </div>
 {% endblock %}
