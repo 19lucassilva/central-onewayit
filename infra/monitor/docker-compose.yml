@@ -1,0 +1,18 @@
+# OneWay Monitor · monitor.onewayit.com.br (Apache -> 127.0.0.1:3040)
+services:
+  monitor:
+    build: .
+    image: oneway-monitor:1.0
+    container_name: oneway-monitor
+    restart: unless-stopped
+    network_mode: host          # enxerga 127.0.0.1 das outras aplicações e as placas de rede do servidor
+    pid: host                   # carga e processos do servidor
+    env_file: .env
+    environment:
+      MONITOR_DB: /data/monitor.db
+      HOSTFS: /hostfs
+    volumes:
+      - ./data:/data
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /:/hostfs:ro
+    mem_limit: 256m
