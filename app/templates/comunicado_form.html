@@ -1,5 +1,5 @@
 {% extends "base.html" %}{% set pagina='comunicados' %}{% block titulo %}{{ c.assunto or 'Novo comunicado' }} · Comunicados{% endblock %}
-{% block cabeca %}<h2><a href="/comunicados" style="color:var(--tinta-fraca)">Comunicados</a> › {{ c.titulo or 'Novo' }}</h2>{% if c.id %}<div class="sub-cab"><span class="ponto"></span>{{ situacoes[c.situacao] }} · envio {{ c.enviar_em|fmt }} · {{ dest|length }} destinatários</div>{% endif %}{% endblock %}
+{% block cabeca %}<h2><a href="/comunicados" style="color:var(--tinta-fraca)">Comunicados</a> › {{ c.titulo or 'Novo' }}</h2>{% if c.id %}<div class="sub-cab"><span class="ponto"></span>{{ situacoes[c.situacao] }} · envio {{ c.enviar_em|fmt }} · {{ dest|length }} e-mails · {{ dest_wa|length }} WhatsApp</div>{% endif %}{% endblock %}
 {% block conteudo %}
 {% set msgs = {'salvo':'Salvo. Se estava aprovado, voltou para aprovação.','teste':'Teste enviado para o seu e-mail.','teste-whatsapp':'Teste enviado para o seu WhatsApp.','aprovar':'Aprovado: sai sozinho no dia e hora marcados.','cancelar':'Cancelado: não será enviado.','reabrir':'Voltou para rascunho.'} %}
 {% if ok in msgs %}<div class="aviso ok">{{ msgs[ok] }}</div>{% endif %}
@@ -31,6 +31,7 @@
   </div>
   <iframe src="/comunicados/{{ c.id }}/previa" style="width:100%;height:760px;border:1px solid var(--borda);border-radius:8px;background:#fff"></iframe>
   <details style="margin-top:10px"><summary class="mini" style="cursor:pointer">Destinatários ({{ dest|length }})</summary><div class="mini" style="columns:2;margin-top:6px">{% for d in dest %}<div>{{ d.nome }} · {{ d.email }}</div>{% endfor %}</div></details>
+  <details style="margin-top:6px"><summary class="mini" style="cursor:pointer">WhatsApp ({{ dest_wa|length }} clientes + grupo de operação)</summary><div class="mini" style="columns:2;margin-top:6px">{% for d, n in dest_wa %}<div>{{ d.nome }} · {{ d.telefone }}</div>{% endfor %}</div></details>
   {% else %}<div class="mini">Salve para ver a prévia e os destinatários.</div>{% endif %}
 </div>
 </div>

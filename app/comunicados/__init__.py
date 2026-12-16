@@ -162,7 +162,12 @@ def destinatarios(db, c: Comunicado) -> list[Usuario]:
 
 def _primeiro(u: Usuario | None) -> str:
     nome = (getattr(u, "nome_pessoa", None) or getattr(u, "nome", None) or "").strip()
-    return nome.split()[0].title() if nome else ""
+    primeiro = nome.split()[0].title() if nome else ""
+    return "" if primeiro.lower() in SETORES else primeiro   # contato de setor: "Olá!" em vez de "Olá, Administrativo!"
+
+
+SETORES = {"administrativo", "adm", "financeiro", "compras", "recepção", "recepcao", "fábrica", "fabrica", "logística", "logistica",
+           "comercial", "vendas", "rh", "ti", "suporte", "diretoria", "portaria", "expedição", "expedicao", "almoxarifado", "contato"}
 
 
 def montar(c: Comunicado, u: Usuario | None) -> tuple[str, str]:
@@ -204,8 +209,11 @@ def enviar(cid: int, so_para: str | None = None) -> str:
             except Exception as e:
                 log.exception("comunicado %s para %s", cid, u.email)
                 falhas.append(f"{u.email}: {e}")
+        wa_ok, wa_falhas, grupo = enviar_whatsapp_clientes(db, c)
+        falhas += wa_falhas
         c.situacao, c.enviado_em, c.total = "enviado", datetime.utcnow(), ok
-        c.resultado = f"{ok} e-mails enviados" + (f"; {len(falhas)} falharam:\n" + "\n".join(falhas) if falhas else "")
+        c.resultado = (f"{ok} e-mails e {wa_ok} WhatsApp enviados" + (" · postado no grupo de operação" if grupo else "")
+                       + (f"; {len(falhas)} falharam:\n" + "\n".join(falhas) if falhas else ""))
         db.commit()
         log.info("comunicado %s: %s", cid, c.resultado)
         return c.resultado
@@ -305,3 +313,61 @@ def enviar_whatsapp_teste(cid: int, telefone: str) -> str:
         return f"teste no WhatsApp enviado para {telefone}"
     finally:
         db.close()
+
+
+
+WHATSAPP_ATIVO = True          # comunicados também saem no WhatsApp (clientes + grupo de operação) — 16/12/2026
+PAUSA_WHATSAPP = 4             # segundos entre uma mensagem e outra (evita o WhatsApp tratar como disparo em massa)
+
+
+def destinatarios_whatsapp(db, c: Comunicado) -> list[tuple[Usuario, str]]:
+    """Clientes ativos com celular no cadastro (um envio por número)."""
+    import whatsapp as W
+    q = db.query(Usuario).filter(Usuario.perfil == Perfil.cliente, Usuario.ativo == True, Usuario.excluido_em == None,
+                                 Usuario.telefone != None)
+    if c.empresa_id:
+        q = q.filter(Usuario.empresa_id == c.empresa_id)
+    vistos, saida = set(), []
+    for u in q.order_by(Usuario.nome):
+        n = W.numero(u.telefone)
+        if not n or n in vistos or (u.empresa and not u.empresa.ativo):
+            continue
+        vistos.add(n); saida.append((u, n))
+    return saida
+
+
+def grupo_operacao() -> str:
+    """JID do grupo interno de operação (o mesmo do resumo diário em Configurações › WhatsApp)."""
+    import whatsapp as W
+    return W.jid_do_grupo(W.conf().get("resumo_grupo") or "")
+
+
+def enviar_whatsapp_clientes(db, c: Comunicado) -> tuple[int, list[str], bool]:
+    """Manda o comunicado no WhatsApp de cada cliente e posta uma cópia no grupo de operação."""
+    import time as _t
+    import whatsapp as W
+    if not WHATSAPP_ATIVO:
+        return 0, [], False
+    ok, falhas = 0, []
+    try:
+        if W.estado() != "open":
+            return 0, ["WhatsApp desconectado: comunicado não saiu no WhatsApp"], False
+    except Exception as e:
+        return 0, [f"WhatsApp indisponível: {e}"], False
+    for u, n in destinatarios_whatsapp(db, c):
+        try:
+            W.enviar(W.numero_whatsapp(n), texto_whatsapp(c, u))
+            ok += 1
+        except Exception as e:
+            log.exception("comunicado %s no WhatsApp para %s", c.id, u.telefone)
+            falhas.append(f"WhatsApp {u.nome} {u.telefone}: {e}")
+        _t.sleep(PAUSA_WHATSAPP)
+    grupo = False
+    jid = grupo_operacao()
+    if jid:
+        try:
+            W.enviar(jid, f"📣 *Comunicado enviado aos clientes*\n_{ok} WhatsApp · e-mail para a lista de clientes_\n\n" + texto_whatsapp(c, None))
+            grupo = True
+        except Exception as e:
+            falhas.append(f"grupo de operação: {e}")
+    return ok, falhas, grupo

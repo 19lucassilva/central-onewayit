@@ -2380,7 +2380,7 @@ def comunicado_tela(cid: int, request: Request, ok: str = "", u: Usuario = Depen
     import comunicados as COM
     c = _com(db, cid)
     return render(request, "comunicado_form.html", u, db, c=c, empresas=_empresas(db), ok=ok, situacoes=COM.SITUACOES,
-                  dest=COM.destinatarios(db, c), pode=u.pode_mudar("comunicados"))
+                  dest=COM.destinatarios(db, c), dest_wa=COM.destinatarios_whatsapp(db, c), pode=u.pode_mudar("comunicados"))
 
 
 @app.get("/comunicados/{cid}/previa", response_class=HTMLResponse)
