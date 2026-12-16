@@ -1080,6 +1080,8 @@ class Comunicado(Base):
     empresa_id = Column(Integer, ForeignKey("empresa.id", ondelete="SET NULL"))  # vazio = todos os clientes
     enviar_em = Column(DateTime, nullable=False, index=True)   # UTC
     situacao = Column(String(20), default="rascunho")     # rascunho · aprovado · enviando · enviado · cancelado
+    canal_email = Column(Boolean, default=True)          # sai por e-mail (NULL = sim)
+    canal_whatsapp = Column(Boolean, default=True)       # sai no WhatsApp dos clientes + grupo de operação (NULL = sim)
     aprovado_por = Column(Integer, ForeignKey("usuario.id", ondelete="SET NULL"))
     aprovado_em = Column(DateTime)
     enviado_em = Column(DateTime)

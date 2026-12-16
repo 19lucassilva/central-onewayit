@@ -1,5 +1,5 @@
-{% extends "base.html" %}{% set pagina='comunicados' %}{% block titulo %}Comunicados{% endblock %}
-{% block cabeca %}<h2>Comunicados aos clientes</h2><div class="sub-cab"><span class="ponto"></span>{{ lista|selectattr('situacao','equalto','rascunho')|list|length }} aguardando aprovação · {{ lista|selectattr('situacao','equalto','aprovado')|list|length }} agendados · vão para {{ n_dest }} contatos com e-mail</div>{% endblock %}
+{% extends "base.html" %}{% set pagina='comunicados' %}{% block titulo %}Comunicados E-mail{% endblock %}
+{% block cabeca %}<h2>Comunicados E-mail</h2><div class="sub-cab"><span class="ponto"></span>{{ lista|selectattr('situacao','equalto','rascunho')|list|length }} aguardando aprovação · {{ lista|selectattr('situacao','equalto','aprovado')|list|length }} agendados · vão para {{ n_dest }} contatos com e-mail</div>{% endblock %}
 {% block acoes %}{% from "_icones.html" import ic %}{% if pode %}<form method="post" action="/comunicados/gerar-feriados" style="display:inline"><button class="botao suave">Gerar comunicados dos feriados</button></form>
 <a class="botao acao" href="/comunicados/novo">{{ ic('mais') }}Novo comunicado</a>{% endif %}{% endblock %}
 {% block conteudo %}
@@ -8,16 +8,17 @@
   <div style="padding:14px 16px 4px"><h3 style="margin:0">Programação</h3>
   <div class="mini">Nada sai sem aprovação. Depois de aprovado, o envio acontece sozinho no dia e hora marcados (horário de Brasília).</div></div>
   <div class="rolagem"><table class="tab">
-    <thead><tr><th>Envio</th><th>Comunicado</th><th>Para</th><th>Situação</th></tr></thead>
+    <thead><tr><th>Envio</th><th>Comunicado</th><th>Para</th><th>E-mail</th><th>Situação</th></tr></thead>
     <tbody>
     {% for c in lista %}
     <tr style="{{ 'opacity:.55' if c.situacao in ('cancelado','enviado') }}">
       <td class="num">{{ c.enviar_em|fmt }}</td>
       <td><a href="/comunicados/{{ c.id }}"><b>{{ c.assunto }}</b></a><div class="mini">{{ {'feriado':'Feriado','mudanca':'Mudança de sistema'}.get(c.tipo, 'Aviso') }}</div></td>
       <td>{{ c.empresa.nome if c.empresa else 'Todos os clientes' }}</td>
+      <td>{% if c.canal_email is sameas false %}<span class="etiqueta">desligado</span>{% else %}<span class="etiqueta ok">ligado</span>{% endif %}</td>
       <td><span class="etiqueta {{ {'rascunho':'alerta','aprovado':'info','enviado':'ok','cancelado':''}.get(c.situacao,'') }}">{{ situacoes[c.situacao] }}</span>{% if c.situacao=='enviado' %}<div class="mini">{{ c.total }} e-mails · {{ c.enviado_em|fmt }}</div>{% elif c.situacao=='rascunho' and c.enviar_em < agora %}<div class="mini" style="color:var(--alerta)">horário já passou: ajuste a data</div>{% endif %}</td>
     </tr>
-    {% else %}<tr><td colspan="4" style="color:var(--tinta-suave)">Nenhum comunicado ainda.</td></tr>{% endfor %}
+    {% else %}<tr><td colspan="5" style="color:var(--tinta-suave)">Nenhum comunicado ainda.</td></tr>{% endfor %}
     </tbody></table></div>
 </div>
 

@@ -100,7 +100,6 @@
         {{ item('/chamados/novo', 'novo', 'novo', 'Criar chamado') }}
         {% if u.pode('conversas.ler') %}{{ item('/conversas', 'conversas', 'whatsapp', 'Conversas do WhatsApp') }}{% endif %}
         {% if u.pode('recorrencias.ler') %}{{ item('/recorrencias', 'recorrencias', 'recorrencia', 'Recorrências') }}{% endif %}
-        {% if u.pode('comunicados.ler') %}{{ item('/comunicados', 'comunicados', 'email', 'Comunicados') }}{% endif %}
         {% if u.pode('fechamento.ler') %}{{ item('/fechamento', 'fechamento', 'relogio', 'Fechamento de horas', fech_alertas|length if fech_alertas else 0, 'alerta') }}{% endif %}
         {% if u.interno %}{{ item('/melhorias', 'melhorias', 'raio', 'Falhas e melhorias') }}{% endif %}
       {% endcall %}
@@ -125,11 +124,12 @@
       {% endif %}
       {% set adm = [('tecnicos', '/admin?aba=tecnicos', 'adm-tecnicos', 'equipe', 'Técnicos'), ('usuarios', '/admin?aba=usuarios', 'adm-usuarios', 'meus', 'Usuários'),
                     ('grupos', '/admin?aba=grupos', 'adm-grupos', 'fila', 'Grupos'), ('entidades', '/admin?aba=empresas', 'adm-empresas', 'predio', 'Entidades')] %}
-      {% if u.relatorio_escopo or u.interno or u.pode('usuarios.ler') or u.pode('grupos.ler') or u.pode('entidades.ler') %}
+      {% if u.relatorio_escopo or u.interno or u.pode('usuarios.ler') or u.pode('grupos.ler') or u.pode('entidades.ler') or u.pode('comunicados.ler') %}
       {% call secao('administracao', 'Administração', 'equipe') %}
         {% for m, href, chave, icone, rot in adm %}{% if u.pode(m ~ '.ler') or (m == 'tecnicos' and u.interno) %}{{ item(href, chave, icone, rot) }}{% endif %}{% endfor %}
         {% if u.relatorio_escopo %}{{ item('/relatorio', 'relatorio', 'documento', 'Relatório') }}{% endif %}
         {% if u.gestor %}{{ item('/satisfacao', 'satisfacao', 'estrela', 'Satisfação') }}{% endif %}
+        {% if u.pode('comunicados.ler') %}{{ item('/comunicados', 'comunicados', 'email', 'Comunicados E-mail') }}{{ item('/comunicados/whatsapp', 'comunicados-wa', 'whatsapp', 'Comunicados WhatsApp') }}{% endif %}
       {% endcall %}
       {% endif %}
       {% call secao('configuracao', 'Configuração', 'cadastros') %}

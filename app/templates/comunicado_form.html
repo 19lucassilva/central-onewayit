@@ -1,7 +1,7 @@
 {% extends "base.html" %}{% set pagina='comunicados' %}{% block titulo %}{{ c.assunto or 'Novo comunicado' }} · Comunicados{% endblock %}
-{% block cabeca %}<h2><a href="/comunicados" style="color:var(--tinta-fraca)">Comunicados</a> › {{ c.titulo or 'Novo' }}</h2>{% if c.id %}<div class="sub-cab"><span class="ponto"></span>{{ situacoes[c.situacao] }} · envio {{ c.enviar_em|fmt }} · {{ dest|length }} e-mails · {{ dest_wa|length }} WhatsApp</div>{% endif %}{% endblock %}
+{% block cabeca %}<h2><a href="/comunicados" style="color:var(--tinta-fraca)">Comunicados E-mail</a> › {{ c.titulo or 'Novo' }}</h2>{% if c.id %}<div class="sub-cab"><span class="ponto"></span>{{ situacoes[c.situacao] }} · envio {{ c.enviar_em|fmt }} · {{ dest|length }} e-mails{% if c.canal_email is sameas false %} (e-mail desligado){% endif %} · <a href="/comunicados/{{ c.id }}/whatsapp">ver no WhatsApp</a></div>{% endif %}{% endblock %}
 {% block conteudo %}
-{% set msgs = {'salvo':'Salvo. Se estava aprovado, voltou para aprovação.','teste':'Teste enviado para o seu e-mail.','teste-whatsapp':'Teste enviado para o seu WhatsApp.','aprovar':'Aprovado: sai sozinho no dia e hora marcados.','cancelar':'Cancelado: não será enviado.','reabrir':'Voltou para rascunho.'} %}
+{% set msgs = {'salvo':'Salvo. Se estava aprovado, voltou para aprovação.','teste':'Teste enviado para o seu e-mail.','teste-whatsapp':'Teste enviado para o seu WhatsApp.','aprovar':'Aprovado: sai sozinho no dia e hora marcados.','cancelar':'Cancelado: não será enviado.','reabrir':'Voltou para rascunho.','canal-email':'Canal de e-mail atualizado.'} %}
 {% if ok in msgs %}<div class="aviso ok">{{ msgs[ok] }}</div>{% endif %}
 {% set travado = c.situacao in ('enviando','enviado') %}
 <div style="display:grid;grid-template-columns:minmax(320px,1fr) minmax(320px,1fr);gap:16px;align-items:start">
@@ -23,7 +23,7 @@
 <div class="cartao" style="padding:12px">
   {% if c.id %}
   <div class="ferramentas" style="gap:8px;margin-bottom:10px;flex-wrap:wrap">
-    {% if pode %}<form method="post" action="/comunicados/{{ c.id }}/teste"><button class="botao pequeno suave">Enviar teste para mim</button></form><form method="post" action="/comunicados/{{ c.id }}/teste-whatsapp"><button class="botao pequeno suave">Teste no meu WhatsApp</button></form>
+    {% if pode %}<form method="post" action="/comunicados/{{ c.id }}/teste"><button class="botao pequeno suave">Enviar teste para mim</button></form>{% if c.situacao not in ('enviando','enviado') %}<form method="post" action="/comunicados/{{ c.id }}/canal-email"><button class="botao pequeno suave">{{ 'Ligar envio por e-mail' if c.canal_email is sameas false else 'Desligar envio por e-mail' }}</button></form>{% endif %}
     {% if c.situacao=='rascunho' %}<form method="post" action="/comunicados/{{ c.id }}/aprovar" onsubmit="return confirm('Aprovar? Ele sai sozinho em {{ c.enviar_em|fmt }} para {{ dest|length }} contatos.')"><button class="botao pequeno acao">Aprovar envio</button></form>{% endif %}
     {% if c.situacao in ('rascunho','aprovado') %}<form method="post" action="/comunicados/{{ c.id }}/cancelar"><button class="botao pequeno suave">Cancelar</button></form>{% endif %}
     {% if c.situacao in ('aprovado','cancelado') %}<form method="post" action="/comunicados/{{ c.id }}/reabrir"><button class="botao pequeno suave">Voltar para rascunho</button></form>{% endif %}
@@ -31,7 +31,6 @@
   </div>
   <iframe src="/comunicados/{{ c.id }}/previa" style="width:100%;height:760px;border:1px solid var(--borda);border-radius:8px;background:#fff"></iframe>
   <details style="margin-top:10px"><summary class="mini" style="cursor:pointer">Destinatários ({{ dest|length }})</summary><div class="mini" style="columns:2;margin-top:6px">{% for d in dest %}<div>{{ d.nome }} · {{ d.email }}</div>{% endfor %}</div></details>
-  <details style="margin-top:6px"><summary class="mini" style="cursor:pointer">WhatsApp ({{ dest_wa|length }} clientes + grupo de operação)</summary><div class="mini" style="columns:2;margin-top:6px">{% for d, n in dest_wa %}<div>{{ d.nome }} · {{ d.telefone }}</div>{% endfor %}</div></details>
   {% else %}<div class="mini">Salve para ver a prévia e os destinatários.</div>{% endif %}
 </div>
 </div>

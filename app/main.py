@@ -2367,6 +2367,33 @@ def comunicados_gerar(u: Usuario = Depends(exige_direito("comunicados", "criar")
     return RedirectResponse(f"/comunicados?ok=gerados-{n}", status_code=303)
 
 
+@app.get("/comunicados/whatsapp", response_class=HTMLResponse)
+def comunicados_whatsapp(request: Request, u: Usuario = Depends(exige_direito("comunicados", "ler")), db: Session = Depends(get_db)):
+    import comunicados as COM
+    import whatsapp as W
+    from models import Comunicado
+    lista = db.query(Comunicado).order_by(Comunicado.enviar_em).all()
+    try:
+        conectado = W.estado() == "open"
+    except Exception:
+        conectado = False
+    return render(request, "comunicados_whatsapp.html", u, db, lista=lista, situacoes=COM.SITUACOES, conectado=conectado,
+                  n_wa=len(COM.destinatarios_whatsapp(db, Comunicado())), grupo=W.conf().get("resumo_grupo") or "",
+                  pode=u.pode_mudar("comunicados"))
+
+
+@app.get("/comunicados/{cid}/whatsapp", response_class=HTMLResponse)
+def comunicado_whatsapp(cid: int, request: Request, ok: str = "", u: Usuario = Depends(exige_direito("comunicados", "ler")), db: Session = Depends(get_db)):
+    import comunicados as COM
+    import whatsapp as W
+    c = _com(db, cid)
+    dest_wa = COM.destinatarios_whatsapp(db, c)
+    exemplo = dest_wa[0][0] if dest_wa else None
+    return render(request, "comunicado_whatsapp.html", u, db, c=c, ok=ok, situacoes=COM.SITUACOES, dest_wa=dest_wa, exemplo=exemplo,
+                  previa=COM.wa_html(COM.texto_whatsapp(c, exemplo)), grupo=W.conf().get("resumo_grupo") or "",
+                  pode=u.pode_mudar("comunicados"))
+
+
 @app.get("/comunicados/novo", response_class=HTMLResponse)
 def comunicado_novo(request: Request, u: Usuario = Depends(exige_direito("comunicados", "criar")), db: Session = Depends(get_db)):
     from models import Comunicado
@@ -2424,7 +2451,15 @@ def comunicado_acao(cid: int, acao: str, u: Usuario = Depends(exige_direito("com
     if acao == "teste-whatsapp":
         if not u.telefone: raise HTTPException(400, "Cadastre seu telefone para receber o teste no WhatsApp")
         COM.enviar_whatsapp_teste(cid, u.telefone)
-        return RedirectResponse(f"/comunicados/{cid}?ok=teste-whatsapp", status_code=303)
+        return RedirectResponse(f"/comunicados/{cid}/whatsapp?ok=teste-whatsapp", status_code=303)
+    if acao in ("canal-email", "canal-whatsapp"):
+        if c.situacao in ("enviando", "enviado"): raise HTTPException(400, "Comunicado já enviado")
+        if acao == "canal-email":
+            c.canal_email = c.canal_email is False
+        else:
+            c.canal_whatsapp = c.canal_whatsapp is False
+        db.commit()
+        return RedirectResponse(f"/comunicados/{cid}{'/whatsapp' if acao == 'canal-whatsapp' else ''}?ok={acao}", status_code=303)
     if c.situacao in ("enviando", "enviado"): raise HTTPException(400, "Comunicado já enviado")
     if acao == "aprovar":
         c.situacao, c.aprovado_por, c.aprovado_em = "aprovado", u.id, datetime.utcnow()

@@ -1,0 +1,21 @@
+{% extends "base.html" %}{% set pagina='comunicados-wa' %}{% block titulo %}Comunicados WhatsApp{% endblock %}
+{% block cabeca %}<h2>Comunicados WhatsApp</h2><div class="sub-cab"><span class="ponto" style="background:{{ 'var(--ok)' if conectado else 'var(--erro)' }}"></span>WhatsApp da Lia {{ 'conectado' if conectado else 'desconectado' }} · {{ n_wa }} clientes com celular{% if grupo %} · cópia no grupo {{ grupo }}{% endif %}</div>{% endblock %}
+{% block conteudo %}
+<div class="cartao">
+  <div style="padding:14px 16px 4px"><h3 style="margin:0">Programação</h3>
+  <div class="mini">São os mesmos comunicados do e-mail, na versão para WhatsApp (com emojis). Saem no mesmo dia e hora, depois de aprovados, pelo número da Lia, com uma cópia no grupo de operação. Em cada comunicado dá para ligar ou desligar o WhatsApp.</div></div>
+  <div class="rolagem"><table class="tab">
+    <thead><tr><th>Envio</th><th>Comunicado</th><th>Para</th><th>WhatsApp</th><th>Situação</th></tr></thead>
+    <tbody>
+    {% for c in lista %}
+    <tr style="{{ 'opacity:.55' if c.situacao in ('cancelado','enviado') }}">
+      <td class="num">{{ c.enviar_em|fmt }}</td>
+      <td><a href="/comunicados/{{ c.id }}/whatsapp"><b>{{ c.titulo or c.assunto }}</b></a><div class="mini">{{ {'feriado':'Feriado','mudanca':'Mudança de sistema'}.get(c.tipo, 'Aviso') }}</div></td>
+      <td>{{ c.empresa.nome if c.empresa else 'Todos os clientes' }}</td>
+      <td>{% if c.canal_whatsapp is sameas false %}<span class="etiqueta">desligado</span>{% else %}<span class="etiqueta ok">ligado</span>{% endif %}</td>
+      <td><span class="etiqueta {{ {'rascunho':'alerta','aprovado':'info','enviado':'ok','cancelado':''}.get(c.situacao,'') }}">{{ situacoes[c.situacao] }}</span>{% if c.situacao=='enviado' and c.resultado %}<div class="mini">{{ c.resultado.split(';')[0] }}</div>{% endif %}</td>
+    </tr>
+    {% else %}<tr><td colspan="5" style="color:var(--tinta-suave)">Nenhum comunicado ainda.</td></tr>{% endfor %}
+    </tbody></table></div>
+</div>
+{% endblock %}

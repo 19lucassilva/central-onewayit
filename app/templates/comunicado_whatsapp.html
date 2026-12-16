@@ -1,0 +1,33 @@
+{% extends "base.html" %}{% set pagina='comunicados-wa' %}{% block titulo %}{{ c.titulo or c.assunto }} · Comunicados WhatsApp{% endblock %}
+{% block cabeca %}<h2><a href="/comunicados/whatsapp" style="color:var(--tinta-fraca)">Comunicados WhatsApp</a> › {{ c.titulo or c.assunto }}</h2><div class="sub-cab"><span class="ponto"></span>{{ situacoes[c.situacao] }} · envio {{ c.enviar_em|fmt }} · {{ dest_wa|length }} clientes{% if grupo %} + grupo de operação{% endif %}{% if c.canal_whatsapp is sameas false %} · WhatsApp desligado{% endif %} · <a href="/comunicados/{{ c.id }}">ver no e-mail</a></div>{% endblock %}
+{% block conteudo %}
+{% set msgs = {'teste-whatsapp':'Teste enviado para o seu WhatsApp.','canal-whatsapp':'Canal de WhatsApp atualizado.'} %}
+{% if ok in msgs %}<div class="aviso ok">{{ msgs[ok] }}</div>{% endif %}
+<style>
+.wa-fundo{background:#efeae2;border-radius:12px;padding:18px;min-height:300px}
+html:not([data-theme="claro"]) .wa-fundo{background:#0b141a}
+.wa-balao{background:#fff;color:#111b21;max-width:460px;border-radius:0 10px 10px 10px;padding:9px 11px 20px;font:14.2px/1.45 "Segoe UI",Helvetica,Arial,sans-serif;box-shadow:0 1px .5px rgba(11,20,26,.13);position:relative;word-wrap:break-word}
+html:not([data-theme="claro"]) .wa-balao{background:#202c33;color:#e9edef}
+.wa-balao .wa-hora{position:absolute;right:9px;bottom:4px;font-size:11px;color:#667781}
+.wa-quem{font:600 12.5px Arial,sans-serif;color:#06cf9c;margin-bottom:3px}
+</style>
+<div style="display:grid;grid-template-columns:minmax(320px,1.2fr) minmax(280px,1fr);gap:16px;align-items:start">
+<div class="cartao" style="padding:12px">
+  <div class="ferramentas" style="gap:8px;margin-bottom:10px;flex-wrap:wrap">
+    {% if pode %}<form method="post" action="/comunicados/{{ c.id }}/teste-whatsapp"><button class="botao pequeno suave">Teste no meu WhatsApp</button></form>
+    {% if c.situacao not in ('enviando','enviado') %}<form method="post" action="/comunicados/{{ c.id }}/canal-whatsapp"><button class="botao pequeno suave">{{ 'Ligar envio no WhatsApp' if c.canal_whatsapp is sameas false else 'Desligar envio no WhatsApp' }}</button></form>{% endif %}
+    {% if c.situacao=='rascunho' %}<form method="post" action="/comunicados/{{ c.id }}/aprovar" onsubmit="return confirm('Aprovar? Ele sai sozinho em {{ c.enviar_em|fmt }} por e-mail e WhatsApp.')"><button class="botao pequeno acao">Aprovar envio</button></form>{% endif %}{% endif %}
+    <a class="botao pequeno suave" href="/comunicados/{{ c.id }}">Editar texto e data</a>
+  </div>
+  <div class="wa-fundo"><div class="wa-balao"><div class="wa-quem">OneWay IT · Lia</div>{{ previa|safe }}<span class="wa-hora">{{ (c.enviar_em|fmt).split(' ')[1] }}</span></div></div>
+  <div class="mini" style="margin-top:8px">Prévia como {{ exemplo.nome if exemplo else 'um cliente' }} vai receber. Cada cliente recebe com o próprio nome; contatos de setor recebem "Olá!". O texto vem do comunicado de e-mail, com a formatação e os emojis do WhatsApp.</div>
+</div>
+<div class="cartao" style="padding:14px 16px">
+  <h3 style="margin:0 0 6px">Quem recebe</h3>
+  {% if grupo %}<div style="margin-bottom:10px"><span class="etiqueta info">grupo</span> {{ grupo }} <span class="mini">(cópia para a equipe)</span></div>{% endif %}
+  <div class="mini" style="margin-bottom:6px">{{ dest_wa|length }} clientes ativos com celular no cadastro, um envio por número, 4 segundos entre um e outro.</div>
+  <div class="mini" style="columns:2">{% for d, n in dest_wa %}<div>{{ d.nome }} · {{ d.telefone }}</div>{% endfor %}</div>
+  {% if c.resultado %}<div class="mini" style="white-space:pre-wrap;margin-top:12px">{{ c.resultado }}</div>{% endif %}
+</div>
+</div>
+{% endblock %}

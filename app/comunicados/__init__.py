@@ -201,7 +201,7 @@ def enviar(cid: int, so_para: str | None = None) -> str:
             return "não aprovado"
         c.situacao = "enviando"; db.commit()
         ok, falhas = 0, []
-        for u in destinatarios(db, c):
+        for u in (destinatarios(db, c) if c.canal_email is not False else []):
             try:
                 html, texto = montar(c, u)
                 S.enviar_html(u.email, c.assunto, html, texto=texto, esperar=True, forcar=True)
@@ -346,7 +346,7 @@ def enviar_whatsapp_clientes(db, c: Comunicado) -> tuple[int, list[str], bool]:
     """Manda o comunicado no WhatsApp de cada cliente e posta uma cópia no grupo de operação."""
     import time as _t
     import whatsapp as W
-    if not WHATSAPP_ATIVO:
+    if not WHATSAPP_ATIVO or c.canal_whatsapp is False:
         return 0, [], False
     ok, falhas = 0, []
     try:
@@ -371,3 +371,13 @@ def enviar_whatsapp_clientes(db, c: Comunicado) -> tuple[int, list[str], bool]:
         except Exception as e:
             falhas.append(f"grupo de operação: {e}")
     return ok, falhas, grupo
+
+
+
+def wa_html(t: str) -> str:
+    """Texto do WhatsApp → HTML da prévia (balão): *negrito*, _itálico_, quebras de linha."""
+    import re
+    t = escape(t)
+    t = re.sub(r"\*([^*\n]+)\*", r"<b>\1</b>", t)
+    t = re.sub(r"(?<![\w/])_([^_\n]+)_(?![\w/])", r"<i>\1</i>", t)
+    return t.replace("\n", "<br>")
