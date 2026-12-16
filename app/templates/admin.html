@@ -415,13 +415,16 @@
 </script>
 {% endif %}
 
-<div class="cartao" style="margin-top:18px"><div class="cartao-topo"><h3>Resumo dos perfis</h3><span class="nota">L ler · C criar · A atualizar · E excluir</span></div>
+<div class="cartao" style="margin-top:18px"><div class="cartao-topo"><h3>Resumo dos perfis</h3><span class="legenda-direitos letras"><b>Legenda:</b>{% for a, (letra, nome) in [('ler', ('L', 'Ler')), ('criar', ('C', 'Criar')), ('atualizar', ('A', 'Atualizar')), ('excluir', ('E', 'Excluir'))] %}<span class="item-leg"><span class="l-{{ a }}">{{ letra }}</span>{{ nome }}</span>{% endfor %}<span class="item-leg"><span class="mini">—</span>Sem acesso</span></span></div>
 <div class="rolagem"><table class="tab resumo-perfis"><thead><tr><th>Módulo</th>{% for p in perfis %}<th style="{{ 'opacity:.5' if not p.ativo }}"><a href="?aba=perfis&editar={{ p.id }}#editor-perfil">{{ p.nome }}</a></th>{% endfor %}</tr></thead><tbody>
 {% for sec in secoes %}<tr class="sec"><td colspan="{{ perfis|length + 1 }}">{{ sec }}</td></tr>
   {% for k, (s2, rot, acs) in MODULOS.items() if s2 == sec %}<tr><td>{{ rot }}</td>{% for p in perfis %}{% set tot = 'admin' in p.lista %}
     <td class="letras">{% set ns = namespace(n=0) %}{% for a in acs %}{% if tot or (k ~ '.' ~ a) in p.lista %}<span class="l-{{ a }}">{{ ACOES[a][0] }}</span>{% set ns.n = ns.n + 1 %}{% endif %}{% endfor %}{% if not ns.n %}<span class="mini">—</span>{% endif %}</td>{% endfor %}</tr>{% endfor %}
 {% endfor %}</tbody></table></div></div>
 <style>
+  .legenda-direitos { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; font-size: 12.5px; color: var(--tinta-2); }
+  .legenda-direitos b { color: var(--tinta); font-weight: 600; }
+  .legenda-direitos .item-leg { display: inline-flex; align-items: center; gap: 6px; }
   .perfis-pilulas { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; }
   .pilula-perfil { display: flex; flex-direction: column; padding: 9px 14px; border-radius: 12px; border: 1px solid var(--linha); background: var(--superficie); min-width: 130px; }
   .pilula-perfil span { font-size: 12px; color: var(--tinta-fraca); }
@@ -433,7 +436,7 @@
   .tab-direitos th label { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; font-weight: 600; }
   .resumo-perfis tr.sec td { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--tinta-fraca); background: var(--superficie-2); font-weight: 700; }
   .resumo-perfis td.letras { white-space: nowrap; text-align: center; }
-  .resumo-perfis td.letras span[class^=l-] { display: inline-grid; place-items: center; width: 20px; height: 20px; margin: 0 1px; border-radius: 5px; font-size: 11px; font-weight: 800; }
+  .resumo-perfis td.letras span[class^=l-], .legenda-direitos span[class^=l-] { display: inline-grid; place-items: center; width: 20px; height: 20px; margin: 0 1px; border-radius: 5px; font-size: 11px; font-weight: 800; }
   .l-ler { background: color-mix(in srgb, var(--serie-1) 16%, transparent); color: var(--serie-1); }
   .l-criar { background: color-mix(in srgb, var(--ok) 16%, transparent); color: var(--ok); }
   .l-atualizar { background: color-mix(in srgb, var(--atencao) 18%, transparent); color: var(--atencao); }
