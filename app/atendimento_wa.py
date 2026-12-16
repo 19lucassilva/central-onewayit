@@ -155,10 +155,32 @@ def equipe_falou_recentemente(e164: str, horas: int = 24) -> bool:
     try:
         r = _post(f"/chat/findMessages/{WA.INSTANCIA}", {"where": {"key": {"remoteJid": jid(e164), "fromMe": True}}, "page": 1, "offset": 5}, 15)
         limite = time.time() - horas * 3600
-        return any(int(m.get("messageTimestamp") or 0) >= limite for m in (r.get("messages") or {}).get("records") or [])
+        da_central = WA.enviadas_pela_central()        # Lia, avisos, comunicados e tela de Conversas não contam
+        db = SessionLocal()
+        try:
+            for m in (r.get("messages") or {}).get("records") or []:
+                wid = (m.get("key") or {}).get("id")
+                if int(m.get("messageTimestamp") or 0) < limite or wid in da_central:
+                    continue
+                if wid and db.query(MensagemWa.id).filter(MensagemWa.wa_id == wid, MensagemWa.autor != "equipe").first():
+                    continue
+                if wid and db.query(MensagemWa.id).filter(MensagemWa.wa_id == wid).first() is None and _da_central_antigo(m):
+                    continue
+                return True
+            return False
+        finally:
+            db.close()
     except Exception as e:
         log.warning("histórico do contato %s: %s", e164, e)
         return False
+
+
+def _da_central_antigo(m: dict) -> bool:
+    """Mensagens que a Central mandou antes de começar a guardar os ids: a Lia e os comunicados têm marcas próprias."""
+    msg = m.get("message") or {}
+    t = msg.get("conversation") or (msg.get("extendedTextMessage") or {}).get("text") or ""
+    return bool(re.search(r"Sou a \*?Lia|Como posso ajudar\?|Chamado \*?#\d+\*? aberto|Me conte em uma mensagem|OneWay IT · atendimento\.onewayit|"
+                          r"nosso atendimento( no feriado)?\*", t))
 
 
 # ---------------- Evolution (conversas individuais) ----------------
@@ -170,7 +192,10 @@ def _post(caminho: str, corpo: dict, timeout=30) -> dict:
     r = httpx.post(f"{WA.EVO_URL}{caminho}", headers={"apikey": WA.EVO_KEY}, json=corpo, timeout=timeout)
     if r.status_code >= 400:
         raise RuntimeError(f"Evolution {r.status_code}: {r.text[:200]}")
-    return r.json() if r.content else {}
+    j = r.json() if r.content else {}
+    if "/message/send" in caminho:
+        WA.marcar_enviada(j)
+    return j
 
 
 def garantir_instancia() -> str:

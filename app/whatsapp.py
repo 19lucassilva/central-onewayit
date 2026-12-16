@@ -41,7 +41,30 @@ def conf(db=None) -> dict:
 def _api(metodo: str, caminho: str, **kw):
     r = httpx.request(metodo, f"{EVO_URL}{caminho}", headers={"apikey": EVO_KEY}, timeout=20, **kw)
     r.raise_for_status()
-    return r.json() if r.content else {}
+    j = r.json() if r.content else {}
+    if "/message/send" in caminho:
+        marcar_enviada(j)
+    return j
+
+
+CHAVE_ENVIADAS = "wa_enviadas_central"
+
+
+def marcar_enviada(resp) -> None:
+    """Guarda o id de cada mensagem que a própria Central mandou (Lia, avisos, comunicados, tela de Conversas).
+    Assim, quando o contato escreve, dá para saber se alguém da equipe falou com ele pelo celular ou se foi a Central."""
+    try:
+        wid = ((resp or {}).get("key") or {}).get("id")
+        if not wid:
+            return
+        ids = S.cfg(CHAVE_ENVIADAS).get("ids") or []
+        S.salvar_cfg(CHAVE_ENVIADAS, {"ids": (ids + [wid])[-800:]})
+    except Exception as e:
+        log.warning("guardar id enviado: %s", e)
+
+
+def enviadas_pela_central() -> set:
+    return set(S.cfg(CHAVE_ENVIADAS).get("ids") or [])
 
 
 def estado() -> str:
