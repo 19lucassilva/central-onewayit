@@ -239,9 +239,41 @@ def texto_whatsapp(c: Comunicado, u: Usuario | None) -> str:
     corpo = (c.corpo or "") if nome else (c.corpo or "").replace("Olá, {nome}!", "Olá!").replace(", {nome}", "")
     corpo = corpo.replace("{nome}", nome)
     t = texto_html_para_wa(corpo).replace("pelo WhatsApp com a Lia", "por aqui mesmo, com a Lia").replace(":\n▸", ":\n\n▸")
-    titulo = f"*{c.titulo}*\n\n" if c.titulo else ""
+    t = enfeitar_whatsapp(t, c)
+    titulo = f"{_emoji_titulo(c)} *{c.titulo}*\n\n" if c.titulo else ""
     rodape = "\n\n_OneWay IT · atendimento.onewayit.com.br_"
     return titulo + t + rodape
+
+
+EMOJI_FERIADO = {"Natal": "🎄", "Ano Novo": "🥂", "Carnaval": "🎭", "Sexta-feira Santa": "🕊️", "Tiradentes": "🇧🇷",
+                 "Corpus Christi": "⛪", "Independência do Brasil": "🇧🇷", "Nossa Senhora Aparecida": "🙏", "Finados": "🕯️",
+                 "Proclamação da República": "🇧🇷", "Dia da Consciência Negra": "✊🏿", "Imaculada Conceição": "🙏",
+                 "Dia do Trabalho": "🛠️", "Assunção de Nossa Senhora": "🙏"}
+
+
+def _emoji_titulo(c: Comunicado) -> str:
+    if (c.referencia or "").startswith("fim_de_ano"):
+        return "🎄✨"
+    nome = (c.titulo or "").split(":")[0].strip()
+    return EMOJI_FERIADO.get(nome, "📢")
+
+
+def enfeitar_whatsapp(t: str, c: Comunicado) -> str:
+    """Emojis só na versão de WhatsApp: deixa a leitura mais leve no celular."""
+    import re
+    t = re.sub(r"^(Olá[^\n]*)", r"\1 👋", t, count=1)
+    t = t.replace("▸ *Natal*", "🎄 *Natal*").replace("▸ *Ano Novo*", "🥂 *Ano Novo*").replace("▸ ", "📌 ")
+    t = re.sub(r"(?m)^Sem expediente", "🚫 Sem expediente", t)
+    t = re.sub(r"(?m)^Voltamos", "✅ Voltamos", t)
+    t = t.replace("Voltamos ao atendimento normal", "\n\n✅ Voltamos ao atendimento normal")
+    t = re.sub(r"(?m)^Passando para avisar que", "🗓️ Passando para avisar que", t)
+    t = re.sub(r"[ \t]+\n", "\n", t)
+    t = re.sub(r"(?m)^Entre (.*?) o atendimento funciona normalmente\.", r"💼 Entre \1 o atendimento funciona normalmente.", t)
+    t = re.sub(r"(?m)^(Nesses dias|Durante o feriado) você pode", r"💬 \1 você pode", t)
+    t = re.sub(r"(?m)^Se tiver alguma atividade programada", "📅 Se tiver alguma atividade programada", t)
+    t = t.replace("Boas festas e um feliz Ano Novo!", "Boas festas e um feliz Ano Novo! 🎉")
+    t = t.replace("Bom feriado!", "\n\nBom feriado! 😊")
+    return re.sub(r"\n{3,}", "\n\n", t)
 
 
 def texto_html_para_wa(h: str) -> str:
