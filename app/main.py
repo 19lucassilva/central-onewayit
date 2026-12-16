@@ -1,3 +1,4 @@
+import threading
 import json, logging, os, re, secrets, uuid
 
 import httpx
@@ -367,6 +368,7 @@ def participa(db, u: Usuario, ch: Chamado, papel: str):
 @app.on_event("startup")
 def startup():
     migracao.migrar()
+    threading.Thread(target=AW.aquecer_ia, daemon=True).start()   # deixa o Llama carregado
     S.aplicar_status()
     S.aplicar_solucoes()
     db = SessionLocal()
@@ -408,7 +410,6 @@ def startup():
         app.state.sched.start()
     agendar()
     if not S.MODO_COPIA:   # instância "central" da Evolution e o webhook das conversas (tenta de novo enquanto a Evolution sobe)
-        import threading
         def _wa():
             import time as _t
             for _ in range(20):

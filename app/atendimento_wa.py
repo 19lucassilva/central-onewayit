@@ -631,7 +631,7 @@ def retorno_equipe(c: ConversaWa | None = None) -> str:
     return f"{dia} às {volta:%H:%M}"
 
 
-# ---------------- Lia (regras + IA só para classificar) ----------------
+# ---------------- Lia (regras + IA só para classificar: Llama local no Ollama) ----------------
 def norm(t) -> str:
     return "".join(ch for ch in unicodedata.normalize("NFD", str(t or "").lower()) if unicodedata.category(ch) != "Mn")
 
@@ -673,19 +673,70 @@ def detectar_regra(texto: str) -> str | None:
     return None
 
 
-def detectar_ia(texto: str, contexto: str = "") -> str | None:
+INTENCOES_IA = ("abrir", "acompanhar", "humano", "confirmar", "negar", "saudacao", "agradecimento", "outro")
+PROMPT_IA = """Você classifica a mensagem de um cliente no WhatsApp do suporte de TI da OneWay IT. Escolha UMA intenção:
+- abrir: relata um problema, defeito, pedido ou solicitação de TI (computador, impressora, internet, wifi, e-mail, sistema, senha, acesso, instalação).
+- acompanhar: quer saber o andamento, status ou novidade de um chamado/atendimento que já existe.
+- humano: quer falar com uma pessoa, atendente, técnico; pede ligação ou retorno por telefone.
+- confirmar: responde que sim, concorda, aceita (sim, pode, ok, isso, claro, beleza).
+- negar: responde que não, recusa, não precisa.
+- saudacao: só cumprimenta (oi, olá, bom dia, boa tarde) sem pedir nada.
+- agradecimento: só agradece ou encerra (obrigado, valeu).
+- outro: qualquer outra coisa (preço, comercial, assunto fora do suporte).
+Exemplos:
+"o sistema não abre" -> abrir
+"preciso instalar o office" -> abrir
+"e aí, resolveram meu chamado?" -> acompanhar
+"posso falar com o técnico?" -> humano
+"me liga" -> humano
+"pode sim" -> confirmar
+"não, obrigado" -> negar
+"quanto custa um notebook?" -> outro"""
+OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://ollama:11434")
+OLLAMA_MODELO = os.environ.get("OLLAMA_MODELO", "llama3.2:3b")
+
+
+def _ia_ollama(texto: str, contexto: str) -> str | None:
+    """IA local (Ollama, só CPU): saída presa às intenções válidas por JSON schema."""
+    if not OLLAMA_URL:
+        return None
+    r = httpx.post(f"{OLLAMA_URL}/api/chat", timeout=25, json={
+        "model": OLLAMA_MODELO, "stream": False, "keep_alive": -1, "options": {"temperature": 0, "num_predict": 20},
+        "format": {"type": "object", "properties": {"intencao": {"type": "string", "enum": list(INTENCOES_IA)}}, "required": ["intencao"]},
+        "messages": [{"role": "system", "content": PROMPT_IA},
+                     {"role": "user", "content": f"Contexto: {contexto or 'sem contexto'}\nMensagem: {texto}"}]})
+    r.raise_for_status()
+    return json.loads(r.json()["message"]["content"]).get("intencao")
+
+
+def _ia_externa(texto: str, contexto: str) -> str | None:
     if not IA_KEY:
         return None
+    r = httpx.post(IA_URL, headers={"Authorization": f"Bearer {IA_KEY}"}, timeout=15, json={
+        "model": IA_MODELO, "temperature": 0, "messages": [
+            {"role": "system", "content": PROMPT_IA + "\nResponda APENAS com a palavra da intenção."},
+            {"role": "user", "content": f"Contexto: {contexto or 'sem contexto'}\nMensagem: {texto}"}]})
+    return norm(r.json()["choices"][0]["message"]["content"])
+
+
+def detectar_ia(texto: str, contexto: str = "") -> str | None:
+    """Primeiro o Llama local; se ele falhar, a API externa (se configurada)."""
+    for f in (_ia_ollama, _ia_externa):
+        try:
+            t = f(texto, contexto)
+        except Exception:
+            continue
+        if t:
+            return next((i for i in INTENCOES_IA[:-1] if i in t), None)
+    return None
+
+
+def aquecer_ia():
+    """Carrega o modelo na memória (a 1ª resposta após reiniciar leva ~10 s)."""
     try:
-        r = httpx.post(IA_URL, headers={"Authorization": f"Bearer {IA_KEY}"}, timeout=15, json={
-            "model": IA_MODELO, "temperature": 0, "messages": [
-                {"role": "system", "content": "Você classifica mensagens de clientes de um suporte de TI (service desk). Responda APENAS com uma "
-                                              "destas palavras: abrir, acompanhar, humano, confirmar, negar, saudacao, agradecimento, outro."},
-                {"role": "user", "content": f"Contexto: {contexto or 'sem contexto'}\nMensagem: {texto}"}]})
-        t = norm(r.json()["choices"][0]["message"]["content"])
-        return next((i for i in ("abrir", "acompanhar", "humano", "confirmar", "negar", "saudacao", "agradecimento") if i in t), None)
+        _ia_ollama("oi", "aquecimento")
     except Exception:
-        return None
+        pass
 
 
 def _f(modelo: str, **v) -> str:
