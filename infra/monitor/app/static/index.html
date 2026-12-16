@@ -1,38 +1,56 @@
 <!doctype html>
-<html lang="pt-BR">
+<html lang="pt-BR" data-theme="claro">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0f1626"><meta name="robots" content="noindex, nofollow">
 <title>Monitor · OneWay IT</title>
 <link rel="icon" href="/static/favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Audiowide&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/static/app.css?v=2">
-<script>try{if(localStorage.getItem("ow-mon-tema")==="escuro")document.documentElement.dataset.tema="escuro"}catch(e){}</script>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Epilogue:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/app.css?v=3">
+<script>/* tema: o deste navegador ou claro (padrão da Central) */
+try{document.documentElement.dataset.theme=localStorage.getItem("ow-tema")==="escuro"?"escuro":"claro"}catch(e){}</script>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-painel" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></symbol>
+  <symbol id="i-cont" viewBox="0 0 24 24"><path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/></symbol>
+  <symbol id="i-http" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18a14 14 0 0 1 0-18z"/></symbol>
+  <symbol id="i-sino" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></symbol>
+  <symbol id="i-equipe" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+  <symbol id="i-config" viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></symbol>
+  <symbol id="i-ajuda" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></symbol>
+  <symbol id="i-sol" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+  <symbol id="i-lua" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></symbol>
+  <symbol id="i-sair" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></symbol>
+</svg>
+<style>.ic{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}</style>
+
 <!-- entrada -->
+<div class="tema-flutuante" id="temaEntrada" hidden></div>
 <div id="entrada" class="entrada" hidden>
-  <div class="ent-lado">
+  <section class="ent-lado">
     <img src="/static/ow-logo.png" alt="OneWay IT" class="ent-logo">
-    <h1>Cada servidor,<br>sempre no ar.</h1>
+    <span class="ent-sobrenome">OneWay IT Monitor</span>
+    <h1>Cada servidor, <em>sempre no ar.</em></h1>
     <p>Servidores, containers e sistemas da OneWay IT acompanhados minuto a minuto, com alerta antes de alguém perceber.</p>
-    <ul>
+    <ul class="ent-pilares">
       <li><b>Containers ao vivo</b><span>CPU, memória, disco e rede de cada sistema.</span></li>
       <li><b>Checagens HTTP</b><span>Cada endereço testado a cada minuto.</span></li>
       <li><b>Alerta por e-mail</b><span>Queda, lentidão e falta de recurso na hora.</span></li>
     </ul>
-  </div>
+  </section>
   <div class="ent-form">
-    <form id="fEmail" class="cartao">
+    <form id="fEmail">
       <div class="pilula">PLATAFORMA INTERNA</div>
-      <h2 id="entTit">Acesse sua conta</h2>
+      <h2 id="entTit">Acesse o Monitor</h2>
       <p class="texto-2" id="entSub">Informe seu e-mail corporativo. Enviaremos um código de acesso.</p>
       <label>E-mail corporativo<input id="iEmail" type="email" required autocomplete="email" placeholder="voce@onewayit.com.br"></label>
       <div id="blocoCod" hidden><label>Código de 6 dígitos<input id="iCod" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="000000"></label></div>
       <div id="entErro" class="erro-txt"></div>
       <button class="botao" id="bEnt">Receber código</button>
       <button type="button" class="link" id="bOutro" hidden>Usar outro e-mail / pedir novo código</button>
-      <div class="texto-3 rodape-ent">Ambiente monitorado · acesso restrito</div>
+      <div class="texto-3 rodape-ent">Ambiente monitorado · acesso restrito<br>Plataforma oficial · OneWay IT</div>
     </form>
   </div>
 </div>
@@ -40,27 +58,36 @@
 <!-- aplicação -->
 <div id="app" class="app" hidden>
   <aside class="menu">
-    <img src="/static/ow-logo.png" class="menu-logo" alt="OneWay IT">
-    <div class="menu-nome">Monitor</div>
-    <nav>
-      <a href="#painel" data-p="painel">Painel</a>
-      <a href="#containers" data-p="containers">Containers</a>
-      <a href="#http" data-p="http">Checagens HTTP</a>
-      <a href="#alertas" data-p="alertas">Alertas <span id="nAlertas" class="bolha" hidden></span></a>
-      <a href="#equipe" data-p="equipe" class="so-admin">Equipe e acessos</a>
-      <a href="#config" data-p="config">Configuração</a>
-      <a href="#ajuda" data-p="ajuda">Como usar</a>
-    </nav>
-    <div class="menu-pe"><div id="euNome"></div><div class="texto-3" id="euEmail"></div>
-      <div class="menu-botoes"><button class="botao pequeno secundario" id="bTema">Tema</button><button class="botao pequeno secundario" id="bSair">Sair</button></div></div>
+    <div class="menu-marca"><img src="/static/ow-logo.png" class="menu-logo" alt="OneWay IT"><div class="menu-nome">Monitor de servidores</div></div>
+    <div>
+      <div class="menu-rot">Acompanhamento</div>
+      <nav>
+        <a href="#painel" data-p="painel"><svg class="ic"><use href="#i-painel"/></svg>Painel</a>
+        <a href="#containers" data-p="containers"><svg class="ic"><use href="#i-cont"/></svg>Containers</a>
+        <a href="#http" data-p="http"><svg class="ic"><use href="#i-http"/></svg>Checagens HTTP</a>
+        <a href="#alertas" data-p="alertas"><svg class="ic"><use href="#i-sino"/></svg>Alertas <span id="nAlertas" class="bolha" hidden></span></a>
+      </nav>
+    </div>
+    <div>
+      <div class="menu-rot">Administração</div>
+      <nav>
+        <a href="#equipe" data-p="equipe" class="so-admin"><svg class="ic"><use href="#i-equipe"/></svg>Equipe e acessos</a>
+        <a href="#config" data-p="config"><svg class="ic"><use href="#i-config"/></svg>Configuração</a>
+        <a href="#ajuda" data-p="ajuda"><svg class="ic"><use href="#i-ajuda"/></svg>Como usar</a>
+      </nav>
+    </div>
+    <div class="menu-pe">
+      <div class="quem"><div class="avatar" id="euIni">·</div><div style="min-width:0"><b id="euNome"></b><div class="texto-3" id="euEmail"></div></div></div>
+      <div class="menu-botoes"><span id="temaMenu"></span><button class="botao pequeno secundario" id="bSair"><svg class="ic" style="width:15px;height:15px"><use href="#i-sair"/></svg>Sair</button></div>
+    </div>
   </aside>
   <main>
-    <header class="topo"><h1 id="titulo">Painel</h1><div class="texto-3" id="atualizado">—</div></header>
+    <header class="topo"><h1 id="titulo">Painel</h1><span class="ao-vivo" id="atualizado">—</span></header>
     <div id="conteudo"></div>
   </main>
 </div>
-<div id="gaveta" class="gaveta" hidden><div class="gaveta-caixa"><button class="fechar" data-fechar>×</button><div id="gavetaCorpo"></div></div></div>
+<div id="gaveta" class="gaveta" hidden><div class="gaveta-caixa"><button class="fechar" data-fechar aria-label="Fechar">×</button><div id="gavetaCorpo"></div></div></div>
 <script src="/static/chart.umd.js"></script>
-<script src="/static/app.js?v=2"></script>
+<script src="/static/app.js?v=3"></script>
 </body>
 </html>

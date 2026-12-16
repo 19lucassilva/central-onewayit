@@ -1,3 +1,4 @@
+if (window.Chart) { Chart.defaults.font.family = "Epilogue, Poppins, system-ui, sans-serif"; Chart.defaults.font.size = 12; }
 "use strict";
 const $ = s => document.querySelector(s);
 const h = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
@@ -27,7 +28,7 @@ function estadoCont(c) {
 }
 
 // ---------- entrada ----------
-function mostrarEntrada() { $("#app").hidden = true; $("#entrada").hidden = false; clearInterval(estado.timer); }
+function mostrarEntrada() { $("#app").hidden = true; $("#entrada").hidden = false; $("#temaEntrada").hidden = false; clearInterval(estado.timer); }
 let codigoPedido = false;
 $("#fEmail").addEventListener("submit", async ev => {
   ev.preventDefault(); $("#entErro").textContent = "";
@@ -45,14 +46,26 @@ $("#fEmail").addEventListener("submit", async ev => {
   } catch (e) { $("#entErro").textContent = e.message; }
 });
 $("#bOutro").onclick = () => { codigoPedido = false; $("#blocoCod").hidden = true; $("#bOutro").hidden = true; $("#iEmail").readOnly = false; $("#iCod").value = "";
-  $("#entTit").textContent = "Acesse sua conta"; $("#entSub").textContent = "Informe seu e-mail corporativo. Enviaremos um código de acesso."; $("#bEnt").textContent = "Receber código"; };
+  $("#entTit").textContent = "Acesse o Monitor"; $("#entSub").textContent = "Informe seu e-mail corporativo. Enviaremos um código de acesso."; $("#bEnt").textContent = "Receber código"; };
 $("#bSair").onclick = async () => { await api("/sair", {method: "POST"}); location.hash = ""; mostrarEntrada(); };
-$("#bTema").onclick = () => { const e = document.documentElement.dataset.tema === "escuro"; document.documentElement.dataset.tema = e ? "" : "escuro";
-  localStorage.setItem("ow-mon-tema", e ? "claro" : "escuro"); rotear(); };
+// tema claro/escuro (sol/lua), como na Central
+function botoesTema() {
+  const t = document.documentElement.dataset.theme;
+  const html = `<span class="bt-tema" role="group" aria-label="Tema"><button type="button" data-tema="claro" class="${t === "claro" ? "on" : ""}" title="Tema claro" aria-label="Tema claro"><svg class="ic"><use href="#i-sol"/></svg></button><button type="button" data-tema="escuro" class="${t === "escuro" ? "on" : ""}" title="Tema escuro" aria-label="Tema escuro"><svg class="ic"><use href="#i-lua"/></svg></button></span>`;
+  ["#temaEntrada", "#temaMenu"].forEach(sel => { $(sel).innerHTML = html; });
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-tema]"); if (!b) return;
+  document.documentElement.dataset.theme = b.dataset.tema;
+  try { localStorage.setItem("ow-tema", b.dataset.tema); } catch (x) {}
+  botoesTema(); if (!$("#app").hidden) rotear(true);
+});
+botoesTema();
 
 async function iniciar() {
   try { estado.eu = await api("/eu"); } catch (e) { return; }
-  $("#entrada").hidden = true; $("#app").hidden = false;
+  $("#entrada").hidden = true; $("#temaEntrada").hidden = true; $("#app").hidden = false;
+  $("#euIni").textContent = estado.eu.nome.split(/\s+/).filter(Boolean).slice(0, 2).map(x => x[0]).join("").toUpperCase();
   $("#euNome").textContent = estado.eu.nome; $("#euEmail").textContent = estado.eu.email;
   document.querySelectorAll(".so-admin").forEach(x => x.hidden = !estado.eu.admin);
   rotear(); clearInterval(estado.timer);
