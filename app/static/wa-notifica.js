@@ -12,6 +12,8 @@
   function pintar() {
     const perm = suporta ? Notification.permission : 'denied';
     bt.classList.toggle('desligado', !ligado);
+    bt.querySelector('svg.on').style.display = ligado ? '' : 'none';
+    bt.querySelector('svg.off').style.display = ligado ? 'none' : '';
     bt.title = !ligado ? 'Notificações do WhatsApp: desligadas · clique para ligar'
       : perm === 'granted' ? 'Notificações do WhatsApp: ligadas · clique para desligar'
       : perm === 'denied' ? 'Notificações do WhatsApp: ligadas só dentro da Central (o navegador bloqueou os avisos do sistema; libere no cadeado da barra de endereço)'

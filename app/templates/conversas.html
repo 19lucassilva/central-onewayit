@@ -100,6 +100,20 @@
   .cv-emo-grade .lista button { border: 0; background: none; font-size: 26px; line-height: 1; height: 40px; border-radius: 8px; cursor: pointer;
     font-family: "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif; }
   .cv-emo-grade .lista button:hover { background: var(--linha); }
+  .nv-abas { display: flex; gap: 4px; border-bottom: 1px solid var(--linha); }
+  .nv-abas button { border: 0; background: none; padding: 8px 12px; font-weight: 600; font-size: 13.5px; color: var(--tinta-2); border-bottom: 3px solid transparent; cursor: pointer; }
+  .nv-abas button.on { color: var(--acao, #0076CE); border-bottom-color: var(--acao, #0076CE); }
+  #nvContatos, #nvNumero { display: flex; flex-direction: column; gap: 8px; }
+  #nvContatos[hidden], #nvNumero[hidden] { display: none; }
+  .nv-lista { max-height: 52vh; overflow-y: auto; display: flex; flex-direction: column; border: 1px solid var(--linha); border-radius: 10px; }
+  .nv-item { display: flex; align-items: center; gap: 12px; padding: 9px 12px; border: 0; border-bottom: 1px solid var(--linha); background: none; text-align: left; cursor: pointer; width: 100%; }
+  .nv-item:last-child { border-bottom: 0; }
+  .nv-item:hover { background: var(--fundo-2, rgba(0,0,0,.03)); }
+  .nv-av { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; background: var(--acao-suave, #E8F2FB); color: var(--acao, #0076CE); font-weight: 600; font-size: 13px; flex: none; }
+  .nv-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .nv-txt b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .nv-txt small { color: var(--tinta-fraca); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .nv-tag { font-size: 11px; color: #00a884; border: 1px solid rgba(0,168,132,.4); border-radius: 10px; padding: 1px 8px; flex: none; }
   @keyframes cvPisca { 50% { opacity: .25; } }
   @media (max-width: 860px) { .cv { grid-template-columns: 1fr; height: auto; } .cv-chat { min-height: 70vh; } .cv.aberta .cv-lista { display: none; } }
 </style>
@@ -451,11 +465,41 @@
   $('#cvItens').onclick = e => { const it = e.target.closest('.cv-item'); if (it) abrir(Number(it.dataset.id)) };
   $('#cvQ').oninput = desenharLista;
   $('#cvFiltros').onclick = e => { const b = e.target.closest('button'); if (!b) return; filtro = b.dataset.f; document.querySelectorAll('#cvFiltros button').forEach(x => x.classList.toggle('on', x === b)); desenharLista() };
+  // Nova conversa: escolher um contato que já temos ou digitar um número novo
   $('#cvNova') && ($('#cvNova').onclick = () => {
-    modal(`<h3>Nova conversa</h3><label>Telefone (com DDD)</label><input id="nvT" placeholder="(31) 99999-0000"><label>Nome (opcional)</label><input id="nvN">
-      <div style="display:flex;gap:8px;justify-content:flex-end"><button class="botao" id="nvX">Cancelar</button><button class="botao acao" id="nvOk">Abrir</button></div>`);
-    $('#nvX').onclick = fechar; $('#nvT').focus();
-    $('#nvOk').onclick = async () => { try { const c = await api('/api/conversas', {method: 'POST', body: JSON.stringify({telefone: $('#nvT').value, nome: $('#nvN').value})}); fechar(); await carregarLista(); abrir(c.id) } catch (e) { alert(e.message) } };
+    modal(`<h3 style="margin:0">Nova conversa</h3>
+      <div class="nv-abas"><button class="on" data-t="contatos">Contatos cadastrados</button><button data-t="numero">Número novo</button></div>
+      <div id="nvContatos"><input id="nvQ" type="search" placeholder="Buscar por nome, empresa ou telefone" autocomplete="off">
+        <div class="nv-lista" id="nvLista"><div class="cv-vazio">Carregando…</div></div></div>
+      <div id="nvNumero" hidden><label>Telefone (com DDD)</label><input id="nvT" placeholder="(31) 99999-0000" inputmode="tel"><label>Nome (opcional)</label><input id="nvN" placeholder="Como vai aparecer na lista">
+        <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:6px"><button class="botao" id="nvX">Cancelar</button><button class="botao acao" id="nvOk">Iniciar conversa</button></div></div>`);
+    const aba = t => { document.querySelectorAll('.nv-abas button').forEach(b => b.classList.toggle('on', b.dataset.t === t)); $('#nvContatos').hidden = t !== 'contatos'; $('#nvNumero').hidden = t !== 'numero'; (t === 'contatos' ? $('#nvQ') : $('#nvT')).focus() };
+    document.querySelectorAll('.nv-abas button').forEach(b => b.onclick = () => aba(b.dataset.t));
+    const iniciar = async (telefone, nome) => { try { const c = await api('/api/conversas', {method: 'POST', body: JSON.stringify({telefone, nome})}); fechar(); await carregarLista(); abrir(c.id) } catch (e) { alert(e.message) } };
+    $('#nvX').onclick = fechar;
+    $('#nvOk').onclick = () => iniciar($('#nvT').value, $('#nvN').value);
+    $('#nvT').onkeydown = e => { if (e.key === 'Enter') $('#nvOk').click() };
+    let espera, achados = [];
+    const buscar = async () => {
+      const q = $('#nvQ').value.trim();
+      try {
+        const r = await api('/api/conversas/contatos?q=' + encodeURIComponent(q)); achados = r.contatos;
+        const ini = n => (n || '?').split(/\s+/).filter(Boolean).slice(0, 2).map(p => p[0]).join('').toUpperCase();
+        $('#nvLista').innerHTML = achados.length ? achados.map((c, i) => `<button class="nv-item" data-i="${i}"><span class="nv-av">${esc(ini(c.nome))}</span>
+          <span class="nv-txt"><b>${esc(c.nome)}</b><small>${esc(c.telefone)}${c.empresa ? ' · ' + esc(c.empresa) : ''}</small></span>
+          ${c.conversa_id ? '<span class="nv-tag">já conversou</span>' : ''}</button>`).join('')
+          + (r.total > achados.length ? `<div class="mini" style="padding:8px 4px">Mostrando ${achados.length} de ${r.total}. Digite para filtrar.</div>` : '')
+          : `<div class="cv-vazio">Nenhum contato encontrado.${/\d{8,}/.test(q.replace(/\D/g, '')) ? `<br><button class="botao acao" id="nvUsar" style="margin-top:10px">Iniciar com ${esc(q)}</button>` : ''}</div>`;
+        $('#nvUsar') && ($('#nvUsar').onclick = () => iniciar(q, ''));
+      } catch (e) { $('#nvLista').innerHTML = `<div class="cv-vazio">${esc(e.message)}</div>` }
+    };
+    $('#nvQ').oninput = () => { clearTimeout(espera); espera = setTimeout(buscar, 200) };
+    $('#nvLista').onclick = e => {
+      const b = e.target.closest('.nv-item'); if (!b) return;
+      const c = achados[+b.dataset.i];
+      if (c.conversa_id) { fechar(); abrir(c.conversa_id) } else iniciar(c.e164, c.nome);
+    };
+    buscar(); $('#nvQ').focus();
   });
   $('#cvConfBtn') && ($('#cvConfBtn').onclick = async () => {
     const c = await api('/api/conversas-config');

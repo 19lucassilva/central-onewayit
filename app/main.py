@@ -4891,6 +4891,32 @@ async def conversas_nova(request: Request, u: Usuario = Depends(exige_direito("c
     return AW.completa(db, c)
 
 
+@app.get("/api/conversas/contatos")
+def conversas_contatos(q: str = "", u: Usuario = Depends(exige_direito("conversas", "atualizar")), db: Session = Depends(get_db)):
+    """Nova conversa: contatos que já temos (usuários com celular no cadastro e conversas anteriores)."""
+    import unicodedata
+    def norm(t): return unicodedata.normalize("NFD", str(t or "")).encode("ascii", "ignore").decode().lower()
+    termo, dig = norm(q).strip(), re.sub(r"\D", "", q or "")
+    convs = {c.telefone_e164: c for c in db.query(AW.ConversaWa).all()}
+    vistos, out = set(), []
+    for us in db.query(Usuario).filter(Usuario.ativo == True, Usuario.telefone != None, Usuario.telefone != "").order_by(Usuario.nome).all():
+        for pedaco in re.split(r"[/;,]| e ", us.telefone or ""):
+            e164 = AW.para_e164(pedaco)
+            if not e164 or len(e164) < 12 or e164 in vistos:
+                continue
+            vistos.add(e164)
+            c = convs.get(e164)
+            out.append({"nome": us.nome, "empresa": us.empresa.nome if us.empresa else ("Equipe OneWay IT" if us.interno else None),
+                        "telefone": AW.formatar_tel(e164), "e164": e164, "conversa_id": c.id if c else None, "usuario_id": us.id})
+    for e164, c in convs.items():
+        if e164 not in vistos and not e164.endswith("@lid"):
+            out.append({"nome": AW.nome_conversa(c), "empresa": None, "telefone": AW.formatar_tel(e164), "e164": e164, "conversa_id": c.id, "usuario_id": None})
+    if termo or dig:
+        out = [x for x in out if (termo and (termo in norm(x["nome"]) or termo in norm(x["empresa"]))) or (len(dig) >= 3 and dig in x["e164"])]
+    out.sort(key=lambda x: norm(x["nome"]))
+    return {"contatos": out[:60], "total": len(out)}
+
+
 @app.get("/api/conversas/novas")
 def conversas_novas(desde: int = 0, u: Usuario = Depends(exige_direito("conversas", "ler")), db: Session = Depends(get_db)):
     """Mensagens novas dos clientes (para a notificação no canto da tela). Sem `desde`, só devolve o último id."""
