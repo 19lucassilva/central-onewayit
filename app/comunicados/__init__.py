@@ -117,7 +117,7 @@ def texto_fim_de_ano(natal: list[date], ano_novo: list[date]) -> tuple[str, str,
              "<b>sac@onewayit.com.br</b>. Fica tudo registrado e a equipe começa por eles assim que voltarmos.<br><br>"
              "Se tiver alguma atividade programada para esses dias, avise a gente antes, que a gente se organiza.<br><br>"
              "Boas festas e um feliz Ano Novo!")
-    return "Fim de ano: como fica nosso atendimento", "Fim de ano: nosso atendimento", corpo
+    return "Sem expediente no fim de ano", "Fim de ano: nosso atendimento", corpo
 
 
 def gerar_feriados(db, ano: int | None = None) -> int:
