@@ -173,6 +173,10 @@ SETORES = {"administrativo", "adm", "financeiro", "compras", "recepção", "rece
 def montar(c: Comunicado, u: Usuario | None) -> tuple[str, str]:
     """(html, texto) do comunicado para uma pessoa."""
     nome = _primeiro(u)
+    if (c.referencia or "").startswith("fim_de_ano:"):      # layout de aviso próprio (Natal + Ano Novo)
+        from comunicados import fim_de_ano as F
+        ano = int(c.referencia.split(":")[1])
+        return F.html(ano, nome), F.texto(ano, nome)
     if c.modelo:
         m = importlib.import_module(f"comunicados.{c.modelo}")
         return m.html(nome), m.texto(nome)
