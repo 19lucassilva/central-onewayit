@@ -252,6 +252,40 @@ _MIDIAS = {"imageMessage": ("image", "image/jpeg", "[imagem]"), "audioMessage": 
            "stickerMessage": ("sticker", "image/webp", "[figurinha]")}
 
 
+def _fone_vcard(vcard: str) -> str:
+    """Telefone do vCard (prefere o waid do WhatsApp): "+55 31 99784-4092" → "(31) 99784-4092"."""
+    m = re.search(r"waid=(\d+)", vcard or "") or re.search(r"TEL[^:]*:([+\d ()-]+)", vcard or "")
+    if not m:
+        return ""
+    d = re.sub(r"\D", "", m.group(1))
+    if d.startswith("55") and len(d) in (12, 13):
+        d = d[2:]
+    if len(d) == 11:
+        return f"({d[:2]}) {d[2:7]}-{d[7:]}"
+    if len(d) == 10:
+        return f"({d[:2]}) {d[2:6]}-{d[6:]}"
+    return m.group(1).strip()
+
+
+def _contato_ou_local(msg: dict) -> str:
+    """contactMessage / contactsArrayMessage / locationMessage → texto para a conversa (antes eram descartados)."""
+    if msg.get("contactMessage"):
+        c = msg["contactMessage"]
+        fone = _fone_vcard(c.get("vcard"))
+        return f"📇 Contato: {c.get('displayName') or 'sem nome'}" + (f" · {fone}" if fone else "")
+    if msg.get("contactsArrayMessage"):
+        lista = msg["contactsArrayMessage"].get("contacts") or []
+        linhas = [f"• {c.get('displayName') or 'sem nome'}" + (f" · {_fone_vcard(c.get('vcard'))}" if _fone_vcard(c.get("vcard")) else "")
+                  for c in lista]
+        return f"📇 {len(lista)} contatos:\n" + "\n".join(linhas) if linhas else ""
+    loc = msg.get("locationMessage") or msg.get("liveLocationMessage")
+    if loc and loc.get("degreesLatitude") is not None:
+        lat, lng = loc.get("degreesLatitude"), loc.get("degreesLongitude")
+        nome = " · ".join(x for x in (loc.get("name"), loc.get("address")) if x)
+        return f"📍 Localização{': ' + nome if nome else ''}\nhttps://maps.google.com/?q={lat},{lng}"
+    return ""
+
+
 def ler_webhook(body: dict) -> list[dict]:
     """Normaliza o webhook da Evolution: [{telefone, nome, texto, legenda, tipo, midia, wa_id, from_me, evento}].
     `texto` é o que o bot lê (mídia sem legenda vira "[áudio]"); `legenda` é o texto real. Grupos e status ficam de fora."""
@@ -286,6 +320,8 @@ def ler_webhook(body: dict) -> list[dict]:
                          "ref": None if b64 else {"key": {"id": key.get("id"), "fromMe": bool(key.get("fromMe")), "remoteJid": key.get("remoteJid")},
                                                   "message": original}}
                 break
+        if tipo == "text" and not legenda:
+            legenda = _contato_ou_local(msg)          # cartão de contato e localização viram texto legível
         texto = legenda or rot
         if not texto:
             continue
