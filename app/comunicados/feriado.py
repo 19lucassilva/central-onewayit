@@ -5,12 +5,13 @@ from datetime import date
 from fechamento import nome_feriado
 
 SEMANA = ["segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo"]
-# segunda linha do título ("Sem expediente / no Carnaval") e o assunto do e-mail
-TITULO = {"Carnaval": "no Carnaval", "Sexta-feira Santa": "na Sexta-feira Santa", "Tiradentes": "no Tiradentes",
-          "Dia do Trabalho": "no Dia do Trabalho", "Corpus Christi": "no Corpus Christi", "Assunção de Nossa Senhora": "no feriado de 15/08",
-          "Independência do Brasil": "na Independência", "Nossa Senhora Aparecida": "no feriado de 12/10", "Finados": "no Finados",
-          "Proclamação da República": "na Proclamação da República", "Dia da Consciência Negra": "na Consciência Negra",
-          "Imaculada Conceição": "no feriado de 08/12"}
+# nome do feriado com o artigo certo (título da arte, assunto e WhatsApp)
+COM_ARTIGO = {"Carnaval": "Feriado de Carnaval", "Sexta-feira Santa": "Feriado da Sexta-feira Santa", "Tiradentes": "Feriado de Tiradentes",
+              "Dia do Trabalho": "Feriado do Dia do Trabalho", "Corpus Christi": "Feriado de Corpus Christi",
+              "Assunção de Nossa Senhora": "Feriado de Nossa Senhora da Assunção", "Independência do Brasil": "Feriado da Independência",
+              "Nossa Senhora Aparecida": "Feriado de Nossa Senhora Aparecida", "Finados": "Feriado de Finados",
+              "Proclamação da República": "Feriado da Proclamação da República", "Dia da Consciência Negra": "Feriado da Consciência Negra",
+              "Imaculada Conceição": "Feriado da Imaculada Conceição"}
 
 
 def bloco(d0: date) -> list[date]:
@@ -22,12 +23,17 @@ def nome(dias: list[date]) -> str:
     return nome_feriado(dias[0]).replace("Confraternização Universal (Ano Novo)", "Ano Novo")
 
 
+def titulo1(dias: list[date]) -> str:
+    return COM_ARTIGO.get(nome(dias), f"Feriado de {nome(dias)}")
+
+
 def titulo2(dias: list[date]) -> str:
-    return TITULO.get(nome(dias), "no feriado")
+    return f"Sem expediente em {_datas(dias)}"
 
 
 def assunto(dias: list[date]) -> str:
-    return f"Sem expediente {titulo2(dias)}"
+    """Assunto do e-mail e título no WhatsApp: "Feriado de Carnaval: sem expediente em 08 e 09/02"."""
+    return f"{titulo1(dias)}: sem expediente em {_datas(dias)}"
 
 
 def _semana(dias):
@@ -49,7 +55,7 @@ def html(d0: date, nome_pessoa: str = "") -> str:
     n = nome(dias)
     quando_txt = f"{_semana(dias).lower()}, {_datas(dias)}"
     return L.pagina(
-        nome=nome_pessoa, titulo1="Sem expediente", titulo2=titulo2(dias),
+        nome=nome_pessoa, titulo1=titulo1(dias), titulo2=titulo2(dias),
         texto=f"Por conta do feriado de {L.b(n)}, a OneWay IT não terá expediente na {quando_txt}." if len(dias) == 1 else
               f"Por conta do feriado de {L.b(n)}, a OneWay IT não terá expediente na {quando_txt}.",
         antes=("Sem expediente", _datas(dias)), depois=("Atendimento normal", f"a partir de {volta:%d/%m}"),
@@ -63,7 +69,7 @@ def texto(d0: date, nome_pessoa: str = "") -> str:
     from comunicados import layout as L, proximo_util
     dias = bloco(d0); volta = proximo_util(dias[-1])
     return "\n".join([f"Olá, {nome_pessoa}! Tudo bem?" if nome_pessoa else "Olá! Tudo bem?", "",
-                      f"AVISO IMPORTANTE: sem expediente {titulo2(dias)}",
+                      f"AVISO IMPORTANTE: {assunto(dias)}",
                       f"Por conta do feriado de {nome(dias)}, a OneWay IT não terá expediente na {_semana(dias).lower()}, {_datas(dias)}.",
                       f"Atendimento normal a partir de {SEMANA[volta.weekday()]}, {volta:%d/%m}.", "",
                       "Em caso de urgência:", *(f"- {a}: {t}" for a, t in L.URGENCIA),

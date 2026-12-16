@@ -86,7 +86,7 @@ def pagina(*, nome: str, titulo1: str, titulo2: str, texto: str, etiqueta: str =
   <div style="margin-top:18px"><span style="display:inline-block;padding:7px 16px;border-radius:999px;background:{AZUL_CLARO};border:1px solid {AZUL_BORDA};
    font:700 12px {FONTE};letter-spacing:.06em;color:{AZUL}">&#9679;&nbsp; {escape(etiqueta).upper()}</span></div>
   <div style="margin-top:22px;font:14px/1.6 {FONTE};color:{APOIO}">{ola}</div>
-  <div class="titulo" style="margin-top:6px;font:700 40px/1.12 {FONTE};color:{TINTA};letter-spacing:-.02em">{escape(titulo1)}<br><span style="color:{AZUL}">{escape(titulo2)}</span></div>
+  <div class="titulo" style="margin-top:6px;font:700 {40 if max(len(titulo1), len(titulo2)) <= 24 else 34}px/1.12 {FONTE};color:{TINTA};letter-spacing:-.02em">{escape(titulo1)}<br><span style="color:{AZUL}">{escape(titulo2)}</span></div>
   <div style="margin-top:14px;font:16px/1.6 {FONTE};color:{APOIO}">{texto}</div>
   {f'<div style="margin-top:18px">{acao}</div>' if acao else ''}
 </td></tr>

@@ -139,9 +139,12 @@ def gerar_feriados(db, ano: int | None = None) -> int:
         if db.query(Comunicado).filter(Comunicado.referencia == ref).first():
             continue
         assunto, titulo, corpo = texto_fim_de_ano(dias, ano_novo) if fim_de_ano else texto_feriado(dias)
-        if not fim_de_ano:
+        if fim_de_ano:
+            from comunicados import fim_de_ano as FA
+            assunto = titulo = FA.assunto(dias[0].year)
+        else:
             from comunicados import feriado as FE
-            assunto = FE.assunto(dias)                    # assunto = título do layout ("Sem expediente no Carnaval")
+            assunto = titulo = FE.assunto(dias)          # "Feriado de Carnaval: sem expediente em 08 e 09/02"
         db.add(Comunicado(tipo="feriado", referencia=ref, assunto=assunto, titulo=titulo, rotulo=("Comunicado · fim de ano" if fim_de_ano else "Comunicado · feriado"), corpo=corpo,
                           botao_texto="Abrir a Central", botao_link="https://atendimento.onewayit.com.br",
                           enviar_em=brasilia_para_utc(envio, HORA_ENVIO), situacao="rascunho"))
@@ -284,8 +287,8 @@ EMOJI_FERIADO = {"Natal": "🎄", "Ano Novo": "🥂", "Carnaval": "🎭", "Sexta
 def _emoji_titulo(c: Comunicado) -> str:
     if (c.referencia or "").startswith("fim_de_ano"):
         return "🎄✨"
-    nome = (c.titulo or "").split(":")[0].strip()
-    return EMOJI_FERIADO.get(nome, "📢")
+    t = c.titulo or ""
+    return next((e for n, e in sorted(EMOJI_FERIADO.items(), key=lambda x: -len(x[0])) if n in t), "📢")
 
 
 def enfeitar_whatsapp(t: str, c: Comunicado) -> str:

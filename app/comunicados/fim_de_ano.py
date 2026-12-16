@@ -71,7 +71,7 @@ def html(ano: int, nome: str = "") -> str:
     r = resumo(ano)
     quando = "".join(L.linha_quando(_semana(bl), _dias(bl)) for bl in (r["natal"], r["novo"]))
     urg = L.lista_urgencia(["Chamados abertos no feriado são tratados no retorno.", f"Atendimento normal: {L.b(r['normal_longo'])}."])
-    return L.pagina(nome=nome, titulo1="Sem expediente", titulo2="no fim de ano",
+    return L.pagina(nome=nome, titulo1="Festas de fim de ano", titulo2=f"Sem expediente em {r['sem']}",
                     texto=f"Nas festas de fim de ano, a OneWay IT não terá expediente em {r['extenso']}.",
                     antes=("Sem expediente", r["sem"]), depois=("Atendimento normal", r["normal_curto"]),
                     quando=quando, urgencia=urg, fecho=L.CANAIS + f"<br><br>{L.b('Boas festas e um feliz Ano Novo!')}")
@@ -80,7 +80,7 @@ def html(ano: int, nome: str = "") -> str:
 def texto(ano: int, nome: str = "") -> str:
     r = resumo(ano)
     linhas = [f"Olá, {nome}! Tudo bem?" if nome else "Olá! Tudo bem?", "",
-              "AVISO IMPORTANTE: sem expediente no fim de ano",
+              f"AVISO IMPORTANTE: {assunto(ano)}",
               f"Nas festas de fim de ano, a OneWay IT não terá expediente em {r['extenso']}.", "",
               f"Sem expediente: {r['sem']}", f"Atendimento normal: {r['normal_curto']}", "",
               "Quando:", f"- {_semana(r['natal'])}, {_dias(r['natal'])}", f"- {_semana(r['novo'])}, {_dias(r['novo'])}", "",
@@ -89,3 +89,8 @@ def texto(ano: int, nome: str = "") -> str:
               f"Dúvidas? Fale com a gente no WhatsApp: {WHATS}", "", "Boas festas e um feliz Ano Novo!", "",
               "OneWay IT Tecnologia · sac@onewayit.com.br · WhatsApp (31) 9653-5199"]
     return "\n".join(linhas)
+
+
+def assunto(ano: int) -> str:
+    """Assunto do e-mail e título no WhatsApp: "Festas de fim de ano: sem expediente em 24, 25, 31/12 e 01/01"."""
+    return f"Festas de fim de ano: sem expediente em {resumo(ano)['sem']}"
