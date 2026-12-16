@@ -10,6 +10,7 @@ WHATS = "https://wa.me/553196535199"
 URGENCIA = [("Lucas", "(31) 97189-6302"), ("Élcio", "(31) 99753-8373")]
 AZUL, AZUL_CLARO, AZUL_BORDA, TINTA, APOIO, FRACA, LINHA, FUNDO = ("#0076CE", "#EEF5FC", "#B9D6F2", "#12212C", "#4A5B68",
                                                                     "#6B7C89", "#E3E6EA", "#F5F7FA")
+LARANJA, LARANJA_CLARO, LARANJA_BORDA, LARANJA_TEXTO = "#E85A24", "#FDF1EA", "#F6C9AE", "#C9471A"   # etiqueta de aviso
 FONTE = "Poppins,'Segoe UI',Helvetica,Arial,sans-serif"
 
 
@@ -63,8 +64,7 @@ def pagina(*, nome: str, titulo1: str, titulo2: str, texto: str, etiqueta: str =
     ola = f"Olá, {escape(nome)}! Tudo bem?" if nome else "Olá! Tudo bem?"
     faixa = ""
     if antes and depois:
-        faixa = f"""<tr><td class="pad" style="padding:22px 36px 0">
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
+        faixa = f"""<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:26px"><tr>
     <td class="col caixa" width="46%" style="width:46%;vertical-align:top;border:1px solid {LINHA};border-radius:14px;padding:16px 18px">
       <div style="font:700 11.5px {FONTE};letter-spacing:.06em;color:{FRACA}">{escape(antes[0]).upper()}</div>
       <div style="margin-top:6px;font:700 19px {FONTE};color:{TINTA}">{antes[1]}</div></td>
@@ -72,49 +72,50 @@ def pagina(*, nome: str, titulo1: str, titulo2: str, texto: str, etiqueta: str =
     <td class="col caixa" width="46%" style="width:46%;vertical-align:top;border:2px solid {AZUL_BORDA};background:{AZUL_CLARO};border-radius:14px;padding:15px 18px">
       <div style="font:700 11.5px {FONTE};letter-spacing:.06em;color:{AZUL}">{escape(depois[0]).upper()}</div>
       <div style="margin-top:6px;font:700 19px {FONTE};color:{AZUL}">{depois[1]}</div></td>
-  </tr></table>
-</td></tr>"""
+  </tr></table>"""
     acao = ""
     if botao:
         acao = botao_cheio(botao[0], botao[1], AZUL)
-    cartoes = ""
-    if quando or urgencia:
-        c1 = f"""<td class="col caixa" width="47%" style="width:47%;vertical-align:top;border:1px solid {LINHA};border-radius:16px;padding:18px 20px">{_cartao("com-calendario.png", "Quando", quando)}</td>""" if quando else ""
-        c2 = f"""<td class="col caixa" width="47%" style="width:47%;vertical-align:top;border:1px solid {LINHA};border-radius:16px;padding:18px 20px">{_cartao("com-conversa.png", "Em caso de urgência", urgencia)}</td>""" if urgencia else ""
-        meio = '<td class="col-esp" width="6%" style="width:6%">&nbsp;</td>' if c1 and c2 else ""
-        cartoes = f"""<tr><td class="pad" style="padding:22px 36px 0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>{c1}{meio}{c2}</tr></table></td></tr>"""
+    def card(arquivo, titulo, miolo, topo):
+        return (f"""<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:{topo}px"><tr>"""
+                f"""<td class="caixa" style="vertical-align:top;border:1px solid {LINHA};border-radius:16px;padding:22px 24px">{_cartao(arquivo, titulo, miolo)}</td></tr></table>""")
+    direita = (card("com-calendario.png", "Quando", quando, 0) if quando else "") + \
+              (card("com-conversa.png", "Em caso de urgência", urgencia, 18 if quando else 0) if urgencia else "")
+    tam = 46 if max(len(titulo1), len(titulo2)) <= 22 else 38
+    esquerda = f"""
+  <img src="{S.APP_URL}/static/ow-logo.png?v=2" alt="OneWay IT Tecnologia" width="172" height="120" style="display:block;width:172px;height:120px;border:0">
+  <table role="presentation" cellpadding="0" cellspacing="0" style="margin-top:20px;border-collapse:separate"><tr>
+    <td bgcolor="{LARANJA_CLARO}" style="background:{LARANJA_CLARO};border:1px solid {LARANJA_BORDA};border-radius:999px;padding:8px 18px;
+      font:700 13px {FONTE};letter-spacing:.06em;color:{LARANJA_TEXTO}"><span style="color:{LARANJA}">&#9679;</span>&nbsp; {escape(etiqueta).upper()}</td></tr></table>
+  <div style="margin-top:24px;font:15px/1.6 {FONTE};color:{APOIO}">{ola}</div>
+  <div class="titulo" style="margin-top:6px;font:700 {tam}px/1.1 {FONTE};color:{TINTA};letter-spacing:-.02em">{escape(titulo1)}<br><span style="color:{AZUL}">{escape(titulo2)}</span></div>
+  <div style="margin-top:16px;font:17px/1.6 {FONTE};color:{APOIO}">{texto}</div>
+  {f'<div style="margin-top:18px">{acao}</div>' if acao else ''}
+  {faixa}
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:16px;background:{FUNDO};border-radius:14px"><tr>
+    <td class="col" style="padding:14px 18px;font:16px {FONTE};color:{APOIO}">Dúvidas? Fale com a gente:</td>
+    <td class="col" align="right" style="padding:10px 12px"><table role="presentation" cellpadding="0" cellspacing="0" align="right"><tr><td>{botao_cheio("Falar no WhatsApp", WHATS, "#25D366", "wa-icone.png")}</td></tr></table></td>
+  </tr></table>"""
     return f"""<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light only"><meta name="supported-color-schemes" content="light"><title>{escape(titulo1)} {escape(titulo2)}</title>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-@media (max-width:620px){{ .col{{display:block!important;width:100%!important}} .col-esp{{display:none!important}} .pad{{padding-left:22px!important;padding-right:22px!important}}
- .titulo{{font-size:32px!important}} .seta{{display:none!important}} .caixa{{margin-bottom:10px}} }}
+@media (max-width:760px){{ .col{{display:block!important;width:100%!important}} .pad{{padding-left:22px!important;padding-right:22px!important}}
+ .lado{{padding:0 22px 10px!important}} .titulo{{font-size:32px!important}} .seta{{display:none!important}} .caixa{{margin-bottom:10px}} }}
 </style></head>
 <body style="margin:0;padding:0;background:{FUNDO}">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:{FUNDO}"><tr><td align="center" style="padding:28px 12px">
-<table role="presentation" width="680" cellpadding="0" cellspacing="0" style="width:100%;max-width:680px;background:#ffffff;border:1px solid {LINHA};border-radius:18px;overflow:hidden">
-
-<tr><td class="pad" style="padding:30px 36px 0">
-  <img src="{S.APP_URL}/static/ow-logo.png?v=2" alt="OneWay IT Tecnologia" height="64" style="display:block;height:64px;width:auto;border:0">
-  <div style="margin-top:18px"><span style="display:inline-block;padding:7px 16px;border-radius:999px;background:{AZUL_CLARO};border:1px solid {AZUL_BORDA};
-   font:700 12px {FONTE};letter-spacing:.06em;color:{AZUL}">&#9679;&nbsp; {escape(etiqueta).upper()}</span></div>
-  <div style="margin-top:22px;font:14px/1.6 {FONTE};color:{APOIO}">{ola}</div>
-  <div class="titulo" style="margin-top:6px;font:700 {40 if max(len(titulo1), len(titulo2)) <= 24 else 34}px/1.12 {FONTE};color:{TINTA};letter-spacing:-.02em">{escape(titulo1)}<br><span style="color:{AZUL}">{escape(titulo2)}</span></div>
-  <div style="margin-top:14px;font:16px/1.6 {FONTE};color:{APOIO}">{texto}</div>
-  {f'<div style="margin-top:18px">{acao}</div>' if acao else ''}
-</td></tr>
-{faixa}
-<tr><td class="pad" style="padding:14px 36px 0">
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:{FUNDO};border-radius:14px"><tr>
-    <td class="col" style="padding:14px 18px;font:16px {FONTE};color:{APOIO}">Dúvidas? Fale com a gente:</td>
-    <td class="col" align="right" style="padding:10px 12px"><table role="presentation" cellpadding="0" cellspacing="0" align="right"><tr><td>{botao_cheio("Falar no WhatsApp", WHATS, "#25D366", "wa-icone.png")}</td></tr></table></td>
-  </tr></table>
-</td></tr>
-{cartoes}
-{f'<tr><td class="pad" style="padding:22px 36px 0;font:14px/1.6 {FONTE};color:{APOIO}">{fecho}</td></tr>' if fecho else ''}
-<tr><td style="padding:28px 0 0"></td></tr>
-<tr><td class="pad" style="padding:18px 36px;border-top:1px solid {LINHA};font:13px/1.6 {FONTE};color:{FRACA}">
-  <b style="color:{APOIO}">OneWay IT Tecnologia</b> &bull; Tecnologia que impulsiona seu negócio<br>
+<!-- formato do modelo (2240 × 1386): cartão largo em duas colunas -->
+<table role="presentation" width="1120" cellpadding="0" cellspacing="0" style="width:100%;max-width:1120px;background:#ffffff;border:1px solid {LINHA};border-radius:22px;overflow:hidden">
+<tr>
+  <td class="col pad" width="640" style="width:640px;vertical-align:top;padding:48px 32px 36px 56px">{esquerda}
+  </td>
+  <td class="col lado" width="480" style="width:480px;vertical-align:top;padding:48px 56px 36px 8px">{direita}</td>
+</tr>
+{f'<tr><td class="pad" colspan="2" style="padding:4px 56px 0;font:15px/1.6 {FONTE};color:{APOIO}">{fecho}</td></tr>' if fecho else ''}
+<tr><td colspan="2" style="padding:30px 0 0"></td></tr>
+<tr><td class="pad" colspan="2" style="padding:20px 56px;border-top:1px solid {LINHA};font:14px/1.6 {FONTE};color:{FRACA}">
+  <b style="color:{APOIO}">OneWay IT Tecnologia</b> &bull; Tecnologia que impulsiona seu negócio &nbsp;&middot;&nbsp;
   <a href="mailto:sac@onewayit.com.br" style="color:{FRACA};text-decoration:none">sac@onewayit.com.br</a> &bull;
   <a href="{WHATS}" style="color:{FRACA};text-decoration:none">WhatsApp (31) 9653-5199</a> &bull;
   <a href="https://onewayit.com.br" style="color:{FRACA};text-decoration:none">onewayit.com.br</a>
