@@ -13,9 +13,25 @@ AZUL, AZUL_CLARO, AZUL_BORDA, TINTA, APOIO, FRACA, LINHA, FUNDO = ("#0076CE", "#
 FONTE = "Poppins,'Segoe UI',Helvetica,Arial,sans-serif"
 
 
-def _icone(emoji: str) -> str:
-    return (f"<td width='44' style='width:44px;vertical-align:middle'><div style='width:40px;height:40px;line-height:40px;border-radius:11px;"
-            f"background:{TINTA};text-align:center;font-size:19px'>{emoji}</div></td>")
+def _img(nome: str, px: int, alt: str = "") -> str:
+    """Ícone em PNG (o Outlook ignora border-radius/altura de <div>, então círculos e quadrados viram imagem)."""
+    return (f"<img src='{S.APP_URL}/static/{nome}?v=1' width='{px}' height='{px}' alt='{alt}' "
+            f"style='display:block;width:{px}px;height:{px}px;border:0;outline:none'>")
+
+
+def _icone(arquivo: str) -> str:
+    return f"<td width='40' style='width:40px;vertical-align:middle'>{_img(arquivo, 40)}</td>"
+
+
+def botao_cheio(texto: str, link: str, cor: str, icone: str = "") -> str:
+    """Botão "à prova de Outlook": tabela com bgcolor na célula, link no texto e ícone em célula própria."""
+    ic = (f"<td style='padding:0 8px 0 0;vertical-align:middle'><a href='{link}' style='text-decoration:none'>{_img(icone, 22)}</a></td>"
+          if icone else "")
+    return (f"<table role='presentation' cellpadding='0' cellspacing='0' style='border-collapse:separate'><tr>"
+            f"<td bgcolor='{cor}' style='background:{cor};border-radius:12px;padding:11px 20px;mso-padding-alt:11px 20px'>"
+            f"<table role='presentation' cellpadding='0' cellspacing='0'><tr>{ic}"
+            f"<td style='vertical-align:middle'><a href='{link}' style='color:#ffffff;font:700 15px {FONTE};text-decoration:none;white-space:nowrap'>"
+            f"{escape(texto)}&nbsp;&nbsp;&rsaquo;</a></td></tr></table></td></tr></table>")
 
 
 def _cartao(emoji: str, titulo: str, miolo: str) -> str:
@@ -36,8 +52,7 @@ def b(txt: str) -> str:
 def lista_urgencia(extras: list[str]) -> str:
     itens = [f"{escape(n)}: {b(t)}" for n, t in URGENCIA] + extras
     return "<table role='presentation' width='100%' cellpadding='0' cellspacing='0'>" + "".join(
-        f"<tr><td width='34' style='width:34px;padding:7px 0;vertical-align:top'><div style='width:24px;height:24px;line-height:24px;border-radius:50%;"
-        f"background:{AZUL_CLARO};color:{AZUL};font:700 12px {FONTE};text-align:center'>{i}</div></td>"
+        f"<tr><td width='34' style='width:34px;padding:7px 0;vertical-align:top'>{_img(f'com-num-{i}.png', 24, str(i))}</td>"
         f"<td style='padding:7px 0;font:14px/1.5 {FONTE};color:{APOIO}'>{txt}</td></tr>" for i, txt in enumerate(itens, start=1)) + "</table>"
 
 
@@ -53,8 +68,7 @@ def pagina(*, nome: str, titulo1: str, titulo2: str, texto: str, etiqueta: str =
     <td class="col caixa" width="46%" style="width:46%;vertical-align:top;border:1px solid {LINHA};border-radius:14px;padding:16px 18px">
       <div style="font:700 11.5px {FONTE};letter-spacing:.06em;color:{FRACA}">{escape(antes[0]).upper()}</div>
       <div style="margin-top:6px;font:700 19px {FONTE};color:{TINTA}">{antes[1]}</div></td>
-    <td class="col seta" width="8%" align="center" style="width:8%;vertical-align:middle"><div style="width:36px;height:36px;line-height:36px;border-radius:50%;background:{TINTA};
-      color:#ffffff;font:700 18px {FONTE};text-align:center">&rarr;</div></td>
+    <td class="col seta" width="8%" align="center" style="width:8%;vertical-align:middle">{_img("com-seta.png", 36, "→").replace("display:block", "display:inline-block")}</td>
     <td class="col caixa" width="46%" style="width:46%;vertical-align:top;border:2px solid {AZUL_BORDA};background:{AZUL_CLARO};border-radius:14px;padding:15px 18px">
       <div style="font:700 11.5px {FONTE};letter-spacing:.06em;color:{AZUL}">{escape(depois[0]).upper()}</div>
       <div style="margin-top:6px;font:700 19px {FONTE};color:{AZUL}">{depois[1]}</div></td>
@@ -62,12 +76,11 @@ def pagina(*, nome: str, titulo1: str, titulo2: str, texto: str, etiqueta: str =
 </td></tr>"""
     acao = ""
     if botao:
-        acao = (f"""<a href="{botao[1]}" style="display:inline-block;background:{AZUL};color:#ffffff;font:700 15px {FONTE};text-decoration:none;
-      padding:12px 22px;border-radius:12px;margin:0 8px 8px 0">{escape(botao[0])} &nbsp;&rsaquo;</a>""")
+        acao = botao_cheio(botao[0], botao[1], AZUL)
     cartoes = ""
     if quando or urgencia:
-        c1 = f"""<td class="col caixa" width="47%" style="width:47%;vertical-align:top;border:1px solid {LINHA};border-radius:16px;padding:18px 20px">{_cartao("&#128197;", "Quando", quando)}</td>""" if quando else ""
-        c2 = f"""<td class="col caixa" width="47%" style="width:47%;vertical-align:top;border:1px solid {LINHA};border-radius:16px;padding:18px 20px">{_cartao("&#128172;", "Em caso de urgência", urgencia)}</td>""" if urgencia else ""
+        c1 = f"""<td class="col caixa" width="47%" style="width:47%;vertical-align:top;border:1px solid {LINHA};border-radius:16px;padding:18px 20px">{_cartao("com-calendario.png", "Quando", quando)}</td>""" if quando else ""
+        c2 = f"""<td class="col caixa" width="47%" style="width:47%;vertical-align:top;border:1px solid {LINHA};border-radius:16px;padding:18px 20px">{_cartao("com-conversa.png", "Em caso de urgência", urgencia)}</td>""" if urgencia else ""
         meio = '<td class="col-esp" width="6%" style="width:6%">&nbsp;</td>' if c1 and c2 else ""
         cartoes = f"""<tr><td class="pad" style="padding:22px 36px 0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>{c1}{meio}{c2}</tr></table></td></tr>"""
     return f"""<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -94,9 +107,7 @@ def pagina(*, nome: str, titulo1: str, titulo2: str, texto: str, etiqueta: str =
 <tr><td class="pad" style="padding:14px 36px 0">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:{FUNDO};border-radius:14px"><tr>
     <td class="col" style="padding:14px 18px;font:16px {FONTE};color:{APOIO}">Dúvidas? Fale com a gente:</td>
-    <td class="col" align="right" style="padding:10px 12px"><a href="{WHATS}" style="display:inline-block;background:#25D366;color:#ffffff;font:700 15px {FONTE};
-      text-decoration:none;padding:11px 22px;border-radius:12px"><img src="{S.APP_URL}/static/wa-icone.png" alt="" width="22" height="22"
-      style="display:inline-block;width:22px;height:22px;border:0;vertical-align:middle;margin-right:8px"><span style="vertical-align:middle">Falar no WhatsApp &nbsp;&rsaquo;</span></a></td>
+    <td class="col" align="right" style="padding:10px 12px"><table role="presentation" cellpadding="0" cellspacing="0" align="right"><tr><td>{botao_cheio("Falar no WhatsApp", WHATS, "#25D366", "wa-icone.png")}</td></tr></table></td>
   </tr></table>
 </td></tr>
 {cartoes}
