@@ -922,7 +922,7 @@ def marcar_nao_entregue(corpo: str, assunto: str = "") -> int:
     detalhe = f"NÃO ENTREGUE · {cod.group(1).strip() if cod else 'aviso de não entrega do Microsoft 365'}"[:500]
     mid = re.search(r"Message-ID:\s*(<[^>\s]+>)", corpo, re.I)
     para = re.findall(r"[\w.+-]+@[\w-]+\.[\w.-]+", corpo.split("Original message headers")[0])
-    para = [x.lower() for x in para if not x.lower().startswith(("microsoftexchange", "postmaster", "suporte@"))]
+    para = [x.lower() for x in para if not x.lower().startswith(("microsoftexchange", "postmaster", "suporte@", "sac@"))]
     db = SessionLocal()
     try:
         q = db.query(EnvioEmail).filter(EnvioEmail.status == "enviado")

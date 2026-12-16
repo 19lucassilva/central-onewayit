@@ -94,7 +94,7 @@
   <div class="cartao"><h3>Prazos de atendimento</h3>
     {% for n in ['critica','alta','media','baixa'] %}<div class="kv"><span><span class="prio p-{{ n }}">{{ PRIORIDADE_LABEL[n] }}</span></span><span>{{ sla[n][0]|horas }} / {{ sla[n][1]|horas }}</span></div>{% endfor %}
     <div class="mini">primeira resposta / solução. A prioridade combina a urgência que você informa com o impacto avaliado pela equipe.</div></div>
-  <div class="cartao"><h3>Prefere outro canal?</h3><div><b>E-mail</b><br><span class="mini">suporte@onewayit.com.br</span></div><div class="mini">Seja qual for o canal, o chamado aparece aqui com o mesmo número.</div></div>
+  <div class="cartao"><h3>Prefere outro canal?</h3><div><b>E-mail</b><br><span class="mini">sac@onewayit.com.br</span></div><div class="mini">Seja qual for o canal, o chamado aparece aqui com o mesmo número.</div></div>
 </aside>
 </div>
 <script>window.SERVICOS = {{ servicos|tojson }};</script>

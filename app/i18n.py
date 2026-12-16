@@ -73,7 +73,7 @@ TRAD = {
     "Tecnologia que impulsiona seu negócio": ("Technology that drives your business", "Tecnología que impulsa su negocio"),
     "TI gerenciada com segurança, estabilidade e previsibilidade": (
         "Managed IT with security, stability and predictability", "TI gestionada con seguridad, estabilidad y previsibilidad"),
-    "Atendimento também por suporte@onewayit.com.br": ("Support also via suporte@onewayit.com.br", "Atención también por suporte@onewayit.com.br"),
+    "Atendimento também por sac@onewayit.com.br": ("Support also via sac@onewayit.com.br", "Atención también por sac@onewayit.com.br"),
     # ---- portal do cliente
     "Chamados da empresa": ("Company tickets", "Tickets de la empresa"), "Abrir chamado": ("Open ticket", "Abrir ticket"),
     # ---- Sobre e guia
@@ -126,8 +126,8 @@ TRAD = {
         "Open, follow and talk to the OneWay IT team in one place, with the service deadline in sight.",
         "Abre, sigue y conversa con el equipo de OneWay IT en un solo lugar, con el plazo de atención a la vista."),
     "Qualquer canal": ("Any channel", "Cualquier canal"),
-    "Portal ou e-mail para o suporte@: tudo vira o mesmo chamado.": ("Portal or email to suporte@: everything becomes the same ticket.",
-                                                                  "Portal o correo a suporte@: todo se vuelve el mismo ticket."),
+    "Portal ou e-mail para o sac@: tudo vira o mesmo chamado.": ("Portal or email to sac@: everything becomes the same ticket.",
+                                                                  "Portal o correo a sac@: todo se vuelve el mismo ticket."),
     "Prazo à vista": ("Deadline in sight", "Plazo a la vista"),
     "SLA de resposta e solução em cada chamado.": ("Response and resolution SLA on every ticket.", "SLA de respuesta y solución en cada ticket."),
     "Histórico completo": ("Full history", "Historial completo"),

@@ -467,7 +467,7 @@ def entrar(request: Request, email: str = Form(...), senha: str = Form(...), db:
                   ip=_ip(request), email=ident, detalhe={"login informado": ident})
         return render(request, "entrar.html", aviso="", erro=(
             "Não encontramos esse usuário ou e-mail. Use o e-mail corporativo ou o usuário informado pela OneWay IT." if not u else
-            "Esta conta está desativada. Fale com a OneWay IT pelo suporte@onewayit.com.br." if not u.ativo else
+            "Esta conta está desativada. Fale com a OneWay IT pelo sac@onewayit.com.br." if not u.ativo else
             "Senha incorreta. Se não lembrar, use “esqueci minha senha”."))
     if temporaria:
         S.marcar_troca_senha(u, exigir=True); db.commit()
@@ -507,10 +507,10 @@ def esqueci(request: Request, email: str = Form(...), db: Session = Depends(get_
     if not u:
         return render(request, "entrar.html", aviso="", erro="Não encontramos esse usuário ou e-mail. Use o e-mail corporativo ou o usuário informado pela OneWay IT.")
     if not u.ativo:
-        return render(request, "entrar.html", aviso="", erro="Esta conta está desativada. Fale com a OneWay IT pelo suporte@onewayit.com.br.")
+        return render(request, "entrar.html", aviso="", erro="Esta conta está desativada. Fale com a OneWay IT pelo sac@onewayit.com.br.")
     if not u.email or u.email.endswith("@importado.local"):   # veio do GLPI sem e-mail: a senha não teria para onde ir
         return render(request, "entrar.html", aviso="", erro="Esta conta não tem e-mail cadastrado, então não conseguimos enviar a senha. "
-                                                              "Fale com a OneWay IT pelo suporte@onewayit.com.br para redefinir.")
+                                                              "Fale com a OneWay IT pelo sac@onewayit.com.br para redefinir.")
     temp = S.gerar_senha_temporaria(u)
     if temp:
         db.commit()

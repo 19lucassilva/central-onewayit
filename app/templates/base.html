@@ -229,7 +229,7 @@
     {% block conteudo_cliente %}{{ self.conteudo() }}{% endblock %}</main>
   <footer class="rodape">
     <span>OneWay IT · {{ t('Tecnologia que impulsiona seu negócio') }}</span>
-    <span>{{ t('Atendimento também por suporte@onewayit.com.br') }}</span>
+    <span>{{ t('Atendimento também por sac@onewayit.com.br') }}</span>
   </footer>
   {% if u %}
   <nav class="barra-inferior barra-cliente" aria-label="{{ t('Navegação principal') }}">
@@ -249,7 +249,7 @@
   <p class="mini">{{ t('Sistema de chamados, inventário, acesso remoto e licenças da OneWay IT para o atendimento aos clientes.') }}</p>
   <div class="sobre-novidades"><div class="topo-tit">{{ t('Novidades') }}</div>
     {% for d, txt in NOVIDADES %}{% if loop.first or d != loop.previtem[0] %}<div class="sobre-ver">{{ t('Versão') }} {{ VERSOES[d] }} · {{ d }}{% if loop.first %} <span class="etiqueta ok">{{ t('atual') }}</span>{% endif %}</div>{% endif %}<div class="sobre-item"><span>{{ txt }}</span></div>{% endfor %}</div>
-  <p class="mini">{{ t('Suporte') }}: suporte@onewayit.com.br · OneWay IT</p>
+  <p class="mini">{{ t('Suporte') }}: sac@onewayit.com.br · OneWay IT</p>
 </dialog>
 {% if interno %}
 <div class="paleta" id="paleta" hidden>
