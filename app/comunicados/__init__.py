@@ -70,7 +70,9 @@ def calendario(anos=(2026, 2027)) -> list[dict]:
 
 
 def texto_feriado(dias: list[date]) -> tuple[str, str, str]:
-    nome = nome_feriado(dias[0]).replace("Confraternização Universal (Ano Novo)", "Ano Novo")
+    # bloco com véspera (24+25/12, 31/12+01/01): o comunicado leva o nome da festa, não da véspera
+    nome = nome_feriado(dias[0]).replace("Confraternização Universal (Ano Novo)", "Ano Novo").replace("Véspera de ", "")
+    festa = nome in ("Natal", "Ano Novo")
     volta = proximo_util(dias[-1])
     exp = S.cfg("expediente")
     hora = (exp.get("inicio") or "08:00")[:2].lstrip("0") + "h"
@@ -78,15 +80,16 @@ def texto_feriado(dias: list[date]) -> tuple[str, str, str]:
         quando = f"na <b>{_dia(dias[0])}</b>"
     else:
         quando = f"de <b>{_dia(dias[0])}</b> a <b>{_dia(dias[-1])}</b>"
-    assunto = f"{nome}: como fica nosso atendimento no feriado"
+    assunto = f"{nome}: como fica nosso atendimento" + ("" if festa else " no feriado")
+    motivo = f"por conta do <b>{escape(nome)}</b>" if festa else f"por conta do feriado de <b>{escape(nome)}</b>"
     corpo = (f"Olá, {{nome}}! Tudo bem?<br><br>"
-             f"Passando para avisar que, por conta do feriado de <b>{escape(nome)}</b>, a OneWay IT não terá expediente {quando}. "
+             f"Passando para avisar que, {motivo}, a OneWay IT não terá expediente {quando}. "
              f"Voltamos ao atendimento normal na <b>{_dia(volta)}, às {hora}</b>.<br><br>"
-             "Durante o feriado você pode continuar abrindo chamados pela Central, pelo WhatsApp com a Lia ou pelo e-mail "
+             f"{'Nesses dias' if festa else 'Durante o feriado'} você pode continuar abrindo chamados pela Central, pelo WhatsApp com a Lia ou pelo e-mail "
              "<b>sac@onewayit.com.br</b>. Fica tudo registrado e a equipe começa por eles assim que voltarmos.<br><br>"
              "Se tiver alguma atividade programada para esses dias, avise a gente antes, que a gente se organiza. "
              + {"Natal": "Boas festas!", "Ano Novo": "Feliz Ano Novo!"}.get(nome, "Bom feriado!"))
-    return assunto, f"{nome}: nosso atendimento no feriado", corpo
+    return assunto, f"{nome}: nosso atendimento" + ("" if festa else " no feriado"), corpo
 
 
 def gerar_feriados(db, ano: int | None = None) -> int:
