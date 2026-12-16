@@ -105,7 +105,7 @@
         {{ item('/chamados', 'chamados', 'lista', 'Chamados') }}
         {% if u.pode('fila.ler') %}{{ item('/painel', 'painel', 'fila', 'Fila', cont.grupo or cont.sem_dono, 'acao') }}{% endif %}
         {{ item('/chamados/novo', 'novo', 'novo', 'Criar chamado') }}
-        {% if u.pode('conversas.ler') %}{{ item('/conversas', 'conversas', 'whatsapp', 'Conversas do WhatsApp') }}{% endif %}
+        {% if u.pode('conversas.ler') %}{{ item('/conversas', 'conversas', 'whatsapp', 'Conversas do WhatsApp', cont.wa_pendentes, 'wa') }}{% endif %}
         {% if u.pode('recorrencias.ler') %}{{ item('/recorrencias', 'recorrencias', 'recorrencia', 'Recorrências') }}{% endif %}
         {% if u.pode('fechamento.ler') %}{{ item('/fechamento', 'fechamento', 'relogio', 'Fechamento de horas', fech_alertas|length if fech_alertas else 0, 'alerta') }}{% endif %}
         {% if u.interno %}{{ item('/melhorias', 'melhorias', 'raio', 'Falhas e melhorias') }}{% endif %}
@@ -297,7 +297,7 @@
 </div>
 {% endif %}
 {% endif %}
-<script src="/static/app.js?v=20261202a"></script>
+<script src="/static/app.js?v=20261216b"></script>
 {% block scripts %}{% endblock %}
 {% if so_leitura %}<script>
 document.querySelectorAll("main.conteudo form[method=post], main.conteudo form[method=POST]").forEach(f => {
@@ -308,6 +308,6 @@ document.querySelectorAll("main.conteudo form[method=post], main.conteudo form[m
 });
 </script>{% endif %}
 {% if u and u.pode('conversas.ler') %}<div class="wa-avisos" id="waAvisos" aria-live="polite"></div>
-<script src="/static/wa-notifica.js?v=1" defer></script>{% endif %}
+<script src="/static/wa-notifica.js?v=2" defer></script>{% endif %}
 </body>
 </html>

@@ -70,15 +70,26 @@
     aviso.onclick = () => { aviso.close(); abrirConversa(n.conversa_id) };
   }
 
+  // número verde no menu "Conversas do WhatsApp" (conversas não lidas ou esperando a equipe), sempre atualizado
+  function contador(n) {
+    const item = document.querySelector('a.item[data-chave="conversas"]'); if (!item || n === undefined) return;
+    let b = item.querySelector('.bolinha');
+    if (!n) { b?.remove(); return }
+    if (!b) { b = document.createElement('span'); b.className = 'bolinha wa'; item.appendChild(b) }
+    b.textContent = n;
+    document.title = document.title.replace(/^\(\d+\) /, '');
+  }
+
   // a mesma mensagem não avisa duas vezes (várias abas abertas): o último id visto fica no navegador
   async function conferir() {
-    if (!ligado) return;
     try {
       const desde = ler(K_ULTIMO, 0);
       const r = await fetch('/api/conversas/novas' + (desde ? '?desde=' + desde : ''), {headers: {Accept: 'application/json'}});
       if (!r.ok) return;
       const j = await r.json();
+      contador(j.pendentes);
       if (!desde || j.ultimo < desde) { gravar(K_ULTIMO, j.ultimo); return }
+      if (!ligado) { gravar(K_ULTIMO, j.ultimo); return }
       const novas = j.novas.filter(n => n.id > ler(K_ULTIMO, 0));
       if (!novas.length) return;
       gravar(K_ULTIMO, Math.max(j.ultimo, ...novas.map(n => n.id)));

@@ -241,10 +241,17 @@ def contadores(db, u: Usuario) -> dict:
         "sem_dono": db.query(Chamado).filter(Chamado.tecnico_id == None, Chamado.status.in_(abertos)).count(),
         "grupo": db.query(Chamado).filter(Chamado.tecnico_id == None, Chamado.status.in_(abertos),
                                           Chamado.grupo_id.in_(meus_grupos(db, u) or [0])).count(),
+        "wa_pendentes": wa_pendentes(db) if u.pode("conversas.ler") else 0,
         "licencas": db.query(Licenca).filter(Licenca.ativo == True, Licenca.vencimento <= lim).count(),
         "horas_hoje": db.query(func.coalesce(func.sum(Tarefa.minutos), 0)).join(Chamado, Chamado.id == Tarefa.chamado_id).filter(
             Tarefa.tecnico_id == u.id, Tarefa.inicio >= datetime.combine((datetime.utcnow() - FUSO).date(), datetime.min.time()) + FUSO).scalar() or 0,
     }
+
+
+def wa_pendentes(db) -> int:
+    """Conversas do WhatsApp com mensagem não lida ou esperando alguém da equipe assumir (número no menu)."""
+    C = AW.ConversaWa
+    return db.query(C).filter((C.nao_lidas > 0) | (C.estado == "aguardando")).count()
 
 
 def meus_grupos(db, u: Usuario) -> list[int]:
@@ -4890,7 +4897,7 @@ def conversas_novas(desde: int = 0, u: Usuario = Depends(exige_direito("conversa
     M = AW.MensagemWa
     ultimo = db.query(func.max(M.id)).filter(M.direcao == "in", M.autor == "cliente").scalar() or 0
     if not desde:
-        return {"ultimo": ultimo, "novas": []}
+        return {"ultimo": ultimo, "novas": [], "pendentes": wa_pendentes(db)}
     novas = (db.query(M).filter(M.id > desde, M.direcao == "in", M.autor == "cliente").order_by(M.id.desc()).limit(10).all())
     out = []
     for m in reversed(novas):
@@ -4901,7 +4908,7 @@ def conversas_novas(desde: int = 0, u: Usuario = Depends(exige_direito("conversa
         texto = (rot + (" · " + m.texto if m.texto and not m.texto.startswith("[") else "")) if rot else (m.texto or "")
         out.append({"id": m.id, "conversa_id": c.id, "nome": AW.nome_conversa(c), "texto": texto[:180], "estado": c.estado,
                     "empresa": c.usuario.empresa.nome if c.usuario and c.usuario.empresa else None})
-    return {"ultimo": ultimo, "novas": out}
+    return {"ultimo": ultimo, "novas": out, "pendentes": wa_pendentes(db)}
 
 
 @app.get("/api/conversas/{cid}")
