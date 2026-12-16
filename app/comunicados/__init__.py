@@ -92,19 +92,54 @@ def texto_feriado(dias: list[date]) -> tuple[str, str, str]:
     return assunto, f"{nome}: nosso atendimento" + ("" if festa else " no feriado"), corpo
 
 
+def _periodo(dias: list[date]) -> str:
+    return f"na <b>{_dia(dias[0])}</b>" if len(dias) == 1 else f"de <b>{_dia(dias[0])}</b> a <b>{_dia(dias[-1])}</b>"
+
+
+def texto_fim_de_ano(natal: list[date], ano_novo: list[date]) -> tuple[str, str, str]:
+    """Um só comunicado para Natal + Ano Novo (vésperas incluídas), cada período com o dia em que voltamos."""
+    exp = S.cfg("expediente")
+    hora = (exp.get("inicio") or "08:00")[:2].lstrip("0") + "h"
+    v1, v2 = proximo_util(natal[-1]), proximo_util(ano_novo[-1])
+    linha = "padding:10px 0;border-bottom:1px solid #e3e6ea;vertical-align:top"
+    tabela = ("<table role='presentation' width='100%' cellpadding='0' cellspacing='0' style='margin:4px 0 2px'>"
+              f"<tr><td style='{linha};width:96px'><b>Natal</b></td><td style='{linha}'>Sem expediente {_periodo(natal)}.<br>"
+              f"Voltamos na <b>{_dia(v1)}, às {hora}</b>.</td></tr>"
+              f"<tr><td style='{linha};width:96px'><b>Ano Novo</b></td><td style='{linha}'>Sem expediente {_periodo(ano_novo)}.<br>"
+              f"Voltamos na <b>{_dia(v2)}, às {hora}</b>.</td></tr></table>")
+    entre = ""
+    if (ano_novo[0] - v1).days >= 1:
+        entre = f"Entre {v1:%d/%m} e {ano_novo[0] - timedelta(days=1):%d/%m} o atendimento funciona normalmente.<br><br>"
+    corpo = ("Olá, {nome}! Tudo bem?<br><br>"
+             "Passando para avisar como fica o atendimento da OneWay IT nas festas de fim de ano:<br>"
+             f"{tabela}<br>{entre}"
+             "Nesses dias você pode continuar abrindo chamados pela Central, pelo WhatsApp com a Lia ou pelo e-mail "
+             "<b>sac@onewayit.com.br</b>. Fica tudo registrado e a equipe começa por eles assim que voltarmos.<br><br>"
+             "Se tiver alguma atividade programada para esses dias, avise a gente antes, que a gente se organiza.<br><br>"
+             "Boas festas e um feliz Ano Novo!")
+    return "Fim de ano: como fica nosso atendimento", "Fim de ano: nosso atendimento", corpo
+
+
 def gerar_feriados(db, ano: int | None = None) -> int:
     """Cria os rascunhos que faltam (feriados ainda por vir). Não mexe nos que já existem."""
     hoje = (datetime.utcnow() - S.FUSO_BR).date()
     n = 0
-    for dias in blocos_feriado(ano):
+    blocos = blocos_feriado(ano)
+    for i, dias in enumerate(blocos):
+        if (dias[0].month, dias[0].day) == (12, 31) or dias[0].month == 1 and dias[0].day == 1:
+            continue   # Ano Novo vai junto no comunicado de fim de ano (criado no bloco do Natal)
         envio = dias_uteis_antes(dias[0], DIAS_UTEIS_ANTES)
         if envio < hoje:
             continue
         ref = f"feriado:{dias[0].isoformat()}"
+        ano_novo = next((x for x in blocos_feriado() if x[0] > dias[0] and (x[0].month, x[0].day) in ((12, 31), (1, 1))), None)
+        fim_de_ano = (dias[0].month, dias[0].day) in ((12, 24), (12, 25)) and ano_novo and (ano_novo[0] - dias[-1]).days < 10
+        if fim_de_ano:
+            ref = f"fim_de_ano:{dias[0].year}"
         if db.query(Comunicado).filter(Comunicado.referencia == ref).first():
             continue
-        assunto, titulo, corpo = texto_feriado(dias)
-        db.add(Comunicado(tipo="feriado", referencia=ref, assunto=assunto, titulo=titulo, rotulo="Comunicado · feriado", corpo=corpo,
+        assunto, titulo, corpo = texto_fim_de_ano(dias, ano_novo) if fim_de_ano else texto_feriado(dias)
+        db.add(Comunicado(tipo="feriado", referencia=ref, assunto=assunto, titulo=titulo, rotulo=("Comunicado · fim de ano" if fim_de_ano else "Comunicado · feriado"), corpo=corpo,
                           botao_texto="Abrir a Central", botao_link="https://atendimento.onewayit.com.br",
                           enviar_em=brasilia_para_utc(envio, HORA_ENVIO), situacao="rascunho"))
         n += 1
@@ -141,7 +176,9 @@ def montar(c: Comunicado, u: Usuario | None) -> tuple[str, str]:
     html = S.modelo_email(c.titulo, corpo, rotulo=c.rotulo or "Comunicado",
                           botao=(c.botao_texto, c.botao_link) if c.botao_texto and c.botao_link else None, aviso_whatsapp=False)
     import re
-    texto = re.sub(r"<br\s*/?>", "\n", corpo)
+    texto = re.sub(r"</td>\s*<td[^>]*>", ": ", corpo)          # tabela (fim de ano) vira "Natal: ..."
+    texto = re.sub(r"</tr>", "\n", texto)
+    texto = re.sub(r"<br\s*/?>", "\n", texto)
     return html, re.sub(r"<[^>]+>", "", texto)
 
 
