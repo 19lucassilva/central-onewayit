@@ -33,6 +33,13 @@
             <button type="button" class="topo-op" onclick="abrirSobre()">{{ ic('documento') }}{{ t('Sobre a') }} {{ APP_NOME }}</button>
           </div>
         </details>
+        {% if u.pode('conversas.ler') %}
+        <button type="button" class="topo-bt topo-icone wa-sino" id="waSino" title="{{ t('Notificações do WhatsApp') }}" aria-label="{{ t('Notificações do WhatsApp') }}">
+          <svg class="on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+          <svg class="off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.7 3.4A6 6 0 0 1 18 8c0 2.6.4 4.6 1 6"/><path d="M17 17H3s3-2 3-9c0-.5.06-1 .17-1.4"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/><path d="M2 2l20 20"/></svg>
+          <i class="wa-sino-wa"></i>
+        </button>
+        {% endif %}
         {% set novo_sino = sino[0].em.strftime('%Y-%m-%dT%H:%M:%S') if sino else '' %}
         <details class="topo-menu" id="topoSino" data-ultimo="{{ novo_sino }}">
           <summary class="topo-bt topo-icone" title="{{ t('Atividades recentes') }}" aria-label="{{ t('Atividades recentes') }}">{{ ic('sino') }}<i class="sino-ponto" hidden></i></summary>
@@ -300,5 +307,7 @@ document.querySelectorAll("main.conteudo form[method=post], main.conteudo form[m
   f.addEventListener("submit", e => e.preventDefault());
 });
 </script>{% endif %}
+{% if u and u.pode('conversas.ler') %}<div class="wa-avisos" id="waAvisos" aria-live="polite"></div>
+<script src="/static/wa-notifica.js?v=1" defer></script>{% endif %}
 </body>
 </html>

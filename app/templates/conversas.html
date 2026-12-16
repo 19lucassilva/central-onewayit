@@ -476,6 +476,11 @@
 
   carregarLista();
   setInterval(() => { if (!document.hidden) carregarLista() }, 4000);
+  // notificação (wa-notifica.js): abrir a conversa e saber qual está aberta
+  window.abrirConversaWa = id => abrir(+id);
+  window.conversaWaAberta = () => atual && atual.id;
+  const pedida = new URLSearchParams(location.search).get('c');
+  if (pedida) { abrir(+pedida); history.replaceState(null, '', '/conversas') }
 })();
 </script>
 {% endblock %}

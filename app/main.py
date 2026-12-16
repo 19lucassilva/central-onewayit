@@ -4884,6 +4884,26 @@ async def conversas_nova(request: Request, u: Usuario = Depends(exige_direito("c
     return AW.completa(db, c)
 
 
+@app.get("/api/conversas/novas")
+def conversas_novas(desde: int = 0, u: Usuario = Depends(exige_direito("conversas", "ler")), db: Session = Depends(get_db)):
+    """Mensagens novas dos clientes (para a notificação no canto da tela). Sem `desde`, só devolve o último id."""
+    M = AW.MensagemWa
+    ultimo = db.query(func.max(M.id)).filter(M.direcao == "in", M.autor == "cliente").scalar() or 0
+    if not desde:
+        return {"ultimo": ultimo, "novas": []}
+    novas = (db.query(M).filter(M.id > desde, M.direcao == "in", M.autor == "cliente").order_by(M.id.desc()).limit(10).all())
+    out = []
+    for m in reversed(novas):
+        c = db.get(AW.ConversaWa, m.conversa_id)
+        if not c:
+            continue
+        rot = {"image": "📷 Foto", "audio": "🎤 Áudio", "video": "🎬 Vídeo", "file": "📄 Documento", "sticker": "🏷️ Figurinha"}.get(m.tipo)
+        texto = (rot + (" · " + m.texto if m.texto and not m.texto.startswith("[") else "")) if rot else (m.texto or "")
+        out.append({"id": m.id, "conversa_id": c.id, "nome": AW.nome_conversa(c), "texto": texto[:180], "estado": c.estado,
+                    "empresa": c.usuario.empresa.nome if c.usuario and c.usuario.empresa else None})
+    return {"ultimo": ultimo, "novas": out}
+
+
 @app.get("/api/conversas/{cid}")
 def conversas_ver(cid: int, u: Usuario = Depends(exige_direito("conversas", "ler")), db: Session = Depends(get_db)):
     c = _conv(db, cid)

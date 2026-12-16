@@ -1779,3 +1779,24 @@ html[data-estilo="vidro"][data-theme="claro"] .sel-busca-lista, html[data-estilo
 .kv-ruim span:last-child { color: var(--erro-tinta, var(--erro)); font-weight: 600; }
 .cond-info { margin-top: 4px; color: var(--tinta-fraca); }
 @media (max-width: 640px) { .verif-cab { flex-direction: column; align-items: flex-start; } }
+
+/* notificações do WhatsApp: sino do topo + aviso no canto (modelo do WhatsApp) */
+.wa-sino { position: relative; }
+.wa-sino svg.off, .wa-sino.desligado svg.on { display: none; }
+.wa-sino.desligado svg.off { display: block; }
+.wa-sino.desligado { color: var(--tinta-fraca); }
+.wa-sino:not(.desligado) { color: #00a884; border-color: rgba(0,168,132,.45); }
+.wa-sino-wa { position: absolute; right: 5px; bottom: 5px; width: 9px; height: 9px; border-radius: 50%; background: #25D366; box-shadow: 0 0 0 2px var(--campo); }
+.wa-sino.desligado .wa-sino-wa { background: var(--tinta-fraca); }
+.wa-avisos { position: fixed; right: 18px; bottom: 18px; z-index: 9999; display: flex; flex-direction: column-reverse; gap: 10px; pointer-events: none; }
+.wa-aviso { pointer-events: auto; width: 340px; max-width: calc(100vw - 36px); display: flex; gap: 12px; padding: 12px 14px; border-radius: 12px; cursor: pointer;
+  background: #202c33; color: #e9edef; box-shadow: 0 10px 30px rgba(0,0,0,.35); font: 13.5px/1.4 Poppins, system-ui, sans-serif; animation: waEntra .25s ease-out; }
+.wa-aviso:hover { background: #2a3942; }
+.wa-aviso .foto { width: 44px; height: 44px; border-radius: 50%; flex: none; background: #00a884 center/cover; display: grid; place-items: center; font-weight: 600; color: #fff; }
+.wa-aviso .corpo { flex: 1; min-width: 0; }
+.wa-aviso .topo { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #8696a0; margin-bottom: 2px; }
+.wa-aviso .topo svg { width: 14px; height: 14px; color: #25D366; }
+.wa-aviso .topo .x { margin-left: auto; background: none; border: 0; color: #8696a0; cursor: pointer; font-size: 16px; line-height: 1; padding: 0 2px; }
+.wa-aviso b { display: block; font-weight: 600; color: #e9edef; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wa-aviso .txt { color: #d1d7db; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; word-break: break-word; }
+@keyframes waEntra { from { transform: translateY(12px); opacity: 0; } }
