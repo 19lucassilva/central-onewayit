@@ -61,10 +61,10 @@ PADROES = {
     "email_entrada": {"ativo": False, "modo": "oauth", "tenant": "", "client_id": "", "client_secret": "", "caixa": "suporte@onewayit.com.br",
                       "refresh_token": "", "conta": "", "ultimo_erro": "", "ultima_leitura": "",
                       "bloquear_respostas": True,
-                      "msg_sem_cadastro": "No momento não foi possível encontrar o seu cadastro na nossa Central de Atendimento, por isso sua mensagem não foi registrada como chamado.\n\nPor favor, entre em contato com a OneWay IT pelo WhatsApp (31) 99581-6819 para concluirmos o seu cadastro e darmos andamento ao atendimento.",
+                      "msg_sem_cadastro": "No momento não foi possível encontrar o seu cadastro na nossa Central de Atendimento, por isso sua mensagem não foi registrada como chamado.\n\nPor favor, entre em contato com a OneWay IT pelo WhatsApp (31) 9653-5199 para concluirmos o seu cadastro e darmos andamento ao atendimento.",
                       "respostas_acompanhamento": False,
-                      "msg_resposta_chamado": "Recebemos a sua mensagem sobre o chamado #{numero}, que já está registrado na nossa Central de Atendimento. Como os e-mails dos chamados são avisos automáticos, a sua mensagem não foi incluída no chamado.\n\nPara mais informações sobre o andamento do chamado #{numero}, fale diretamente com a OneWay IT pelo WhatsApp (31) 99581-6819.",
-                      "msg_resposta": "Esta caixa não recebe respostas. Os e-mails dos chamados são avisos automáticos e não precisam ser respondidos, por isso a sua mensagem não foi registrada.\n\nPara abrir um novo chamado, envie um e-mail novo com um assunto que descreva o problema. Para acompanhar ou interagir com um chamado já aberto, acesse a Central de Atendimento pelo botão do aviso que você recebeu.\n\nDúvidas: WhatsApp (31) 99581-6819."},
+                      "msg_resposta_chamado": "Recebemos a sua mensagem sobre o chamado #{numero}, que já está registrado na nossa Central de Atendimento. Como os e-mails dos chamados são avisos automáticos, a sua mensagem não foi incluída no chamado.\n\nPara mais informações sobre o andamento do chamado #{numero}, fale diretamente com a OneWay IT pelo WhatsApp (31) 9653-5199.",
+                      "msg_resposta": "Esta caixa não recebe respostas. Os e-mails dos chamados são avisos automáticos e não precisam ser respondidos, por isso a sua mensagem não foi registrada.\n\nPara abrir um novo chamado, envie um e-mail novo com um assunto que descreva o problema. Para acompanhar ou interagir com um chamado já aberto, acesse a Central de Atendimento pelo botão do aviso que você recebeu.\n\nDúvidas: WhatsApp (31) 9653-5199."},
     "automaticas": {"recorrencias": {"ativo": True, "hora": 7}, "fechar": {"ativo": True, "horas": 24},
                     "pendentes": {"ativo": True, "dias": 7, "desde": "2026-11-01T03:00:00"},   # Pendente sem retorno: finaliza após N dias (conta da virada)
                     "licencas": {"ativo": True, "hora": 8}, "ocs": {"ativo": True, "minutos": 60}, "caixa": {"ativo": True, "minutos": 1}},
@@ -542,7 +542,8 @@ def texto_html(t: str) -> str:
     return escape(t or "").replace("\n", "<br>")
 
 
-WHATSAPP_ATENDIMENTO = "https://wa.me/message/YNPVCGRNYWCZL1"   # (31) 99581-6819, botão "Falar no WhatsApp" dos e-mails
+WHATSAPP_ATENDIMENTO = "https://wa.me/553196535199"   # (31) 9653-5199 (Lia), botão "Falar no WhatsApp" dos e-mails
+CONTATO_EMAIL = "sac@onewayit.com.br"   # e-mail de atendimento mostrado no rodapé dos e-mails
 
 
 def modelo_email(titulo: str, intro_html: str, rotulo: str = "", citacao: dict | None = None, ch: Chamado | None = None,
@@ -595,7 +596,7 @@ def modelo_email(titulo: str, intro_html: str, rotulo: str = "", citacao: dict |
 <tr><td style="padding:26px 32px 0"></td></tr>
 <tr><td style="padding:16px 32px;background:{COR['campo']};border-top:1px solid {COR['linha']};font:11px/1.6 {FONTE};color:{COR['fraca']}">
 {L.get("rodape") or ""}<br>
-suporte@onewayit.com.br</td></tr>
+<a href="mailto:{CONTATO_EMAIL}" style="color:{COR['fraca']};text-decoration:none">{CONTATO_EMAIL}</a> · <a href="{WHATSAPP_ATENDIMENTO}" style="color:{COR['fraca']};text-decoration:none">WhatsApp (31) 9653-5199</a></td></tr>
 </table></td></tr></table></body></html>"""
 
 

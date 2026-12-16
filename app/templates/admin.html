@@ -646,7 +646,7 @@ async function waQr(){const m=document.getElementById('waQrMsg'),i=document.getE
   <label class="opcao"><input type="checkbox" name="respostas_acompanhamento" value="1" {{ 'checked' if entrada.respostas_acompanhamento }}>Aceitar resposta por e-mail com <b>[#número]</b> como acompanhamento do chamado (desligado: o cliente interage só pela Central)</label>
   <div class="campo"><label>Resposta automática para resposta/encaminhamento</label><textarea name="msg_resposta" rows="4">{{ entrada.msg_resposta }}</textarea></div>
   <div class="campo"><label>Resposta automática para remetente sem cadastro</label><textarea name="msg_sem_cadastro" rows="4">{{ entrada.msg_sem_cadastro }}</textarea>
-    <div class="mini">As duas respostas saem com um botão “Falar no WhatsApp” (31 99581-6819) e respeitam o modo de envio (no modo “lista”, só os e-mails liberados recebem).</div></div>
+    <div class="mini">As duas respostas saem com um botão “Falar no WhatsApp” (31 9653-5199) e respeitam o modo de envio (no modo “lista”, só os e-mails liberados recebem).</div></div>
   <div class="kv"><span>Conta conectada</span><span>{{ entrada.conta or '—' }}</span></div>
   <div class="kv"><span>Última leitura</span><span>{{ entrada.ultima_leitura or '—' }}</span></div>
   {% if entrada.ultimo_erro %}<div class="aviso erro">{{ entrada.ultimo_erro }}</div>{% endif %}
