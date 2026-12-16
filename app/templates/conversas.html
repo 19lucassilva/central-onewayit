@@ -55,7 +55,30 @@
   .cv-atend { font-size: 12.5px; margin: 3px 0 1px; color: var(--tinta-2); }
   .cv-atend.humano b { color: var(--ok); }
   .cv-atend.aguardando { color: var(--atencao); font-weight: 600; }
-  .cv-gravando { color: var(--erro) !important; border-color: var(--erro) !important; }
+  /* ícones (SVG, traço) */
+  .cv-ic { width: 42px; padding: 0 !important; display: inline-grid !important; place-items: center; color: var(--tinta-2); }
+  .cv-ic svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .cv-ic:hover { color: var(--azul, #0076CE); }
+  .botoes .cv-ic { width: 34px; height: 32px; }
+  .botoes .cv-ic svg { width: 18px; height: 18px; }
+  .botoes .cv-ic.perigo:hover { color: var(--erro); border-color: var(--erro); }
+  /* gravação de áudio, no modelo do WhatsApp */
+  .cv-rec { flex: 1; display: flex; align-items: center; gap: 14px; height: 42px; padding: 0 6px 0 4px; }
+  .cv-rec button { border: 0; background: none; cursor: pointer; display: grid; place-items: center; padding: 0; color: var(--tinta-2); }
+  .cv-rec button svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .cv-rec .lixo { width: 38px; height: 38px; border-radius: 50%; }
+  .cv-rec .lixo:hover { background: var(--linha); color: var(--erro); }
+  .cv-rec .ponto { width: 10px; height: 10px; border-radius: 50%; background: #f15c6d; animation: cvPisca 1s ease-in-out infinite; flex: none; }
+  .cv-rec.pausado .ponto { animation: none; opacity: .45; }
+  .cv-rec .tempo { font: 500 15px/1 var(--fonte, inherit); font-variant-numeric: tabular-nums; color: var(--tinta); min-width: 38px; }
+  .cv-rec canvas { color: #8696a0; flex: 1; height: 28px; min-width: 60px; }
+  .cv-rec .pausa { width: 38px; height: 38px; border-radius: 50%; color: #f15c6d; }
+  .cv-rec .pausa:hover { background: var(--linha); }
+  .cv-rec .pausa svg { fill: currentColor; stroke: none; }
+  .cv-rec .mandar { width: 44px; height: 44px; border-radius: 50%; background: #00a884; color: #fff; box-shadow: 0 2px 6px rgba(0,0,0,.18); }
+  .cv-rec .mandar:hover { background: #008f6f; }
+  .cv-rec .mandar svg { width: 20px; height: 20px; fill: currentColor; stroke: none; margin-left: 3px; }
+  @keyframes cvPisca { 50% { opacity: .25; } }
   @media (max-width: 860px) { .cv { grid-template-columns: 1fr; height: auto; } .cv-chat { min-height: 70vh; } .cv.aberta .cv-lista { display: none; } }
 </style>
 
@@ -78,6 +101,14 @@
 
 {% block scripts %}
 <script>
+  const IC = {
+    lixo: '<svg viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M8 6V4.5A1.5 1.5 0 0 1 9.5 3h5A1.5 1.5 0 0 1 16 4.5V6"/><path d="M5.5 6l1 13.5A1.5 1.5 0 0 0 8 21h8a1.5 1.5 0 0 0 1.5-1.5L18.5 6"/><path d="M10 10.5v6M14 10.5v6"/></svg>',
+    clipe: '<svg viewBox="0 0 24 24"><path d="M21 11.5l-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l8.6-8.6a3.7 3.7 0 0 1 5.2 5.2l-8.6 8.6a1.8 1.8 0 0 1-2.6-2.6l7.9-7.9"/></svg>',
+    mic: '<svg viewBox="0 0 24 24"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3.5"/></svg>',
+    pausa: '<svg viewBox="0 0 24 24"><rect x="6" y="4.5" width="4" height="15" rx="1.3"/><rect x="14" y="4.5" width="4" height="15" rx="1.3"/></svg>',
+    enviar: '<svg viewBox="0 0 24 24"><path d="M3.4 20.4l17.4-7.5a1 1 0 0 0 0-1.8L3.4 3.6a1 1 0 0 0-1.4 1.1L4 11l10 1-10 1-2 6.3a1 1 0 0 0 1.4 1.1z"/></svg>',
+  };
+
 (() => {
   const PODE = {{ {'responder': pode_responder, 'apagar': pode_apagar, 'conf': pode_conf}|tojson }};
   const EU = {{ {'id': u.id, 'nome': u.nome}|tojson }};
@@ -163,14 +194,14 @@
           ${R && c.estado !== 'bot' ? '<button class="botao pequeno" data-a="devolver">Devolver à Lia</button>' : ''}
           ${R ? '<button class="botao pequeno" data-a="chamado">Abrir chamado</button>' : ''}
           ${R ? '<button class="botao pequeno suave" data-a="vincular" title="Ligar a um usuário do cadastro">Contato</button><button class="botao pequeno suave" data-a="renomear">Renomear</button>' : ''}
-          ${PODE.apagar ? '<button class="botao pequeno suave" data-a="apagar" title="Apagar conversa">🗑</button>' : ''}
+          ${PODE.apagar ? `<button class="botao pequeno suave cv-ic perigo" data-a="apagar" title="Apagar conversa" aria-label="Apagar conversa">${IC.lixo}</button>` : ''}
         </div>
       </div>
       ${c.chamados.length ? `<div class="cv-chamados"><span class="mini">Chamados:</span>${c.chamados.map(h => `<a href="/chamados/${h.id}" target="_blank" title="${esc(h.titulo)}">#${h.id} · ${esc(h.status)}</a>`).join('')}</div>` : ''}
       <div class="cv-msgs" id="cvMsgs">${msgs || '<div class="cv-vazio">Sem mensagens ainda.</div>'}</div>
       ${R ? `<div class="cv-comp">
-        <button class="botao" id="cvAnexo" title="Anexar arquivo">📎</button>
-        <button class="botao" id="cvAudio" title="Gravar áudio">🎤</button>
+        <button class="botao cv-ic" id="cvAnexo" title="Anexar arquivo" aria-label="Anexar arquivo">${IC.clipe}</button>
+        <button class="botao cv-ic" id="cvAudio" title="Gravar áudio" aria-label="Gravar áudio">${IC.mic}</button>
         <textarea id="cvTexto" rows="1" placeholder="${c.estado === 'humano' ? 'Escreva uma mensagem' : 'Escreva para assumir a conversa (a Lia para)'}  ·  Enter envia, Shift+Enter quebra linha"></textarea>
         <button class="botao acao" id="cvEnviar">Enviar</button></div>` : ''}`;
     const nb = $('#cvMsgs'); if (!manterRolagem || noFim) nb.scrollTop = nb.scrollHeight;
@@ -183,6 +214,7 @@
       $('#cvEnviar').onclick = enviar;
       $('#cvAnexo').onclick = () => $('#cvArquivo').click();
       $('#cvAudio').onclick = gravar;
+      if (rec) barraGravacao();
     }
   }
 
@@ -220,19 +252,80 @@
     enviarArquivo(f, f.name, legenda);
   };
 
-  let gravador = null;
+  // ---------- gravação de áudio no modelo do WhatsApp: 🗑 cancelar · ● tempo · onda · ⏸ pausar · ➤ enviar ----------
+  let rec = null;   // {gravador, stream, partes, tipo, ctx, analisador, inicio, acumulado, pausado, quadro, relogio}
   async function gravar() {
-    const b = $('#cvAudio');
-    if (gravador) { gravador.stop(); return }
+    if (rec) return;
     try {
-      const s = await navigator.mediaDevices.getUserMedia({audio: true});
-      const tipo = MediaRecorder.isTypeSupported('audio/ogg;codecs=opus') ? 'audio/ogg;codecs=opus' : 'audio/webm';
-      const partes = []; gravador = new MediaRecorder(s, {mimeType: tipo});
-      gravador.ondataavailable = e => partes.push(e.data);
-      gravador.onstop = () => { s.getTracks().forEach(t => t.stop()); gravador = null; b.classList.remove('cv-gravando'); b.textContent = '🎤';
-        const blob = new Blob(partes, {type: tipo.split(';')[0]}); if (blob.size > 800) enviarArquivo(blob, 'audio.' + (tipo.includes('ogg') ? 'ogg' : 'webm')) };
-      gravador.start(); b.classList.add('cv-gravando'); b.textContent = '⏹';
-    } catch (e) { alert('Não consegui acessar o microfone: ' + e.message) }
+      const stream = await navigator.mediaDevices.getUserMedia({audio: true});
+      const tipo = MediaRecorder.isTypeSupported('audio/ogg;codecs=opus') ? 'audio/ogg;codecs=opus' : 'audio/webm;codecs=opus';
+      const gravador = new MediaRecorder(stream, {mimeType: tipo}), partes = [];
+      gravador.ondataavailable = e => { if (e.data.size) partes.push(e.data) };
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const analisador = ctx.createAnalyser(); analisador.fftSize = 256; ctx.createMediaStreamSource(stream).connect(analisador);
+      rec = {gravador, stream, partes, tipo, ctx, analisador, inicio: Date.now(), acumulado: 0, pausado: false, niveis: []};
+      gravador.start(250);
+      barraGravacao();
+      rec.relogio = setInterval(atualizarTempo, 250);
+      const desenhar = () => { if (!rec) return; ondas(); rec.quadro = requestAnimationFrame(desenhar) }; desenhar();
+    } catch (e) { rec = null; alert('Não consegui acessar o microfone: ' + e.message) }
+  }
+  function segundos() { return rec ? (rec.acumulado + (rec.pausado ? 0 : Date.now() - rec.inicio)) / 1000 : 0 }
+  function atualizarTempo() { const t = $('#cvRecTempo'), s = Math.floor(segundos()); if (t) t.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` }
+  function barraGravacao() {
+    const comp = document.querySelector('.cv-comp'); if (!comp || !rec) return;
+    comp.querySelectorAll(':scope > *').forEach(el => el.hidden = true);
+    let barra = comp.querySelector('.cv-rec');
+    if (!barra) {
+      barra = document.createElement('div'); barra.className = 'cv-rec';
+      barra.innerHTML = `<button class="lixo" title="Descartar áudio" aria-label="Descartar áudio">${IC.lixo}</button>
+        <span class="ponto"></span><span class="tempo" id="cvRecTempo">0:00</span><canvas id="cvRecOnda"></canvas>
+        <button class="pausa" title="Pausar" aria-label="Pausar"></button>
+        <button class="mandar" title="Enviar áudio" aria-label="Enviar áudio">${IC.enviar}</button>`;
+      comp.appendChild(barra);
+      barra.querySelector('.lixo').onclick = () => pararGravacao(false);
+      barra.querySelector('.mandar').onclick = () => pararGravacao(true);
+      barra.querySelector('.pausa').onclick = pausarGravacao;
+    }
+    barra.hidden = false; barra.classList.toggle('pausado', rec.pausado);
+    const p = barra.querySelector('.pausa'); p.innerHTML = rec.pausado ? IC.mic.replace('<svg', '<svg style="fill:none;stroke:currentColor;stroke-width:2"') : IC.pausa;
+    p.title = rec.pausado ? 'Continuar gravando' : 'Pausar';
+    atualizarTempo();
+  }
+  function pausarGravacao() {
+    if (!rec) return;
+    if (rec.pausado) { rec.gravador.resume(); rec.inicio = Date.now(); rec.pausado = false }
+    else { rec.gravador.pause(); rec.acumulado += Date.now() - rec.inicio; rec.pausado = true }
+    barraGravacao();
+  }
+  function ondas() {
+    const c = $('#cvRecOnda'); if (!c) return;
+    const w = c.clientWidth, h = c.clientHeight, dpr = window.devicePixelRatio || 1;
+    if (c.width !== w * dpr) { c.width = w * dpr; c.height = h * dpr }
+    if (!rec.pausado) {
+      const d = new Uint8Array(rec.analisador.fftSize); rec.analisador.getByteTimeDomainData(d);
+      let soma = 0; for (const v of d) soma += (v - 128) ** 2;
+      const agora = Date.now();
+      if (!rec.ultimoNivel || agora - rec.ultimoNivel > 90) { rec.niveis.push(Math.min(1, Math.sqrt(soma / d.length) / 40)); rec.ultimoNivel = agora }
+    }
+    const g = c.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+    const passo = 5, cabe = Math.floor(w / passo), lista = rec.niveis.slice(-cabe);
+    g.fillStyle = getComputedStyle(c).color || '#8696a0';
+    lista.forEach((n, i) => { const a = Math.max(3, n * h); const x = w - (lista.length - i) * passo; g.beginPath(); g.roundRect ? g.roundRect(x, (h - a) / 2, 3, a, 1.5) : g.rect(x, (h - a) / 2, 3, a); g.fill() });
+  }
+  function pararGravacao(mandar) {
+    if (!rec) return;
+    const r = rec; rec = null;
+    clearInterval(r.relogio); cancelAnimationFrame(r.quadro);
+    const fim = () => {
+      r.stream.getTracks().forEach(t => t.stop()); r.ctx.close().catch(() => {});
+      const comp = document.querySelector('.cv-comp');
+      if (comp) { comp.querySelector('.cv-rec')?.remove(); comp.querySelectorAll(':scope > *').forEach(el => el.hidden = false) }
+      const blob = new Blob(r.partes, {type: r.tipo.split(';')[0]});
+      if (mandar && blob.size > 800) enviarArquivo(blob, 'audio.' + (r.tipo.includes('ogg') ? 'ogg' : 'webm'));
+    };
+    if (r.gravador.state === 'inactive') return fim();
+    r.gravador.onstop = fim; r.gravador.stop();
   }
 
   function modal(html) { $('#cvModalCorpo').innerHTML = html; $('#cvModal').classList.add('on') }
