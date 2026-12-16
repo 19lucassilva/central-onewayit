@@ -94,3 +94,15 @@ def texto(ano: int, nome: str = "") -> str:
 def assunto(ano: int) -> str:
     """Assunto do e-mail e título no WhatsApp: "Festas de fim de ano: sem expediente em 24, 25, 31/12 e 01/01"."""
     return f"Festas de fim de ano: sem expediente em {resumo(ano)['sem']}"
+
+
+def dados_arte(ano: int) -> dict:
+    """Conteúdo da arte (comunicados/arte.py), igual ao modelo: Sem expediente / no fim de ano."""
+    r = resumo(ano)
+    return {"titulo1": "Sem expediente", "titulo2": "no fim de ano",
+            "paragrafo": [(f"Nas festas de fim de ano, a OneWay IT não terá expediente em {r['extenso']}.", "n")],
+            "antes": ("Sem expediente", r["sem"]), "depois": ("Atendimento normal", r["normal_curto"]),
+            "quando": [(_semana(r["natal"]), _dias(r["natal"])), (_semana(r["novo"]), _dias(r["novo"]))],
+            "urgencia": [[("Lucas: ", "n"), ("(31) 97189-6302", "b")], [("Élcio: ", "n"), ("(31) 99753-8373", "b")],
+                         [("Chamados abertos no feriado são tratados no retorno.", "n")],
+                         [("Atendimento normal: ", "n"), (r["normal_longo"] + ".", "b")]]}

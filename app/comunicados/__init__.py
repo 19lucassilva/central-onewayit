@@ -179,6 +179,18 @@ SETORES = {"administrativo", "adm", "financeiro", "compras", "recepção", "rece
 def montar(c: Comunicado, u: Usuario | None) -> tuple[str, str]:
     """(html, texto) do comunicado para uma pessoa."""
     nome = _primeiro(u)
+    if not c.modelo and (c.referencia or "").startswith(("fim_de_ano:", "feriado:")) or (not c.modelo and c.tipo == "aviso"):
+        html_antigo, texto = _montar_html(c, u, nome)
+        d = dados_arte(c)
+        apoio = escape(" ".join(t for t, _ in d["paragrafo"]))
+        if d.get("antes") and d.get("depois"):
+            apoio += f" <b>{escape(d['depois'][0])}:</b> {escape(d['depois'][1])}."
+        return email_com_arte(c, nome, apoio), texto
+    return _montar_html(c, u, nome)
+
+
+def _montar_html(c: Comunicado, u: Usuario | None, nome: str) -> tuple[str, str]:
+    """Versão em HTML puro (layout.py) — usada para o texto simples e como reserva."""
     if (c.referencia or "").startswith("fim_de_ano:"):      # layout de aviso próprio (Natal + Ano Novo)
         from comunicados import fim_de_ano as F
         ano = int(c.referencia.split(":")[1])
@@ -406,3 +418,65 @@ def wa_html(t: str) -> str:
     t = re.sub(r"\*([^*\n]+)\*", r"<b>\1</b>", t)
     t = re.sub(r"(?<![\w/])_([^_\n]+)_(?![\w/])", r"<i>\1</i>", t)
     return t.replace("\n", "<br>")
+
+
+
+# ---------------------------------------------------------------------------
+# Arte em imagem (comunicados/arte.py): o e-mail leva a arte, idêntica ao modelo em qualquer programa (Outlook incluso)
+# ---------------------------------------------------------------------------
+def dados_arte(c: Comunicado) -> dict | None:
+    ref = c.referencia or ""
+    if ref.startswith("fim_de_ano:"):
+        from comunicados import fim_de_ano as FA
+        return FA.dados_arte(int(ref.split(":")[1]))
+    if ref.startswith("feriado:"):
+        from comunicados import feriado as FE
+        return FE.dados_arte(date.fromisoformat(ref.split(":")[1]))
+    if c.modelo:
+        return None
+    import re
+    corpo = re.sub(r"^\s*Olá[^<]*?(Tudo bem\?)?\s*(<br\s*/?>\s*)*", "", c.corpo or "", count=1).replace("{nome}", "")
+    texto = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", re.sub(r"<br\s*/?>", " ", corpo))).strip()
+    t1, _, t2 = (c.titulo or c.assunto or "").partition(":")
+    return {"titulo1": t1.strip(), "titulo2": t2.strip(), "paragrafo": [(texto[:420], "n")],
+            "urgencia": [[("Lucas: ", "n"), ("(31) 97189-6302", "b")], [("Élcio: ", "n"), ("(31) 99753-8373", "b")]]}
+
+
+def versao_arte(c: Comunicado) -> str:
+    import hashlib, json
+    return hashlib.sha1(json.dumps(dados_arte(c), ensure_ascii=False, default=str).encode()).hexdigest()[:10]
+
+
+_cache_arte: dict = {}
+
+
+def arte_png(c: Comunicado) -> bytes:
+    from comunicados import arte as A
+    chave = (c.id, versao_arte(c))
+    if chave not in _cache_arte:
+        _cache_arte.clear() if len(_cache_arte) > 40 else None
+        _cache_arte[chave] = A.desenhar(dados_arte(c))
+    return _cache_arte[chave]
+
+
+def email_com_arte(c: Comunicado, nome: str, texto_apoio: str) -> str:
+    """E-mail = saudação + arte (link para o WhatsApp) + texto de apoio (para quem bloqueia imagens) + rodapé."""
+    from comunicados import layout as L
+    d = dados_arte(c)
+    url = f"{S.APP_URL}/comunicados/arte/{c.id}.png?v={versao_arte(c)}"
+    alt = escape(f"{d['titulo1']} {d['titulo2']}".strip())
+    ola = f"Olá, {escape(nome)}! Tudo bem?" if nome else "Olá! Tudo bem?"
+    F, A, T, FR = L.FONTE, L.APOIO, L.TINTA, L.FRACA
+    return f"""<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light only"><meta name="supported-color-schemes" content="light"><title>{alt}</title></head>
+<body style="margin:0;padding:0;background:#ffffff">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#ffffff"><tr><td align="center" style="padding:20px 10px">
+<table role="presentation" width="900" cellpadding="0" cellspacing="0" style="width:100%;max-width:900px">
+<tr><td style="padding:0 6px 14px;font:15px/1.6 {F};color:{A}">{ola} Segue o aviso sobre o nosso atendimento:</td></tr>
+<tr><td><a href="{L.WHATS}" style="text-decoration:none"><img src="{url}" width="900" alt="{alt}"
+  style="display:block;width:100%;max-width:900px;height:auto;border:0;outline:none;border-radius:14px"></a></td></tr>
+<tr><td style="padding:16px 6px 0;font:14px/1.6 {F};color:{A}">{texto_apoio}</td></tr>
+<tr><td style="padding:12px 6px 0;font:14px/1.6 {F};color:{A}">{L.CANAIS} <a href="{L.WHATS}" style="color:#1a9e4b;font-weight:600;text-decoration:none">Falar no WhatsApp</a></td></tr>
+<tr><td style="padding:22px 6px 0;font:12.5px/1.6 {F};color:{FR}"><b style="color:{A}">OneWay IT Tecnologia</b> &bull; Tecnologia que impulsiona seu negócio &nbsp;&middot;&nbsp;
+  sac@onewayit.com.br &bull; WhatsApp (31) 9653-5199 &bull; onewayit.com.br</td></tr>
+</table></td></tr></table></body></html>"""

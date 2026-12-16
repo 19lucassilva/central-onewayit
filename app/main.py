@@ -2367,6 +2367,16 @@ def comunicados_gerar(u: Usuario = Depends(exige_direito("comunicados", "criar")
     return RedirectResponse(f"/comunicados?ok=gerados-{n}", status_code=303)
 
 
+@app.get("/comunicados/arte/{cid}.png")
+def comunicado_arte(cid: int, db: Session = Depends(get_db)):
+    """Arte do comunicado (imagem do e-mail). Pública: o programa de e-mail do cliente baixa sem login."""
+    import comunicados as COM
+    from models import Comunicado
+    c = db.get(Comunicado, cid)
+    if not c or c.situacao == "cancelado" or COM.dados_arte(c) is None: raise HTTPException(404)
+    return Response(COM.arte_png(c), media_type="image/png", headers={"Cache-Control": "public, max-age=86400"})
+
+
 @app.get("/comunicados/whatsapp", response_class=HTMLResponse)
 def comunicados_whatsapp(request: Request, u: Usuario = Depends(exige_direito("comunicados", "ler")), db: Session = Depends(get_db)):
     import comunicados as COM

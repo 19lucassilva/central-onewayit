@@ -76,3 +76,18 @@ def texto(d0: date, nome_pessoa: str = "") -> str:
                       "- Chamados abertos no feriado são tratados no retorno.", "",
                       f"Dúvidas? Fale com a gente no WhatsApp: {L.WHATS}", "", "Bom feriado!", "",
                       "OneWay IT Tecnologia · sac@onewayit.com.br · WhatsApp (31) 9653-5199"])
+
+
+def dados_arte(d0: date) -> dict:
+    """Conteúdo da arte (comunicados/arte.py): "Feriado de Carnaval / Sem expediente em 08 e 09/02"."""
+    from comunicados import proximo_util, S
+    dias = bloco(d0); volta = proximo_util(dias[-1])
+    hora = (S.cfg("expediente").get("inicio") or "08:00")[:2].lstrip("0") + "h"
+    return {"titulo1": titulo1(dias), "titulo2": titulo2(dias),
+            "paragrafo": [("Por conta do feriado de ", "n"), (nome(dias), "b"),
+                          (f", a OneWay IT não terá expediente na {_semana(dias).lower()}, {_datas(dias)}.", "n")],
+            "antes": ("Sem expediente", _datas(dias)), "depois": ("Atendimento normal", f"a partir de {volta:%d/%m}"),
+            "quando": [(_semana(dias), _datas(dias))],
+            "urgencia": [[("Lucas: ", "n"), ("(31) 97189-6302", "b")], [("Élcio: ", "n"), ("(31) 99753-8373", "b")],
+                         [("Chamados abertos no feriado são tratados no retorno.", "n")],
+                         [("Atendimento normal: ", "n"), (f"{SEMANA[volta.weekday()]}, {volta:%d/%m}, às {hora}.", "b")]]}
