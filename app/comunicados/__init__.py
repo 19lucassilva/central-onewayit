@@ -139,6 +139,9 @@ def gerar_feriados(db, ano: int | None = None) -> int:
         if db.query(Comunicado).filter(Comunicado.referencia == ref).first():
             continue
         assunto, titulo, corpo = texto_fim_de_ano(dias, ano_novo) if fim_de_ano else texto_feriado(dias)
+        if not fim_de_ano:
+            from comunicados import feriado as FE
+            assunto = FE.assunto(dias)                    # assunto = título do layout ("Sem expediente no Carnaval")
         db.add(Comunicado(tipo="feriado", referencia=ref, assunto=assunto, titulo=titulo, rotulo=("Comunicado · fim de ano" if fim_de_ano else "Comunicado · feriado"), corpo=corpo,
                           botao_texto="Abrir a Central", botao_link="https://atendimento.onewayit.com.br",
                           enviar_em=brasilia_para_utc(envio, HORA_ENVIO), situacao="rascunho"))
@@ -177,9 +180,24 @@ def montar(c: Comunicado, u: Usuario | None) -> tuple[str, str]:
         from comunicados import fim_de_ano as F
         ano = int(c.referencia.split(":")[1])
         return F.html(ano, nome), F.texto(ano, nome)
+    if (c.referencia or "").startswith("feriado:"):          # feriado: layout único com datas do calendário
+        from comunicados import feriado as FE
+        d0 = date.fromisoformat(c.referencia.split(":")[1])
+        return FE.html(d0, nome), FE.texto(d0, nome)
     if c.modelo:
         m = importlib.import_module(f"comunicados.{c.modelo}")
         return m.html(nome), m.texto(nome)
+    if True:                                                  # aviso avulso: mesmo layout, título e texto do formulário
+        from comunicados import layout as L
+        corpo = (c.corpo or "") if nome else (c.corpo or "").replace("Olá, {nome}!", "Olá!").replace(", {nome}", "")
+        corpo = corpo.replace("{nome}", escape(nome))
+        import re as _re
+        corpo = _re.sub(r"^\s*Olá[^<]*?(Tudo bem\?)?\s*(<br\s*/?>\s*)*", "", corpo, count=1)   # a saudação já vem no topo do layout
+        t1, _, t2 = (c.titulo or c.assunto or "").partition(":")
+        h = L.pagina(nome=nome, titulo1=t1.strip(), titulo2=t2.strip(), texto=corpo, etiqueta=c.rotulo or "Comunicado",
+                     botao=(c.botao_texto, c.botao_link) if c.botao_texto and c.botao_link else None)
+        txt = _re.sub(r"<[^>]+>", "", _re.sub(r"<br\s*/?>", "\n", corpo))
+        return h, txt
     corpo = (c.corpo or "") if nome else (c.corpo or "").replace("Olá, {nome}!", "Olá!").replace(", {nome}", "")
     corpo = corpo.replace("{nome}", escape(nome))
     html = S.modelo_email(c.titulo, corpo, rotulo=c.rotulo or "Comunicado",
