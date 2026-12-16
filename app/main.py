@@ -2421,6 +2421,10 @@ def comunicado_acao(cid: int, acao: str, u: Usuario = Depends(exige_direito("com
     if acao == "teste":
         COM.enviar(cid, so_para=u.email)
         return RedirectResponse(f"/comunicados/{cid}?ok=teste", status_code=303)
+    if acao == "teste-whatsapp":
+        if not u.telefone: raise HTTPException(400, "Cadastre seu telefone para receber o teste no WhatsApp")
+        COM.enviar_whatsapp_teste(cid, u.telefone)
+        return RedirectResponse(f"/comunicados/{cid}?ok=teste-whatsapp", status_code=303)
     if c.situacao in ("enviando", "enviado"): raise HTTPException(400, "Comunicado já enviado")
     if acao == "aprovar":
         c.situacao, c.aprovado_por, c.aprovado_em = "aprovado", u.id, datetime.utcnow()

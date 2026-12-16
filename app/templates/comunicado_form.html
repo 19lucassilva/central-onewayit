@@ -1,7 +1,7 @@
 {% extends "base.html" %}{% set pagina='comunicados' %}{% block titulo %}{{ c.assunto or 'Novo comunicado' }} · Comunicados{% endblock %}
 {% block cabeca %}<h2><a href="/comunicados" style="color:var(--tinta-fraca)">Comunicados</a> › {{ c.titulo or 'Novo' }}</h2>{% if c.id %}<div class="sub-cab"><span class="ponto"></span>{{ situacoes[c.situacao] }} · envio {{ c.enviar_em|fmt }} · {{ dest|length }} destinatários</div>{% endif %}{% endblock %}
 {% block conteudo %}
-{% set msgs = {'salvo':'Salvo. Se estava aprovado, voltou para aprovação.','teste':'Teste enviado para o seu e-mail.','aprovar':'Aprovado: sai sozinho no dia e hora marcados.','cancelar':'Cancelado: não será enviado.','reabrir':'Voltou para rascunho.'} %}
+{% set msgs = {'salvo':'Salvo. Se estava aprovado, voltou para aprovação.','teste':'Teste enviado para o seu e-mail.','teste-whatsapp':'Teste enviado para o seu WhatsApp.','aprovar':'Aprovado: sai sozinho no dia e hora marcados.','cancelar':'Cancelado: não será enviado.','reabrir':'Voltou para rascunho.'} %}
 {% if ok in msgs %}<div class="aviso ok">{{ msgs[ok] }}</div>{% endif %}
 {% set travado = c.situacao in ('enviando','enviado') %}
 <div style="display:grid;grid-template-columns:minmax(320px,1fr) minmax(320px,1fr);gap:16px;align-items:start">
@@ -23,7 +23,7 @@
 <div class="cartao" style="padding:12px">
   {% if c.id %}
   <div class="ferramentas" style="gap:8px;margin-bottom:10px;flex-wrap:wrap">
-    {% if pode %}<form method="post" action="/comunicados/{{ c.id }}/teste"><button class="botao pequeno suave">Enviar teste para mim</button></form>
+    {% if pode %}<form method="post" action="/comunicados/{{ c.id }}/teste"><button class="botao pequeno suave">Enviar teste para mim</button></form><form method="post" action="/comunicados/{{ c.id }}/teste-whatsapp"><button class="botao pequeno suave">Teste no meu WhatsApp</button></form>
     {% if c.situacao=='rascunho' %}<form method="post" action="/comunicados/{{ c.id }}/aprovar" onsubmit="return confirm('Aprovar? Ele sai sozinho em {{ c.enviar_em|fmt }} para {{ dest|length }} contatos.')"><button class="botao pequeno acao">Aprovar envio</button></form>{% endif %}
     {% if c.situacao in ('rascunho','aprovado') %}<form method="post" action="/comunicados/{{ c.id }}/cancelar"><button class="botao pequeno suave">Cancelar</button></form>{% endif %}
     {% if c.situacao in ('aprovado','cancelado') %}<form method="post" action="/comunicados/{{ c.id }}/reabrir"><button class="botao pequeno suave">Voltar para rascunho</button></form>{% endif %}

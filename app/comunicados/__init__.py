@@ -221,3 +221,55 @@ def enviar_pendentes():
         db.close()
     for cid in ids:
         enviar(cid)
+
+
+# ---------------------------------------------------------------------------
+# WhatsApp: o mesmo comunicado em texto, com a formatação do WhatsApp (*negrito*, _itálico_)
+# ---------------------------------------------------------------------------
+def texto_whatsapp(c: Comunicado, u: Usuario | None) -> str:
+    """Comunicado → mensagem de WhatsApp: negrito com *, tabela em linhas, link da Central no fim."""
+    import re
+    nome = _primeiro(u)
+    if c.modelo:
+        m = importlib.import_module(f"comunicados.{c.modelo}")
+        if hasattr(m, "whatsapp"):
+            return m.whatsapp(nome)
+        corpo = texto_html_para_wa(m.html_corpo(nome)) if hasattr(m, "html_corpo") else m.texto(nome)
+        return corpo
+    corpo = (c.corpo or "") if nome else (c.corpo or "").replace("Olá, {nome}!", "Olá!").replace(", {nome}", "")
+    corpo = corpo.replace("{nome}", nome)
+    t = texto_html_para_wa(corpo).replace("pelo WhatsApp com a Lia", "por aqui mesmo, com a Lia").replace(":\n▸", ":\n\n▸")
+    titulo = f"*{c.titulo}*\n\n" if c.titulo else ""
+    rodape = "\n\n_OneWay IT · atendimento.onewayit.com.br_"
+    return titulo + t + rodape
+
+
+def texto_html_para_wa(h: str) -> str:
+    import re
+    from html import unescape
+    t = re.sub(r"<tr[^>]*>\s*<td[^>]*>(.*?)</td>\s*<td[^>]*>(.*?)</td>\s*</tr>",
+               lambda m: f"▸ {m.group(1)}\n{m.group(2)}\n\n", h, flags=re.S)        # linha da tabela → bloco
+    t = re.sub(r"</?(b|strong)>", "*", t)
+    t = re.sub(r"</?(i|em)>", "_", t)
+    t = re.sub(r"<br\s*/?>", "\n", t)
+    t = re.sub(r"<[^>]+>", "", t)
+    t = unescape(t)
+    t = re.sub(r"\*\s*\*", "", t)                     # negrito vazio
+    t = re.sub(r"\n{3,}", "\n\n", t)
+    return t.strip()
+
+
+def enviar_whatsapp_teste(cid: int, telefone: str) -> str:
+    """Manda a versão de WhatsApp só para um número (validação). Não marca nada no comunicado."""
+    import whatsapp as W
+    db = SessionLocal()
+    try:
+        c = db.get(Comunicado, cid)
+        n = W.numero(telefone)
+        if not n:
+            raise ValueError("telefone inválido")
+        u = db.query(Usuario).filter(Usuario.telefone == telefone).first()
+        W.enviar(W.numero_whatsapp(n), texto_whatsapp(c, u))
+        return f"teste no WhatsApp enviado para {telefone}"
+    finally:
+        db.close()
