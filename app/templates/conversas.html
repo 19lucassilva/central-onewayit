@@ -78,6 +78,24 @@
   .cv-rec .mandar { width: 44px; height: 44px; border-radius: 50%; background: #00a884; color: #fff; box-shadow: 0 2px 6px rgba(0,0,0,.18); }
   .cv-rec .mandar:hover { background: #008f6f; }
   .cv-rec .mandar svg { width: 20px; height: 20px; fill: currentColor; stroke: none; margin-left: 3px; }
+  /* emojis, no modelo do WhatsApp */
+  .cv-comp { position: relative; }
+  .cv-ic.on { color: var(--azul, #0076CE); }
+  .cv-emo { position: absolute; left: 10px; bottom: 62px; width: min(380px, calc(100% - 20px)); height: 360px; background: var(--superficie, #fff);
+    border: 1px solid var(--linha); border-radius: 14px; box-shadow: 0 10px 30px rgba(0,0,0,.18); display: flex; flex-direction: column; z-index: 50; overflow: hidden; }
+  .cv-emo[hidden] { display: none; }
+  .cv-emo-abas { display: flex; border-bottom: 1px solid var(--linha); padding: 4px 6px 0; gap: 2px; }
+  .cv-emo-abas button { flex: 1; border: 0; background: none; font-size: 19px; padding: 6px 0 7px; cursor: pointer; border-bottom: 3px solid transparent; filter: grayscale(1); opacity: .6; }
+  .cv-emo-abas button.on { border-bottom-color: #00a884; filter: none; opacity: 1; }
+  .cv-emo-abas button:hover { filter: none; opacity: 1; }
+  .cv-emo-busca { margin: 8px 10px 4px; }
+  .cv-emo-busca input { width: 100%; height: 34px; border-radius: 17px; padding: 0 14px; }
+  .cv-emo-grade { flex: 1; overflow-y: auto; padding: 2px 8px 10px; }
+  .cv-emo-grade h6 { margin: 10px 4px 4px; font-size: 12px; font-weight: 500; color: var(--tinta-fraca); }
+  .cv-emo-grade .lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(38px, 1fr)); }
+  .cv-emo-grade .lista button { border: 0; background: none; font-size: 26px; line-height: 1; height: 40px; border-radius: 8px; cursor: pointer;
+    font-family: "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif; }
+  .cv-emo-grade .lista button:hover { background: var(--linha); }
   @keyframes cvPisca { 50% { opacity: .25; } }
   @media (max-width: 860px) { .cv { grid-template-columns: 1fr; height: auto; } .cv-chat { min-height: 70vh; } .cv.aberta .cv-lista { display: none; } }
 </style>
@@ -106,6 +124,7 @@
     clipe: '<svg viewBox="0 0 24 24"><path d="M21 11.5l-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l8.6-8.6a3.7 3.7 0 0 1 5.2 5.2l-8.6 8.6a1.8 1.8 0 0 1-2.6-2.6l7.9-7.9"/></svg>',
     mic: '<svg viewBox="0 0 24 24"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3.5"/></svg>',
     pausa: '<svg viewBox="0 0 24 24"><rect x="6" y="4.5" width="4" height="15" rx="1.3"/><rect x="14" y="4.5" width="4" height="15" rx="1.3"/></svg>',
+    emoji: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M8 14.2a4.8 4.8 0 0 0 8 0"/><path d="M9 9.5v.5M15 9.5v.5" stroke-width="2.6"/></svg>',
     enviar: '<svg viewBox="0 0 24 24"><path d="M3.4 20.4l17.4-7.5a1 1 0 0 0 0-1.8L3.4 3.6a1 1 0 0 0-1.4 1.1L4 11l10 1-10 1-2 6.3a1 1 0 0 0 1.4 1.1z"/></svg>',
   };
 
@@ -200,6 +219,7 @@
       ${c.chamados.length ? `<div class="cv-chamados"><span class="mini">Chamados:</span>${c.chamados.map(h => `<a href="/chamados/${h.id}" target="_blank" title="${esc(h.titulo)}">#${h.id} · ${esc(h.status)}</a>`).join('')}</div>` : ''}
       <div class="cv-msgs" id="cvMsgs">${msgs || '<div class="cv-vazio">Sem mensagens ainda.</div>'}</div>
       ${R ? `<div class="cv-comp">
+        <button class="botao cv-ic" id="cvEmoji" title="Emojis" aria-label="Emojis">${IC.emoji}</button>
         <button class="botao cv-ic" id="cvAnexo" title="Anexar arquivo" aria-label="Anexar arquivo">${IC.clipe}</button>
         <button class="botao cv-ic" id="cvAudio" title="Gravar áudio" aria-label="Gravar áudio">${IC.mic}</button>
         <textarea id="cvTexto" rows="1" placeholder="${c.estado === 'humano' ? 'Escreva uma mensagem' : 'Escreva para assumir a conversa (a Lia para)'}  ·  Enter envia, Shift+Enter quebra linha"></textarea>
@@ -214,6 +234,7 @@
       $('#cvEnviar').onclick = enviar;
       $('#cvAnexo').onclick = () => $('#cvArquivo').click();
       $('#cvAudio').onclick = gravar;
+      $('#cvEmoji').onclick = e => { e.stopPropagation(); painelEmoji() };
       if (rec) barraGravacao();
     }
   }
@@ -327,6 +348,62 @@
     if (r.gravador.state === 'inactive') return fim();
     r.gravador.onstop = fim; r.gravador.stop();
   }
+
+  // ---------- emojis ----------
+  const EMOJIS = [
+    ['🕘', 'Recentes', ''],
+    ['😀', 'Smileys e pessoas', '😀 😃 😄 😁 😆 😅 😂 🤣 🥲 ☺️ 😊 😇 🙂 🙃 😉 😌 😍 🥰 😘 😗 😙 😚 😋 😛 😝 😜 🤪 🤨 🧐 🤓 😎 🥸 🤩 🥳 😏 😒 😞 😔 😟 😕 🙁 ☹️ 😣 😖 😫 😩 🥺 😢 😭 😤 😠 😡 🤬 🤯 😳 🥵 🥶 😱 😨 😰 😥 😓 🤗 🤔 🫣 🤭 🫢 🤫 🤥 😶 😐 😑 😬 🫠 🙄 😯 😦 😧 😮 😲 🥱 😴 🤤 😪 😵 🤐 🥴 🤢 🤮 🤧 😷 🤒 🤕 🤑 🤠 😈 👻 💀 🤖 👽 💩 😺 😸 😹 😻 😼 😽 🙀 😿 😾'],
+    ['👋', 'Gestos', '👋 🤚 🖐️ ✋ 🖖 👌 🤌 🤏 ✌️ 🤞 🫰 🤟 🤘 🤙 👈 👉 👆 👇 ☝️ 👍 👎 ✊ 👊 🤛 🤜 👏 🙌 🫶 👐 🤲 🤝 🙏 ✍️ 💅 💪 🦾 👀 👁️ 🧠 🫡 🙋 🙋‍♂️ 🙋‍♀️ 🤷 🤷‍♂️ 🤷‍♀️ 🤦 🤦‍♂️ 🤦‍♀️ 🙆 🙅 💁 🙇 👨‍💻 👩‍💻 🧑‍💻 👨‍🔧 👩‍🔧 👨‍💼 👩‍💼 🧑‍💼 🏃 🚶 👥 👤'],
+    ['❤️', 'Corações e símbolos', '❤️ 🧡 💛 💚 💙 💜 🖤 🤍 🤎 💔 ❤️‍🔥 💕 💞 💓 💗 💖 💘 💝 ✅ ☑️ ✔️ ❌ ❎ ⚠️ 🚫 ⛔ ❗ ❕ ❓ ❔ ‼️ ⁉️ 💯 🔴 🟠 🟡 🟢 🔵 🟣 ⚫ ⚪ 🟥 🟧 🟨 🟩 🟦 ⭐ 🌟 ✨ ⚡ 🔥 💥 🎯 🆗 🆕 🆙 🔝 ➡️ ⬅️ ⬆️ ⬇️ ↩️ 🔄 🔁 ▶️ ⏸️ ⏹️ ⏺️ ⏩ ⏪ 🔔 🔕 📢 📣 💬 💭 🗨️ ➕ ➖ ✖️ ➗ #️⃣ *️⃣ 0️⃣ 1️⃣ 2️⃣ 3️⃣ 4️⃣ 5️⃣ 6️⃣ 7️⃣ 8️⃣ 9️⃣ 🔟'],
+    ['💻', 'Trabalho e tecnologia', '💻 🖥️ 🖨️ ⌨️ 🖱️ 💽 💾 💿 📀 📱 📲 ☎️ 📞 📟 📠 🔋 🪫 🔌 📡 🛜 📶 📳 📴 🔒 🔓 🔐 🔑 🗝️ 🛡️ 🔧 🔨 🛠️ ⚙️ 🪛 🔩 🧰 🧲 🔍 🔎 💡 🔦 📷 📸 🎥 📹 🎧 🎤 🖼️ 📁 📂 🗂️ 📄 📃 📑 📊 📈 📉 📋 📌 📍 📎 🖇️ ✂️ 🗃️ 🗄️ 🗑️ 📝 ✏️ 🖊️ 🖋️ 📅 📆 🗓️ ⏰ ⏱️ ⏳ ⌛ 🕐 📦 📫 📧 📨 📩 📤 📥 💼 🏢 🏭 🏠 🚗 🚚 ✈️ 💰 💵 💳 🧾 🎉 🎊 🎁 🏆 🥇'],
+    ['🍕', 'Comida e natureza', '☕ 🍵 🧃 🥤 🍺 🍻 🥂 🍷 🍕 🍔 🍟 🌭 🥪 🌮 🍝 🍣 🍱 🍰 🎂 🧁 🍫 🍪 🍩 🍿 🍎 🍌 🍉 🍇 🍓 🥑 🍞 🧀 🥚 🍳 🌞 ☀️ 🌤️ ⛅ 🌧️ ⛈️ 🌩️ ❄️ ☃️ 🌈 🌙 ⭐ 🌍 🌱 🌿 🍀 🌳 🌵 🌸 🌻 🌹 🌷 🐶 🐱 🐭 🐰 🦊 🐻 🐼 🐨 🐯 🦁 🐮 🐷 🐸 🐵 🐔 🐧 🐦 🦉 🐝 🦋 🐢 🐍 🐬 🐳'],
+    ['🎄', 'Festas e atividades', '🎄 🎅 🤶 🎆 🎇 🧨 🥳 🎈 🎉 🎊 🎁 🎀 🪅 🎭 🎃 🐰 🥚 💐 🇧🇷 🏳️ 🏁 ⚽ 🏀 🏐 🎾 🏓 🎮 🕹️ 🎲 🧩 🎵 🎶 🎸 🎹 🥁 🎬 🎨 📚 📖 🎓 🏖️ 🏝️ ⛱️ 🗺️ 🧳 🚀 🛫 🛬 ⛪ 🏟️'],
+  ];
+  const CHAVE_REC = 'cv-emoji-recentes';
+  const recentes = () => { try { return JSON.parse(localStorage.getItem(CHAVE_REC)) || [] } catch (e) { return [] } };
+  let abaEmoji = 0;
+  function painelEmoji(forcar) {
+    const comp = document.querySelector('.cv-comp'); if (!comp) return;
+    let p = comp.querySelector('.cv-emo');
+    if (p && !p.hidden && forcar === undefined) { p.hidden = true; $('#cvEmoji')?.classList.remove('on'); return }
+    if (!p) {
+      p = document.createElement('div'); p.className = 'cv-emo';
+      p.innerHTML = `<div class="cv-emo-abas">${EMOJIS.map((c, i) => `<button type="button" data-i="${i}" title="${c[1]}">${c[0]}</button>`).join('')}</div>
+        <div class="cv-emo-busca"><input type="search" placeholder="Pesquisar emoji (ex.: ok, coração, festa)"></div><div class="cv-emo-grade"></div>`;
+      comp.appendChild(p);
+      p.addEventListener('click', e => e.stopPropagation());
+      p.querySelectorAll('.cv-emo-abas button').forEach(b => b.onclick = () => { abaEmoji = +b.dataset.i; p.querySelector('input').value = ''; gradeEmoji(p) });
+      p.querySelector('input').oninput = () => gradeEmoji(p);
+      p.querySelector('.cv-emo-grade').onclick = e => { const b = e.target.closest('.lista button'); if (b) inserirEmoji(b.textContent) };
+    }
+    if (abaEmoji === 0 && !recentes().length) abaEmoji = 1;
+    p.hidden = false; $('#cvEmoji')?.classList.add('on'); gradeEmoji(p);
+  }
+  const PALAVRAS = {'ok': '👍 👌 ✅ 🆗 ☑️ ✔️', 'sim': '👍 ✅ ✔️', 'nao': '👎 ❌ 🚫 ⛔', 'obrigad': '🙏 🤝 😊 ❤️', 'coracao': '❤️ 🧡 💛 💚 💙 💜 🖤 🤍 💕 💖',
+    'riso': '😂 🤣 😆 😄 😅', 'feliz': '😀 😃 😄 😊 🙂 🥳', 'triste': '😢 😭 😞 😔 🥺', 'festa': '🎉 🥳 🎊 🎈 🎆', 'natal': '🎄 🎅 🤶 🎁', 'ano novo': '🎆 🎇 🥂 🎉',
+    'computador': '💻 🖥️ ⌨️ 🖱️', 'impressora': '🖨️', 'telefone': '📱 ☎️ 📞', 'email': '📧 📨 📩', 'senha': '🔑 🔒 🔐', 'wifi': '🛜 📶 📡', 'internet': '🛜 🌍 📡',
+    'chamado': '🎫 📋 📝', 'atencao': '⚠️ ❗ 🚨', 'urgente': '🚨 ⚠️ 🔥 ❗', 'relogio': '⏰ ⏱️ 🕐 ⌛', 'data': '📅 📆 🗓️', 'ferramenta': '🔧 🛠️ ⚙️ 🧰',
+    'certo': '✅ ✔️ 👍', 'erro': '❌ ⚠️ 🐞', 'bom dia': '☀️ 🌞 ☕ 😊', 'boa noite': '🌙 😴', 'cafe': '☕', 'tchau': '👋', 'oi': '👋 😊', 'mao': '👋 👍 👏 🙌 🙏 🤝',
+    'brasil': '🇧🇷', 'dinheiro': '💰 💵 💳', 'foguete': '🚀', 'fogo': '🔥', 'estrela': '⭐ 🌟 ✨', 'pensando': '🤔 💭', 'olhos': '👀'};
+  function gradeEmoji(p) {
+    p.querySelectorAll('.cv-emo-abas button').forEach(b => b.classList.toggle('on', +b.dataset.i === abaEmoji));
+    const q = p.querySelector('input').value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+    const g = p.querySelector('.cv-emo-grade'), btns = l => `<div class="lista">${l.map(e => `<button type="button">${e}</button>`).join('')}</div>`;
+    if (q) {
+      const achou = [...new Set(Object.entries(PALAVRAS).filter(([k]) => k.includes(q) || q.includes(k)).flatMap(([, v]) => v.split(' ')))];
+      g.innerHTML = achou.length ? `<h6>Resultados</h6>${btns(achou)}` : '<h6>Nenhum emoji encontrado</h6>'; return
+    }
+    g.innerHTML = EMOJIS.map((c, i) => { const l = i === 0 ? recentes() : c[2].split(' '); return l.length ? `<h6 data-i="${i}">${c[1]}</h6>${btns(l)}` : '' }).join('');
+    g.querySelector(`h6[data-i="${abaEmoji}"]`)?.scrollIntoView({block: 'start'});
+  }
+  function inserirEmoji(e) {
+    const t = $('#cvTexto'); if (!t) return;
+    const a = t.selectionStart ?? t.value.length, b = t.selectionEnd ?? a;
+    t.value = t.value.slice(0, a) + e + t.value.slice(b); t.selectionStart = t.selectionEnd = a + e.length; t.focus(); t.oninput?.();
+    localStorage.setItem(CHAVE_REC, JSON.stringify([e, ...recentes().filter(x => x !== e)].slice(0, 32)));
+  }
+  document.addEventListener('click', () => { const p = document.querySelector('.cv-emo'); if (p && !p.hidden) { p.hidden = true; $('#cvEmoji')?.classList.remove('on') } });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') { const p = document.querySelector('.cv-emo'); if (p) p.hidden = true } });
 
   function modal(html) { $('#cvModalCorpo').innerHTML = html; $('#cvModal').classList.add('on') }
   const fechar = () => $('#cvModal').classList.remove('on');
