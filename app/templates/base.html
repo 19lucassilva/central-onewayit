@@ -155,6 +155,7 @@
         {% if u.pode('notificacoes.ler') %}<div class="sub-menu {{ 'aberto' if pagina in ('adm-email', 'adm-whatsapp', 'adm-whatsapp-uso', 'adm-fechamento') }}"><div class="sub-menu-rot" title="{{ t('Notificações') }}">{{ ic('sino') }}<span class="rot-item">{{ t('Notificações') }}</span></div>
           {{ item('/admin?aba=email', 'adm-email', 'email', 'E-mail') }}{{ item('/admin?aba=whatsapp', 'adm-whatsapp', 'whatsapp', 'WhatsApp') }}{{ item('/admin/whatsapp/uso', 'adm-whatsapp-uso', 'dashboard', 'Uso do WhatsApp') }}{{ item('/admin?aba=fechamento', 'adm-fechamento', 'relogio', 'Fechamento de horas') }}</div>{% endif %}
         {% if u.pode('automaticas.ler') %}{{ item('/admin?aba=automaticas', 'adm-automaticas', 'atualizar', 'Ações automáticas') }}{% endif %}
+        {% if u.gestor %}{{ item('/admin/api', 'adm-api', 'chave', 'API e integrações') }}{% endif %}
       {% endcall %}
       {% if u.pode('auditoria.ler') %}
       {% call secao('auditoria', 'Auditoria', 'olho') %}

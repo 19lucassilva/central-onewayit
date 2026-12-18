@@ -3489,7 +3489,8 @@ def admin(request: Request, aba: str = "empresas", editar: int = 0, situacao: st
         ctx["empresas_lista"] = na_situacao(ctx["empresas"])
     if aba in ("usuarios", "tecnicos"):
         tec = aba == "tecnicos"
-        qs = db.query(Usuario).filter(Usuario.perfil.in_([Perfil.gestor, Perfil.coordenador, Perfil.tecnico]) if tec else Usuario.perfil == Perfil.cliente)
+        qs = db.query(Usuario).filter(Usuario.perfil.in_([Perfil.gestor, Perfil.coordenador, Perfil.tecnico]) if tec else Usuario.perfil == Perfil.cliente,
+                                      or_(Usuario.login == None, ~Usuario.login.like("api.%")))   # contas de serviço da API ficam na tela da API
         # Usuários: cartões por empresa (como Recorrências); clicou num cartão ou há empresa no topo = lista daquela empresa.
         # empresa_id=-1 = lista de todas. Técnicos são todos da OneWay IT.
         ed_emp = db.get(Usuario, editar).empresa_id if editar and db.get(Usuario, editar) else None
@@ -3497,7 +3498,7 @@ def admin(request: Request, aba: str = "empresas", editar: int = 0, situacao: st
         if not tec and not ent and not editar and situacao != "lixeira":
             cont = {}
             for eid, ativo, n in db.query(Usuario.empresa_id, Usuario.ativo, func.count(Usuario.id)).filter(
-                    Usuario.perfil == Perfil.cliente, Usuario.excluido_em == None).group_by(Usuario.empresa_id, Usuario.ativo):
+                    Usuario.perfil == Perfil.cliente, Usuario.excluido_em == None, or_(Usuario.login == None, ~Usuario.login.like("api.%"))).group_by(Usuario.empresa_id, Usuario.ativo):
                 cont.setdefault(eid, [0, 0])[0 if ativo else 1] += n
             ctx["clientes_usu"] = [(e, *cont.get(e.id, (0, 0))) for e in ctx["empresas"] if e.ativo or e.id in cont]
             ctx["total_usu"] = [sum(v[0] for v in cont.values()), sum(v[1] for v in cont.values())]
@@ -5107,3 +5108,7 @@ async def trata_http(request: Request, exc: HTTPException):
     if "application/json" in request.headers.get("content-type", ""):   # fetch das telas (ex.: Dashboards): a mensagem, não a página
         return JSONResponse({"detail": exc.detail}, status_code=exc.status_code)
     return tpl.TemplateResponse(request, "erro.html", {"u": None, "codigo": exc.status_code, "detalhe": exc.detail, "cont": {}}, status_code=exc.status_code)
+
+
+# ---------------- API REST (/api/v1) e Configuração › API e integrações ----------------
+import api_externa  # noqa: E402,F401  (registra as rotas; precisa vir depois de tudo acima)

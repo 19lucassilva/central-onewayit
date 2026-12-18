@@ -163,7 +163,7 @@ SLA_PRIORIDADE = {"critica": (60, 240), "alta": (120, 480), "media": (240, 1440)
 
 TIPO_LABEL = {"incidente": "Incidente", "requisicao": "Requisição", "projeto": "Projeto"}   # projeto: sem SLA
 ORIGENS_CANAIS = {"email": "E-mail", "portal": "Plataforma", "whatsapp": "WhatsApp", "telefone": "Telefone", "formulario": "Formulário"}
-ORIGENS = {**ORIGENS_CANAIS, "presencial": "Presencial", "monitoramento": "Monitoramento", "recorrencia": "Recorrência"}
+ORIGENS = {**ORIGENS_CANAIS, "presencial": "Presencial", "monitoramento": "Monitoramento", "recorrencia": "Recorrência", "api": "API"}
 MODOS_GRUPO = {"fila": "Fila do grupo (o primeiro técnico que assumir)", "rodizio": "Rodízio entre os membros"}
 # Motivos de encerramento — no GLPI eram categorias ("Duplicidade", "Erro Operacional"); aqui são o tipo da solução
 SOLUCAO_TIPOS = {"resolvido": "Resolvido", "contorno": "Resolvido com solução de contorno", "orientacao": "Orientação ao usuário",
@@ -1128,6 +1128,62 @@ class MensagemWa(Base):
     midia_tamanho = Column(Integer)
     midia_arquivo = Column(String(60))
     criado_em = Column(DateTime, default=datetime.utcnow, index=True)
+
+
+class ChaveApi(Base):
+    """Configuração › API e integrações: chave de acesso à API REST (/api/v1). Guarda só o hash; a chave aparece uma vez, ao criar.
+    Cada chave age em nome de um usuário (conta de serviço própria ou uma pessoa) e vale o que os escopos E o perfil dele permitirem."""
+    __tablename__ = "chave_api"
+    id = Column(Integer, primary_key=True)
+    nome = Column(String(120), nullable=False)
+    descricao = Column(String(300))
+    prefixo = Column(String(16), index=True)                 # início da chave, para reconhecer na lista (ow_AbCd12…)
+    hash = Column(String(64), unique=True, nullable=False)   # sha256 da chave inteira
+    escopos = Column(Text, default="")                       # "chamados:ler,tarefas:criar" (ESCOPOS_API)
+    usuario_id = Column(Integer, ForeignKey("usuario.id"), nullable=False)
+    conta_servico = Column(Boolean, default=True)            # a conta foi criada para esta chave
+    ips = Column(String(500))                                # IPs ou redes permitidos, separados por vírgula (vazio = qualquer um)
+    criado_por_id = Column(Integer, ForeignKey("usuario.id"))
+    criado_em = Column(DateTime, default=datetime.utcnow)
+    expira_em = Column(DateTime)                             # vazio = sem validade
+    revogada_em = Column(DateTime)
+    ultimo_uso_em = Column(DateTime)
+    ultimo_ip = Column(String(64))
+    usos = Column(Integer, default=0)
+    usuario = relationship("Usuario", foreign_keys=[usuario_id])
+    criado_por = relationship("Usuario", foreign_keys=[criado_por_id])
+
+    @property
+    def lista(self):
+        return [e for e in (self.escopos or "").split(",") if e]
+
+    @property
+    def situacao(self):
+        if self.revogada_em: return "revogada"
+        if self.expira_em and self.expira_em < datetime.utcnow(): return "expirada"
+        return "ativa"
+
+
+# escopos da API: chave → (área, ação, o que libera). A tela monta a matriz Área × Ler/Criar/Atualizar a partir daqui.
+ESCOPOS_API = {
+    "chamados:ler": ("Chamados", "ler", "Listar e ler chamados, com acompanhamentos, tarefas, SLA e solução"),
+    "chamados:criar": ("Chamados", "criar", "Abrir chamados"),
+    "chamados:atualizar": ("Chamados", "atualizar", "Mudar situação, classificar, atribuir técnico ou grupo e solucionar"),
+    "acompanhamentos:criar": ("Acompanhamentos", "criar", "Escrever acompanhamentos e notas privadas"),
+    "tarefas:criar": ("Tarefas (horas)", "criar", "Lançar tarefas com tempo"),
+    "relatorios:ler": ("Relatório de horas", "ler", "Horas por técnico, cliente, tipo e dia, com as tarefas do período"),
+    "empresas:ler": ("Entidades (clientes)", "ler", "Listar e ler clientes"),
+    "empresas:criar": ("Entidades (clientes)", "criar", "Cadastrar clientes"),
+    "empresas:atualizar": ("Entidades (clientes)", "atualizar", "Editar e ativar/desativar clientes"),
+    "usuarios:ler": ("Usuários", "ler", "Listar e ler usuários dos clientes"),
+    "usuarios:criar": ("Usuários", "criar", "Cadastrar usuários de clientes"),
+    "usuarios:atualizar": ("Usuários", "atualizar", "Editar e ativar/desativar usuários de clientes"),
+    "cadastros:ler": ("Cadastros de apoio", "ler", "Técnicos, grupos, categorias, tipos de atividade, situações e tipos de solução"),
+    "inventario:ler": ("Inventário", "ler", "Computadores do inventário"),
+    "licencas:ler": ("Licenças", "ler", "Listar licenças e vencimentos"),
+    "licencas:criar": ("Licenças", "criar", "Cadastrar licenças"),
+    "licencas:atualizar": ("Licenças", "atualizar", "Editar licenças"),
+}
 
 
 def init_db():

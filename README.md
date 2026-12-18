@@ -23,6 +23,7 @@ Clientes, usuários, equipes, recorrências e integrações são cadastrados pel
 | E-mail de entrada | caixa de suporte lida a cada 1 minuto pelo Microsoft Graph (OAuth configurado na tela) |
 | Cadastros | clientes, usuários, técnicos, equipes, perfis de acesso editáveis, status, tipos de solução |
 | Relatórios | painel de início, painel da TV, relatório de chamados exportável, pesquisa NPS e auditoria |
+| API | REST em `/api/v1` (chamados, acompanhamentos, tarefas, relatório de horas, clientes, usuários, cadastros, inventário e licenças); chaves com escopos de leitura e alteração por área em Configuração › API e integrações; OpenAPI em `/api/v1/openapi.json` e Swagger em `/api/v1/docs` |
 
 ## Instalação
 

@@ -1,0 +1,197 @@
+{% extends "base.html" %}{% set pagina='adm-api' %}
+{% block titulo %}API e integrações{% endblock %}
+{% block cabeca %}<div class="rotulo">Configuração</div><h2>API e integrações</h2><div class="sub-cab"><span class="ponto"></span>Chaves de acesso para sistemas e agentes: você escolhe o que cada uma pode ler ou alterar</div>{% endblock %}
+{% block acoes %}{% from "_icones.html" import ic %}<a href="/api/v1/docs" target="_blank" rel="noopener" class="botao">{{ ic('documento') }}Testar a API (Swagger)</a>{% endblock %}
+{% block conteudo %}{% from "_icones.html" import ic %}
+<style>
+  .api-bloco { padding: 18px 20px; }
+  .api-bloco + .api-bloco { border-top: 1px solid var(--linha); }
+  .api-grade { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 18px; }
+  .api-grade .campo { margin: 0; }
+  .api-matriz { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .api-matriz th { text-align: center; font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--tinta-fraca); font-weight: 600; padding: 6px 8px; }
+  .api-matriz th:first-child { text-align: left; }
+  .api-matriz td { padding: 7px 8px; border-top: 1px solid var(--linha); vertical-align: middle; }
+  .api-matriz td.c { text-align: center; width: 110px; }
+  .api-matriz label { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; font-size: 12px; color: var(--tinta-2); }
+  .api-matriz code { color: var(--tinta-fraca); font-size: 10.5px; }
+  .api-matriz .na { color: var(--tinta-fraca); opacity: .5; }
+  .api-atalhos { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0 4px; }
+  .api-chave-nova { border: 1px solid color-mix(in srgb, var(--ok) 45%, transparent); background: color-mix(in srgb, var(--ok) 9%, transparent); border-radius: var(--raio-sm, 10px); padding: 16px 18px; margin-bottom: 18px; }
+  .api-chave-nova .linha { display: flex; gap: 8px; align-items: center; margin-top: 10px; flex-wrap: wrap; }
+  .api-chave-nova input { font-family: ui-monospace, Consolas, monospace; font-size: 13px; flex: 1; min-width: 260px; }
+  .api-codigo { background: var(--superficie-2); border: 1px solid var(--linha); border-radius: 10px; padding: 12px 14px; overflow-x: auto; white-space: pre; font-family: ui-monospace, Consolas, monospace; font-size: 12px; line-height: 1.55; margin: 8px 0 16px; }
+  .api-rotas td { font-size: 13px; vertical-align: top; }
+  .api-rotas td code { white-space: nowrap; }
+  .metodo { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 700; border-radius: 999px; padding: 3px 9px; }
+  .metodo::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .metodo.GET { background: color-mix(in srgb, var(--ok) 14%, transparent); color: var(--ok); }
+  .metodo.POST { background: var(--acao-suave); color: var(--acao); }
+  .metodo.PATCH { background: color-mix(in srgb, var(--serie-1) 16%, transparent); color: var(--serie-1); }
+  .api-escopos { display: flex; flex-wrap: wrap; gap: 4px; }
+  .api-escopos code { background: var(--superficie-2); border: 1px solid var(--linha); border-radius: 6px; padding: 1px 6px; font-size: 11px; }
+  .api-editar { display: none; }
+  .api-editar.on { display: table-row; }
+  .api-editar > td { background: var(--superficie-2); padding: 14px 16px; }
+  @media (max-width: 860px) { .api-grade { grid-template-columns: 1fr; } .api-matriz td.c { width: auto; } }
+</style>
+
+{% macro matriz_escopos(marcados, prefixo) %}
+<table class="api-matriz">
+  <thead><tr><th>Área</th><th>Ler</th><th>Criar</th><th>Atualizar</th></tr></thead>
+  <tbody>
+  {% for area, acoes in matriz.items() %}<tr><td><b>{{ area }}</b></td>
+    {% for acao in ['ler', 'criar', 'atualizar'] %}<td class="c">{% if acao in acoes %}{% set k, desc = acoes[acao] %}<label title="{{ desc }}"><input type="checkbox" name="escopos" value="{{ k }}" data-acao="{{ acao }}" {{ 'checked' if k in marcados }}><code>{{ k }}</code></label>{% else %}<span class="na">—</span>{% endif %}</td>{% endfor %}
+  </tr>{% endfor %}
+  </tbody>
+</table>
+<div class="api-atalhos">
+  <button type="button" class="botao pequeno suave" data-marcar="ler">Só leitura</button>
+  <button type="button" class="botao pequeno suave" data-marcar="tudo">Tudo (leitura e alteração)</button>
+  <button type="button" class="botao pequeno suave" data-marcar="nada">Limpar</button>
+</div>
+<div class="mini">Marque só o necessário. Um agente que apenas consulta não precisa gravar. Passe o mouse na permissão para ver o que ela libera.</div>
+{% endmacro %}
+
+{% if nova_chave %}
+<div class="api-chave-nova">
+  <b>{{ ic('ok') }} Chave "{{ nova.nome }}" criada.</b> Copie agora: ela não aparece de novo (a Central guarda só uma impressão digital dela).
+  <div class="linha"><input id="chaveNova" value="{{ nova_chave }}" readonly onclick="this.select()"><button type="button" class="botao acao" id="copiarChave">{{ ic('copiar') }}Copiar</button></div>
+  <div class="mini" style="margin-top:8px">Teste: <code>curl -H "Authorization: Bearer {{ nova_chave[:10] }}…" {{ base }}/eu</code></div>
+</div>
+{% endif %}
+{% if ok %}<div class="aviso" style="margin-bottom:14px">{{ {'salva': 'Chave atualizada.', 'revogada': 'Chave revogada: ela para de funcionar na hora.', 'excluida': 'Chave removida da lista.'}.get(ok, 'Feito.') }}</div>{% endif %}
+
+<div class="cartao" style="margin-bottom:18px">
+  <div class="cartao-topo"><h3>{{ ic('chave') }} Chaves</h3><span class="nota">Uma chave por agente ou sistema: assim dá para desligar um sem afetar os outros.</span></div>
+  <div class="rolagem"><table class="tab">
+    <thead><tr><th>Nome</th><th>Age em nome de</th><th>Permissões</th><th>Validade</th><th>Último uso</th><th></th></tr></thead>
+    <tbody>
+    {% for c in chaves %}
+    <tr style="{{ 'opacity:.55' if c.situacao != 'ativa' }}">
+      <td><b>{{ c.nome }}</b> {% if c.situacao == 'ativa' %}<span class="etiqueta ok">ativa</span>{% elif c.situacao == 'expirada' %}<span class="etiqueta alerta">expirada</span>{% else %}<span class="etiqueta erro">revogada</span>{% endif %}
+        <div class="mini"><code>{{ c.prefixo }}…</code>{% if c.descricao %} · {{ c.descricao }}{% endif %}</div>
+        <div class="mini">criada {{ c.criado_em|fmt(false) }}{% if c.criado_por %} por {{ c.criado_por.nome_pessoa }}{% endif %}{% if c.ips %} · IPs: {{ c.ips }}{% endif %}</div></td>
+      <td>{{ c.usuario.nome }}<div class="mini">{{ 'conta de serviço' if c.conta_servico else 'usuário' }} · {{ c.usuario.perfis|map(attribute='nome')|join(', ') or '—' }}</div></td>
+      <td><div class="api-escopos">{% for e in c.lista %}<code title="{{ ESCOPOS[e][2] if e in ESCOPOS else '' }}">{{ e }}</code>{% endfor %}</div></td>
+      <td>{{ c.expira_em|fmt(false) if c.expira_em else 'sem validade' }}</td>
+      <td>{% if c.ultimo_uso_em %}{{ c.ultimo_uso_em|relativo }}<div class="mini">{{ c.usos }} pedido(s) · {{ c.ultimo_ip }}</div>{% else %}<span class="mini">nunca usada</span>{% endif %}</td>
+      <td style="white-space:nowrap">
+        {% if c.situacao == 'ativa' %}<button type="button" class="botao pequeno suave" data-editar="{{ c.id }}">Editar</button>
+        <form method="post" action="/admin/api/chaves/{{ c.id }}/revogar" style="display:inline" onsubmit="return confirm({{ ('Revogar a chave ' ~ c.nome ~ '? O sistema que usa ela para de acessar a Central na hora.')|tojson }})"><button class="botao pequeno suave perigo">Revogar</button></form>
+        {% else %}<form method="post" action="/admin/api/chaves/{{ c.id }}/excluir" style="display:inline"><button class="botao pequeno suave">Tirar da lista</button></form>{% endif %}
+      </td>
+    </tr>
+    {% if c.situacao == 'ativa' %}
+    <tr class="api-editar{{ ' on' if editar == c.id }}" id="editar-{{ c.id }}"><td colspan="6">
+      <form method="post" action="/admin/api/chaves/{{ c.id }}">
+        <div class="api-grade" style="margin-bottom:12px">
+          <div class="campo"><label>Nome da chave</label><input name="nome" value="{{ c.nome }}" required></div>
+          <div class="campo"><label>Descrição</label><input name="descricao" value="{{ c.descricao or '' }}"></div>
+          <div class="campo"><label>IPs permitidos (opcional)</label><input name="ips" value="{{ c.ips or '' }}" placeholder="Vazio = qualquer IP · ex.: 200.10.20.30, 10.0.0.0/24"></div>
+          {% if c.conta_servico %}<div class="campo"><label>Perfil da conta de serviço</label><select name="perfil_id">{% for p in perfis %}<option value="{{ p.id }}" {{ 'selected' if p in c.usuario.perfis }}>{{ p.nome }}</option>{% endfor %}</select></div>{% endif %}
+        </div>
+        {{ matriz_escopos(c.lista, c.id) }}
+        <div class="ferramentas" style="margin-top:12px"><button class="botao acao">Salvar</button><button type="button" class="botao suave" data-editar="{{ c.id }}">Cancelar</button></div>
+      </form>
+    </td></tr>
+    {% endif %}
+    {% else %}<tr><td colspan="6" style="color:var(--tinta-suave)">Nenhuma chave ainda. Crie a primeira abaixo.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+</div>
+
+<form method="post" action="/admin/api/chaves" class="cartao" style="margin-bottom:18px" id="novaChave">
+  <div class="cartao-topo"><h3>{{ ic('mais') }} Nova chave</h3><span class="nota">A chave aparece uma vez só, logo depois de criada.</span></div>
+  <div class="api-bloco">
+    <div class="api-grade">
+      <div class="campo"><label>Nome da chave</label><input name="nome" required placeholder="Ex.: Agente de triagem, Zabbix, Power BI"></div>
+      <div class="campo"><label>Descrição (opcional)</label><input name="descricao" placeholder="Para que serve e quem cuida"></div>
+      <div class="campo"><label>Age em nome de</label><select name="modo" id="modoChave"><option value="servico">Nova conta de serviço (recomendado)</option><option value="usuario">Uma pessoa da equipe</option></select>
+        <div class="mini">A conta de serviço aparece no histórico com o nome que você der (ex.: "Agente de triagem"), não entra na Central pela tela e não recebe e-mails.</div></div>
+      <div class="campo"><label>Validade</label><select name="validade">{% for k, v in VALIDADES.items() %}<option value="{{ k }}" {{ 'selected' if k == '365' }}>{{ v }}</option>{% endfor %}</select></div>
+      <div class="campo so-servico"><label>Nome da conta de serviço</label><input name="nome_conta" placeholder="Vazio: o nome da chave"></div>
+      <div class="campo so-servico"><label>Perfil da conta</label><select name="perfil_id">{% for p in perfis %}<option value="{{ p.id }}" {{ 'selected' if p.nome == 'Assistente' }}>{{ p.nome }}</option>{% endfor %}</select>
+        <div class="mini">O perfil limita o que a conta pode fazer, mesmo com as permissões marcadas abaixo. Assistente atende chamados; Analista também atribui a outros técnicos e lança tarefa no nome deles.</div></div>
+      <div class="campo so-usuario" hidden><label>Pessoa</label><select name="usuario_id">{% for p in pessoas %}<option value="{{ p.id }}">{{ p.nome }} · {{ p.papel }}</option>{% endfor %}</select>
+        <div class="mini">Tudo que a chave fizer aparece como feito por essa pessoa, com o perfil dela.</div></div>
+      <div class="campo"><label>IPs permitidos (opcional)</label><input name="ips" placeholder="Vazio = qualquer IP · ex.: 200.10.20.30, 10.0.0.0/24"></div>
+    </div>
+  </div>
+  <div class="api-bloco">
+    <div class="campo" style="margin:0"><label>Permissões da chave</label></div>
+    {{ matriz_escopos(['chamados:ler', 'cadastros:ler'], 'nova') }}
+    <div class="ferramentas" style="margin-top:14px"><button class="botao acao">{{ ic('chave') }}Criar chave</button></div>
+  </div>
+</form>
+
+<div class="cartao">
+  <div class="cartao-topo"><h3>{{ ic('documento') }} Como usar</h3><span class="ferramentas"><a href="/api/v1/openapi.json" target="_blank" rel="noopener" class="botao pequeno">Especificação OpenAPI</a><a href="/api/v1/docs" target="_blank" rel="noopener" class="botao pequeno">Swagger</a></span></div>
+  <div class="api-bloco">
+    <h3 style="font-size:14px;margin-bottom:6px">Endereço e autenticação</h3>
+    <div class="mini" style="font-size:12.5px">Base: <code>{{ base }}</code>. Envie a chave no cabeçalho <code>Authorization: Bearer &lt;chave&gt;</code> (ou <code>X-API-Key</code>). Corpo e respostas em JSON; datas no horário de Brasília (<code>-03:00</code>). Erros vêm como <code>{"detail": "mensagem"}</code> com o código HTTP (401 chave inválida, 403 sem permissão, 404 não encontrado, 409 conflito com a situação do chamado, 422 dado inválido, 429 mais de 300 pedidos por minuto). Tudo que a chave grava entra em Auditoria › Acessos e alterações.</div>
+    <div class="api-codigo">curl -H "Authorization: Bearer $CHAVE" {{ base }}/eu</div>
+
+    <h3 style="font-size:14px;margin:6px 0">Rotas</h3>
+    <div class="rolagem"><table class="tab api-rotas">
+      <thead><tr><th>Método</th><th>Rota</th><th>O que faz</th><th>Permissão</th></tr></thead>
+      <tbody>{% for metodo, caminho, resumo, esc in rotas %}<tr><td><span class="metodo {{ metodo }}">{{ metodo }}</span></td><td><code>{{ caminho }}</code></td><td>{{ resumo }}</td><td><code style="color:var(--tinta-fraca)">{{ esc }}</code></td></tr>{% endfor %}</tbody>
+    </table></div>
+
+    <h3 style="font-size:14px;margin:18px 0 0">Exemplo: abrir um chamado</h3>
+<div class="api-codigo">curl -X POST {{ base }}/chamados \
+  -H "Authorization: Bearer $CHAVE" -H "Content-Type: application/json" \
+  -d '{"titulo": "Impressora do financeiro offline",
+       "descricao": "Detectado pelo monitoramento às 09:40.",
+       "solicitante_email": "fulano@cliente.com.br",
+       "urgencia": "alta", "origem": "monitoramento"}'</div>
+    <h3 style="font-size:14px;margin:0">Exemplo: lançar uma tarefa de 30 minutos</h3>
+<div class="api-codigo">curl -X POST {{ base }}/chamados/50300/tarefas \
+  -H "Authorization: Bearer $CHAVE" -H "Content-Type: application/json" \
+  -d '{"descricao": "Reiniciado o spooler e testada a impressão.", "minutos": 30}'</div>
+    <h3 style="font-size:14px;margin:0">Exemplo: colocar em Pendente com uma resposta ao cliente</h3>
+<div class="api-codigo">curl -X POST {{ base }}/chamados/50300/acompanhamentos \
+  -H "Authorization: Bearer $CHAVE" -H "Content-Type: application/json" \
+  -d '{"texto": "Pode confirmar se voltou a imprimir?", "pendente": true}'</div>
+    <h3 style="font-size:14px;margin:0">Exemplo: horas do mês, só os totais</h3>
+<div class="api-codigo">curl -H "Authorization: Bearer $CHAVE" \
+  "{{ base }}/relatorios/horas?inicio=2026-12-01&fim=2026-12-31&linhas=false"</div>
+    <h3 style="font-size:14px;margin:0">Exemplo: sincronizar o que mudou desde a última leitura</h3>
+<div class="api-codigo">curl -H "Authorization: Bearer $CHAVE" \
+  "{{ base }}/chamados?situacao=todos&atualizados_desde=2026-12-18T08:00&ordem=atualizacao&limite=200"</div>
+    <div class="mini">Para agentes de IA: aponte a ferramenta para a especificação OpenAPI (<code>{{ base }}/openapi.json</code>); ela descreve todas as rotas e campos. O Swagger (<code>{{ base }}/docs</code>) permite testar com a chave no botão Authorize.</div>
+  </div>
+</div>
+
+<script>
+(function () {
+  document.querySelectorAll('.api-atalhos').forEach(function (bloco) {
+    var tabela = bloco.previousElementSibling;
+    bloco.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-marcar]'); if (!b) return;
+      var modo = b.dataset.marcar;
+      tabela.querySelectorAll('input[name=escopos]').forEach(function (cx) {
+        cx.checked = modo === 'tudo' || (modo === 'ler' && cx.dataset.acao === 'ler');
+      });
+    });
+  });
+  var modo = document.getElementById('modoChave');
+  function trocaModo() {
+    var usuario = modo.value === 'usuario';
+    document.querySelectorAll('#novaChave .so-servico').forEach(function (x) { x.hidden = usuario; });
+    document.querySelectorAll('#novaChave .so-usuario').forEach(function (x) { x.hidden = !usuario; });
+  }
+  if (modo) { modo.addEventListener('change', trocaModo); trocaModo(); }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-editar]'); if (!b) return;
+    document.getElementById('editar-' + b.dataset.editar).classList.toggle('on');
+  });
+  var copiar = document.getElementById('copiarChave');
+  if (copiar) copiar.addEventListener('click', function () {
+    var c = document.getElementById('chaveNova'); c.select();
+    (navigator.clipboard ? navigator.clipboard.writeText(c.value) : Promise.reject()).then(function () { copiar.textContent = 'Copiada'; },
+      function () { document.execCommand('copy'); copiar.textContent = 'Copiada'; });
+  });
+})();
+</script>
+{% endblock %}

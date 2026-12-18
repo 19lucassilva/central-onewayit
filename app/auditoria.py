@@ -1,6 +1,7 @@
 """Auditoria › Acessos e alterações: middleware que grava toda gravação (POST/PUT/PATCH/DELETE) e as exportações,
 com quem fez, onde, o resultado e os campos enviados (senhas, segredos e chaves mascarados).
 Logins, saídas e redefinição de senha são gravados nas próprias rotas (main.py), porque lá se sabe se deu certo."""
+import json
 import re
 from http.cookies import SimpleCookie
 from urllib.parse import parse_qsl
@@ -40,6 +41,7 @@ SEGMENTOS = {
     "confirmar": "confirmou", "reabrir": "reabriu", "teste": "teste", "config": "configuração", "sincronizar": "sincronizou",
     "token": "novo token", "rapido": "cadastro rápido", "tipo": "tipo", "automatico": "automático", "desconectar": "desconectou",
     "ler": "leu agora", "conferir": "conferiu entregas", "iniciar": "iniciou", "retorno": "conectou", "testar": "testou",
+    "api": "API", "acompanhamentos": "acompanhamento", "tarefas": "tarefa", "situacao": "situação", "chaves": "chaves", "revogar": "revogou",
     "instalador.cmd": "baixou o instalador", "msi": "baixou o MSI", "chave": "chave",
 }
 
@@ -47,7 +49,7 @@ SEGMENTOS = {
 def descrever(caminho: str) -> str:
     """'/chamados/46373/tarefa' → 'Chamados › #46373 › tarefa'."""
     partes = []
-    for seg in [p for p in caminho.strip("/").split("/") if p]:
+    for seg in [p for p in caminho.strip("/").split("/") if p and p != "v1"]:
         if seg.isdigit():
             partes.append(f"#{seg}")
         elif seg.endswith(".csv"):
@@ -60,6 +62,18 @@ def descrever(caminho: str) -> str:
 def _campos(corpo: bytes, ctype: str):
     if "multipart/form-data" in ctype:
         return {"(envio)": "com arquivo"}
+    if "json" in ctype and corpo:
+        try:
+            dados = json.loads(corpo.decode("utf-8", "replace"))
+        except ValueError:
+            return {"(corpo)": corpo[:300].decode("utf-8", "replace")}
+        if not isinstance(dados, dict):
+            return {"(corpo)": str(dados)[:300]}
+        def texto(v):   # a tela da auditoria espera texto (ou lista de textos), como nos formulários
+            v = v if isinstance(v, str) else json.dumps(v, ensure_ascii=False)
+            return v[:300] + "…" if len(v) > 300 else v
+        return {k: "••••" if SENSIVEL.search(k) and v else [texto(x) for x in v] if isinstance(v, list) else texto(v)
+                for k, v in dados.items()} or None
     if "application/x-www-form-urlencoded" not in ctype or not corpo:
         return None
     campos = {}
@@ -91,7 +105,7 @@ class AuditoriaMiddleware:
 
         async def receber():
             msg = await receive()
-            if msg["type"] == "http.request" and "urlencoded" in ctype and len(corpo) < LIMITE_CORPO:
+            if msg["type"] == "http.request" and ("urlencoded" in ctype or "json" in ctype) and len(corpo) < LIMITE_CORPO:
                 corpo.extend(msg.get("body", b"")[:LIMITE_CORPO - len(corpo)])
             return msg
 
@@ -107,6 +121,10 @@ class AuditoriaMiddleware:
             try: ck.load(hdr.get("cookie", ""))
             except Exception: pass
             uid = S.uid_do_token(ck["sessao"].value) if "sessao" in ck else None
+            estado = scope.get("state") or {}
+            via_api = estado.get("api_chave")   # API REST: quem gravou é a conta da chave (api_externa.autenticar)
+            if via_api and not uid:
+                uid = estado.get("api_uid")
             ip = (hdr.get("x-forwarded-for", "").split(",")[0].strip() or (scope.get("client") or ("",))[0])
             tipo, acao = ("acesso", "exportou") if metodo == "GET" else ("alteracao", "gravou")
             st = resp.get("status", 500)
@@ -114,7 +132,11 @@ class AuditoriaMiddleware:
                 acao = "tentou (negado)" if st in (401, 403) else "tentou (erro)"
             elif not uid and metodo != "GET" and not caminho.startswith("/tv/"):
                 acao, st = "tentou (sem login)", 401   # o sistema mandou para a tela de entrada, nada foi gravado
-            dados = dict(tipo=tipo, acao=acao, descricao=descrever(caminho), usuario_id=uid, caminho=caminho, metodo=metodo,
+            if via_api and st < 400:
+                acao = "gravou pela API" if metodo != "GET" else acao
+            elif caminho.startswith("/api/") and st == 401:
+                acao = "tentou (chave inválida)"
+            dados = dict(tipo=tipo, acao=acao, descricao=descrever(caminho) + (f" · chave {via_api}" if via_api else ""), usuario_id=uid, caminho=caminho, metodo=metodo,
                          resultado=st, ip=ip, detalhe=_campos(bytes(corpo), ctype))
             try:
                 await anyio.to_thread.run_sync(lambda: S.auditar(**dados))
