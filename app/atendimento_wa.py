@@ -48,7 +48,7 @@ PADRAO = {
     "responder_grupos": True,          # a Lia responde no grupo da equipe quando é marcada ou chamada pelo nome
     "bot_ativo": False,      # Lia respondendo os clientes (sem isso as conversas só chegam na caixa)
     "msg_boas_vindas": "Oi{, nome}! Tudo bem? Aqui é a *Lia*, da OneWay IT 😊",
-    "msg_menu": "Me conta, em que posso te ajudar? Se for algum problema, pode descrever do seu jeito que eu já abro o chamado pra você. "
+    "msg_menu": "Me conta, em que posso te ajudar? Se for algum problema, pode descrever do seu jeito e, se você quiser, eu abro um chamado pra equipe. "
                 "Também consigo ver como estão seus chamados ou chamar alguém da equipe.",
     "msg_pede_nome": "Ainda não tenho seu número aqui no cadastro. Como você se chama? (nome e sobrenome)",
     "msg_pede_empresa": "Prazer, {nome}! E você é de qual empresa?",
@@ -58,7 +58,7 @@ PADRAO = {
                           "Vou te dando notícias por aqui, e você também pode acompanhar em {link}",
     "msg_transferir": "Combinado! Vou chamar alguém da equipe pra falar com você, só um instante 🙂",
     "msg_fora_horario": "Só pra você saber: nossa equipe atende {expediente} e volta *{retorno}*. Seu pedido já ficou na fila. "
-                        "Se quiser, me conta o problema que eu já deixo o chamado aberto.",
+                        "Se quiser, me conta o problema e eu abro o chamado pra você.",
     "msg_agradecimento": "Imagina! Qualquer coisa, é só me chamar por aqui 😉",
 }
 ROTULO_MIDIA = {"image": "📷 Foto", "audio": "🎤 Áudio", "video": "🎬 Vídeo", "file": "📄 Documento", "sticker": "🏷️ Figurinha"}
@@ -474,8 +474,21 @@ def apagar_conversa(db, c: ConversaWa):
     db.delete(c)
 
 
-def enviar_cliente(db, c: ConversaWa, texto: str, autor="tria", uid=None) -> dict:
-    envio = enviar_texto(c.telefone_e164, texto)
+def assinatura(nome: str | None) -> str:
+    """Nome do técnico que vai no topo da mensagem para o cliente ("*Nicolas*:"), como no WhatsApp das plataformas de atendimento."""
+    from models import nome_exibicao
+    n = nome_exibicao(nome or "")
+    return f"*{n}*:" if n else ""
+
+
+def com_assinatura(nome: str | None, texto: str) -> str:
+    a = assinatura(nome)
+    return (a + ("\n" + texto if texto else "")) if a else texto
+
+
+def enviar_cliente(db, c: ConversaWa, texto: str, autor="tria", uid=None, nome: str | None = None) -> dict:
+    """nome: quem da equipe escreveu; vai assinado no WhatsApp do cliente (na Central a mensagem fica sem a assinatura)."""
+    envio = enviar_texto(c.telefone_e164, com_assinatura(nome, texto) if nome else texto)
     registrar(db, c, "out", autor, texto, wa_id=envio.get("wa_id"), status="enviado" if envio["ok"] else "falha", autor_id=uid)
     return envio
 
@@ -576,6 +589,10 @@ def receber(m: dict):
                 return
             if c.estado == "aguardando" and equipe_no_horario(c):
                 return   # no expediente, quem responde é a equipe
+            if not m["midia"] and AUTO_RESPOSTA.search(norm(m["texto"])):
+                registrar(db, c, "out", "sistema", "Resposta automática do WhatsApp do contato · a Lia não respondeu nem abriu chamado", "system")
+                db.commit()
+                return
             r = processar(db, c, m["texto"], tem_midia=bool(m["midia"]), msg=msg)
             for t in r["respostas"]:
                 enviar_cliente(db, c, t)
@@ -649,6 +666,15 @@ INTENCOES = [
 ]
 SO_AGRADECE = re.compile(r"(obrigad|valeu|brigad|grat[oa])")
 PEDIDO = re.compile(r"(abrir|chamado|problema|erro|funciona|parou|travou|senha|acompanh|status)")
+# pedido explícito de registro ("abre um chamado", "quero abrir uma OS"): só assim a Lia abre chamado sem perguntar
+PEDE_CHAMADO = re.compile(r"((abr|registr|cri|ger|fa[zc]|lanc|coloc)\w*|novo|nova|quero|preciso de|pode|manda)\s+(um\s+|uma\s+|o\s+|a\s+|outro\s+|outra\s+)?"
+                          r"(chamado|ticket|protocolo|os|ordem de servico|solicitacao)\b|\bchamado novo\b")
+# "sim, pode abrir", "abre", "pode registrar": resposta à pergunta "quer que eu abra um chamado?"
+ACEITA_CHAMADO = re.compile(r"^(sim|ok|isso|claro|quero|por favor|pode)?[\s,!.]*(pode\s+)?(abrir|abre|abra|registrar|registra|registre)\b")
+# resposta automática de WhatsApp Business ("Fulano agradece seu contato. Como podemos ajudar?"): não é pedido, a Lia não responde
+AUTO_RESPOSTA = re.compile(r"(agradece (o |pelo |seu |o seu )?contato|(obrigad[oa]|agradecemos) (por|pelo|o) (entrar em |seu )?contato|como podemos (te |lhe )?ajudar|"
+                           r"(mensagem|resposta) automatica|(retornaremos|responderemos|entraremos em contato) (o mais breve|em breve|assim que)|"
+                           r"no momento (nao )?(estamos|podemos|conseguimos)|estamos (ausentes|fora do (nosso )?horario)|fora do (nosso )?horario de atendimento)")
 NAO_NOME = set(("domingo segunda terca quarta quinta sexta sabado feira hoje amanha ontem semana mes manha tarde noite dia "
                 "oi ola bom boa tudo bem sim nao ok obrigado obrigada quero queria gostaria preciso pode posso tem voce como qual quando onde "
                 "chamado chamados abrir problema erro computador impressora internet senha email suporte ajuda "
@@ -916,12 +942,37 @@ def processar(db, c: ConversaWa, texto: str, tem_midia=False, msg=None) -> dict:
         if len(n) < 6 or n in ("1", "2", "3"):
             respostas.append("Me conta um pouquinho mais? O que exatamente está acontecendo? 🙂")
             return fim()
+        if not st.pop("pediu", True):   # ainda não pediu chamado: pergunta antes de registrar
+            st.update(passo="oferta_registro", pendente=texto.strip()[:3000])
+            respostas.append("Entendi! Quer que eu abra um chamado pra equipe cuidar disso?")
+            return fim()
         ch = _abrir_chamado(db, c, u, texto)
         st.update(passo=None, ultimo_chamado=ch.id, ultimo_chamado_em=time.time())
         respostas.append(_f(cf["msg_chamado_aberto"], numero=ch.id, titulo=ch.titulo, link=f"{S.APP_URL}/chamados/{ch.id}"))
         if not equipe_no_horario(c):
             respostas.append(f"Agora estamos fora do expediente ({S.texto_expediente(_exp(c))}), então a equipe pega ele *{retorno_equipe(c)}*.")
         return fim()
+
+    if passo == "oferta_registro":   # a Lia perguntou se a pessoa quer o chamado
+        pendente = st.pop("pendente", "") or ""
+        aceitou = intencao == "confirmar" or ACEITA_CHAMADO.search(n)
+        if aceitou or PEDE_CHAMADO.search(n):
+            desc = pendente if aceitou else (pendente + "\n" + texto.strip()).strip()
+            if len(norm(desc).strip()) < 6:
+                st["passo"] = "descrever"
+                respostas.append(cf["msg_descreva"])
+                return fim()
+            ch = _abrir_chamado(db, c, u, desc)
+            st.update(passo=None, ultimo_chamado=ch.id, ultimo_chamado_em=time.time())
+            respostas.append(_f(cf["msg_chamado_aberto"], numero=ch.id, titulo=ch.titulo, link=f"{S.APP_URL}/chamados/{ch.id}"))
+            if not equipe_no_horario(c):
+                respostas.append(f"Agora estamos fora do expediente ({S.texto_expediente(_exp(c))}), então a equipe pega ele *{retorno_equipe(c)}*.")
+            return fim()
+        if intencao == "negar":
+            st["passo"] = None
+            respostas.append("Tudo bem, não abri nada 🙂 Se precisar, é só me chamar.")
+            return fim()
+        st["passo"] = passo = None   # mudou de assunto: segue o fluxo normal
 
     num = re.search(r"(?:#|chamado\s*n?[ºo°]?\s*)(\d{1,7})", n) or (re.fullmatch(r"(\d{3,7})", n) if passo == "lista" else None)
     if num:
@@ -933,14 +984,20 @@ def processar(db, c: ConversaWa, texto: str, tem_midia=False, msg=None) -> dict:
     if not intencao and not opcao:
         intencao = detectar_ia(texto, f"passo: {passo or 'menu'}")
     if opcao == "1" or intencao == "abrir":
-        if intencao == "abrir" and len(n) >= 25 and not opcao:   # já descreveu o problema na primeira mensagem
+        pediu = opcao == "1" or bool(PEDE_CHAMADO.search(n))
+        if pediu and len(n) >= 25 and not opcao:   # pediu o chamado e já descreveu o problema
             ch = _abrir_chamado(db, c, u, texto)
             st.update(passo=None, ultimo_chamado=ch.id, ultimo_chamado_em=time.time(), cumprimentou=True, cumprimentou_em=time.time())
             oi, txt = _cumprimento(texto, u), _f(cf["msg_chamado_aberto"], numero=ch.id, titulo=ch.titulo, link=f"{S.APP_URL}/chamados/{ch.id}")
             respostas.append(oi + (txt.replace("Prontinho! Abri", "Já abri", 1) if oi else txt))
             return fim()
-        st["passo"] = "descrever"
-        respostas.append(cf["msg_descreva"])
+        if pediu or len(n) < 25:
+            st.update(passo="descrever", pediu=pediu)
+            respostas.append(cf["msg_descreva"])
+            return fim()
+        # contou um problema, mas não pediu chamado: só registra se a pessoa disser que quer
+        st.update(passo="oferta_registro", pendente=texto.strip()[:3000], cumprimentou=True, cumprimentou_em=time.time())
+        respostas.append(_cumprimento(texto, u) + "Entendi! Quer que eu abra um chamado pra equipe cuidar disso?")
         return fim()
     if opcao == "2" or intencao == "acompanhar":
         txt = _lista_chamados(db, u)
@@ -948,7 +1005,7 @@ def processar(db, c: ConversaWa, texto: str, tem_midia=False, msg=None) -> dict:
         respostas.append(txt)
         return fim()
     if passo in ("oferta_abrir", "pergunta") and intencao == "confirmar":
-        st["passo"] = "descrever"
+        st.update(passo="descrever", pediu=True)
         respostas.append("Beleza! Me conta o que está acontecendo 🙂")
         return fim()
     if intencao == "negar":

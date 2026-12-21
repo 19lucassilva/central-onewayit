@@ -4953,7 +4953,7 @@ async def conversas_responder(cid: int, request: Request, u: Usuario = Depends(e
     if not texto:
         raise HTTPException(400, "Mensagem vazia.")
     if c.estado != "humano": AW.mudar_estado(c, "humano", u.id)
-    envio = AW.enviar_cliente(db, c, texto, "equipe", u.id)
+    envio = AW.enviar_cliente(db, c, texto, "equipe", u.id, nome=u.nome)
     db.commit()
     return {"ok": True, "entregue": envio["ok"], "aviso": None if envio["ok"] else envio.get("erro"), "conversa": AW.completa(db, c)}
 
@@ -4971,7 +4971,8 @@ async def conversas_midia(cid: int, request: Request, u: Usuario = Depends(exige
     legenda = "" if md["tipo"] == "audio" else unquote(request.headers.get("x-legenda", "")).strip()[:1024]
     if c.estado != "humano": AW.mudar_estado(c, "humano", u.id)
     import base64 as _b
-    envio = AW.enviar_midia(c.telefone_e164, md["tipo"], md["midia_mime"], md["midia_nome"], _b.b64encode(dados).decode(), legenda)
+    envio = AW.enviar_midia(c.telefone_e164, md["tipo"], md["midia_mime"], md["midia_nome"], _b.b64encode(dados).decode(),
+                           legenda if md["tipo"] == "audio" else AW.com_assinatura(u.nome, legenda))   # áudio não leva legenda no WhatsApp
     AW.registrar(db, c, "out", "equipe", legenda, tipo=md["tipo"], wa_id=envio.get("wa_id"), status="enviado" if envio["ok"] else "falha",
                  autor_id=u.id, midia=md)
     db.commit()
