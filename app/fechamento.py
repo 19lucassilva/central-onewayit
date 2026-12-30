@@ -14,6 +14,7 @@ PADRAO = {"extras_ativo": False, "mensal_no_mes": True,
           "extras_dia": 28, "extras_dia_fev": 26, "extras_hora": 12, "extras_corte": 18, "mensal_dia": 30, "hora": 18,
           "alerta_extras": 2, "alerta_mensal": 2, "intervalo_h": 3,
           "whatsapp_ids": [],   # quem recebe o resumo no WhatsApp ao fechar (ids de usuário; Configuração › Fechamento)
+          "fecham": [],     # quem fecha horas (ids de usuário); vazio = todos os técnicos das equipes, fora os isentos
           "isentos": [],    # gestores que não fecham horas (ids de usuário)
           "isentos_visiveis": [],   # gestores que aparecem no painel Equipe (com as horas, sem confirmar)
           "expediente_ini": 8, "expediente_fim": 18,
@@ -189,9 +190,9 @@ def _prorrogado_lancar(db, u, loc):
 
 def bloqueio(db, u, inicio, tipo_nome=""):
     """Motivo para recusar lançar, editar, concluir ou apagar uma tarefa com data já fechada (inicio em UTC); None = pode.
-    Os gestores isentos do fechamento (gestão) lançam retroativo à vontade."""
+    Quem não fecha horas (gestão) lança retroativo à vontade."""
     c = conf(db)
-    if not inicio or (u and u.id in c["isentos"]):
+    if not inicio or (u and not fecha_horas(c, u)):
         return None
     mes, corte = fechado_ate(c)
     lib = liberacao_extras(db)
@@ -265,8 +266,22 @@ def tarefas(db, uid, ciclo):
     return q.order_by(Tarefa.inicio).all()
 
 
+def fecha_horas(c, u) -> bool:
+    """O fechamento vale para esta pessoa? Pela lista "fecham"; sem lista, todos menos os isentos."""
+    return u.id in c["fecham"] if c["fecham"] else u.id not in c["isentos"]
+
+
 def equipe(db):
-    """Quem fecha horas: técnicos ativos que estão em alguma equipe (fora contas de sistema como Painel TV e admin e os gestores isentos)."""
+    """Quem fecha horas: a lista "fecham" (Configuração › Fechamento) ou, sem ela, os técnicos das equipes."""
+    from models import Usuario
+    ids = conf(db)["fecham"]
+    if not ids:
+        return tecnicos_equipes(db)
+    return [x for x in db.query(Usuario).filter(Usuario.ativo == True, Usuario.id.in_(ids)).order_by(Usuario.nome).all() if x.interno]
+
+
+def tecnicos_equipes(db):
+    """Técnicos ativos que estão em alguma equipe (fora contas de sistema como Painel TV e admin e os gestores isentos)."""
     from models import Grupo, GrupoMembro, Usuario
     ids = {m.usuario_id for m in db.query(GrupoMembro).join(Grupo).filter(Grupo.ativo == True)} - set(conf(db)["isentos"])
     return [x for x in db.query(Usuario).filter(Usuario.ativo == True, Usuario.id.in_(ids or [0])).order_by(Usuario.nome).all()
@@ -280,7 +295,7 @@ def confirmacoes(db, uid, cs):
 
 def alertas(db, u):
     """Pop-up ao entrar: fechamentos na janela de alerta ainda sem confirmação deste técnico."""
-    if not (u and u.interno and u.pode("atender")) or u.id in conf(db)["isentos"]:
+    if not (u and u.interno and u.pode("atender")) or not fecha_horas(conf(db), u):
         return []
     t = teste(u)
     cs = ciclos_de(db, u)

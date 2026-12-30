@@ -6,7 +6,7 @@
 {% if teste %}<div class="aviso alerta"><b>Modo de teste:</b> simulando “{{ CENARIOS[teste.cenario][0] }}”. Os botões funcionam, mas nada é gravado de verdade. <form method="post" action="/fechamento/teste" style="display:inline"><button class="botao pequeno">Encerrar teste</button></form></div>{% endif %}
 {% if ok %}<div class="aviso {{ 'alerta' if ok == 'prazo' else 'ok' }}">{{ msgs.get(ok, 'Salvo.') }}</div>{% endif %}
 
-<div class="duas-iguais">
+{% if fecha %}<div class="duas-iguais">
 {% for c in ciclos %}
   <div class="cartao bloco fech-card {{ 'feito' if c.feito else 'urgente' if c.em_alerta else '' }}">
     <div class="fech-topo">
@@ -34,7 +34,7 @@
     {% endif %}
   </div>
 {% endfor %}
-</div>
+</div>{% elif not equipe %}<div class="aviso">O fechamento de horas não se aplica a você.</div>{% endif %}
 
 {% if equipe %}
 <div class="cartao" style="margin-top:18px">

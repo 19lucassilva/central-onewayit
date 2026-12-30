@@ -216,14 +216,14 @@ def _carga(db) -> Counter:
 
 
 def candidatos(db, ch) -> list:
-    """Técnicos que podem receber: os da equipe do chamado (ou toda a equipe que fecha horas), fora os gestores isentos."""
+    """Técnicos que podem receber: os da equipe do chamado (ou todos os técnicos das equipes), fora os gestores isentos."""
     import fechamento as FECH
     isentos = set(FECH.conf(db)["isentos"])
     if ch.grupo and ch.grupo.ativo:
         gente = [u for u in ch.grupo.tecnicos if u.ativo and u.interno and u.pode("atender") and u.id not in isentos]
         if gente:
             return gente
-    return FECH.equipe(db)
+    return FECH.tecnicos_equipes(db)
 
 
 def _categoria_provavel(db, ch) -> int | None:

@@ -1318,7 +1318,7 @@ async def documento(cid: int, corpo: str = Form(""), arquivos: list[UploadFile] 
 
 
 def _sem_retroativo(db, u, inicio, tipo):
-    """Mês ou horas extras já fechados: só os gestores isentos lançam, editam ou apagam tarefa com data nesse período."""
+    """Mês ou horas extras já fechados: só quem não fecha horas (gestão) lança, edita ou apaga tarefa com data nesse período."""
     nome = tipo.nome if isinstance(tipo, TipoAtividade) else (db.get(TipoAtividade, tipo).nome if tipo else "")
     motivo = FECH.bloqueio(db, u, inicio, nome)
     if motivo:
@@ -3028,13 +3028,15 @@ def fechamento(request: Request, ok: str = "", u: Usuario = Depends(exige_direit
             p = db.get(U_, uid)
             if p and p.ativo:
                 equipe.append({"u": p, "isento": True, **{x["tipo"]: {"min": sum(t.minutos for t in FECH.tarefas(db, p.id, x)), "feito": None} for x in cs}})
-    return render(request, "fechamento.html", u, db, so_leitura=not u.pode("fechamento.atualizar"), ciclos=meus, equipe=equipe, conf=c, ok=ok, agora_local=FECH.agora_local(),
+    return render(request, "fechamento.html", u, db, so_leitura=not u.pode("fechamento.atualizar"), ciclos=meus, equipe=equipe, conf=c, fecha=FECH.fecha_horas(c, u) or bool(tst), ok=ok, agora_local=FECH.agora_local(),
                   reembolso=FECH.emails_reembolso(c), teste=tst, CENARIOS=FECH.CENARIOS)
 
 
 @app.post("/fechamento/confirmar")
 def fechamento_confirmar(tipo: str = Form(...), u: Usuario = Depends(exige_direito("fechamento", "atualizar")), db: Session = Depends(get_db)):
     tst = FECH.teste(u)
+    if not tst and not FECH.fecha_horas(FECH.conf(db), u):
+        raise HTTPException(403, "O fechamento de horas não se aplica a você.")
     x = next((c for c in FECH.ciclos_de(db, u) if c["tipo"] == tipo), None)
     if tst and x and x["aberto"] and x["liberado"]:
         _salvar_prefs(db, u, fech_teste={**tst, "ok": sorted(set(tst.get("ok", [])) | {tipo})})
@@ -3075,11 +3077,11 @@ def fechamento_config(extras_dia: int = Form(28), extras_dia_fev: int = Form(26)
                       mensal_dia: int = Form(30), hora: int = Form(18), alerta_extras: int = Form(2),
                       alerta_mensal: int = Form(1), intervalo_h: int = Form(3),
                       expediente_ini: int = Form(8), expediente_fim: int = Form(18), reembolso_emails: str = Form(""),
-                      whatsapp_ids: list[int] = Form([]), isentos: list[int] = Form([]), u: Usuario = Depends(exige_gestor), db: Session = Depends(get_db)):
+                      whatsapp_ids: list[int] = Form([]), fecham: list[int] = Form([]), u: Usuario = Depends(exige_gestor), db: Session = Depends(get_db)):
     lim = lambda v, a, b: max(a, min(b, v))
     S.salvar_cfg("fechamento", {"extras_dia": lim(extras_dia, 1, 31), "extras_dia_fev": lim(extras_dia_fev, 1, 28),
                                 "extras_hora": lim(extras_hora, 0, 23), "extras_corte": lim(extras_corte, 0, 23),
-                                "whatsapp_ids": sorted(set(whatsapp_ids)), "isentos": sorted(set(isentos)),
+                                "whatsapp_ids": sorted(set(whatsapp_ids)), "fecham": sorted(set(fecham)), "isentos": FECH.conf(db)["isentos"],
                                 "mensal_dia": lim(mensal_dia, 1, 31), "hora": lim(hora, 0, 23),
                                 "alerta_extras": lim(alerta_extras, 0, 10), "alerta_mensal": lim(alerta_mensal, 0, 10),
                                 "intervalo_h": lim(intervalo_h, 1, 24), "expediente_ini": lim(expediente_ini, 0, 23),
